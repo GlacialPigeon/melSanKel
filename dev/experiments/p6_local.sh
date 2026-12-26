@@ -22,8 +22,9 @@ first="$(served)"
 curl -fsS --cacert "$authority" --resolve "$name:8444:127.0.0.1" "https://$name:8444/" >/dev/null; ok 'curl trusts the certificate in the proxy'
 if curl -fsS --resolve "$name:8444:127.0.0.1" "https://$name:8444/" >/dev/null 2>&1; then echo 'must be refused without the authority'; exit 1; fi
 ok 'without the authority on the device it is refused'
-kind="$(curl -fsS -o download.crt -w '%{content_type}' http://127.0.0.1:8080/certificate)"
-openssl x509 -in download.crt -noout -subject -enddate; cmp download.crt "$authority"; ok "a device gets the authority from http://ADDRESS/certificate ($kind)"
+kind="$(curl -fsS -o download.crt -w '%{content_type}' http://127.0.0.1:8080/certificate.crt)"
+openssl x509 -in download.crt -noout -subject -enddate; cmp download.crt "$authority"; ok "a device gets the authority from http://ADDRESS/certificate.crt ($kind)"
+curl -fsS http://127.0.0.1:8080/certificate | grep -q 'Install the certificate of this server'; ok 'the page with the instructions opens'
 [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/)" = 404 ]; ok 'the rest of the address is a 404'
 
 python3 "$here/p6_local.py" "$work/stacks" 127.0.0.1 again; sleep 3

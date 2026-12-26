@@ -100,16 +100,16 @@ def ensure_unknown_host(request, certificate_id, wildcard, config=None):
     return 'kept'
 
 
-def ensure_download(request, address, path, text):
-    """`http://ADDRESS/PATH` gives a certificate file to a device that does not trust this server yet. The rest of the address stays a 404."""
-    if any(sign in text for sign in "'$\\"):
-        raise ValueError('The file must not contain a quote, $ or a backslash.')
-    config = f"location = {path} {{\n    default_type application/x-x509-ca-cert;\n    return 200 '{text}';\n}}"
+def ensure_download(request, address, pages):
+    """`http://ADDRESS/PATH` for a device that does not trust this server yet. `pages`: {path: (type, text)}. The rest stays a 404."""
+    if any(sign in text for _, text in pages.values() for sign in "'$\\"):
+        raise ValueError('A page must not contain a quote, $ or a backslash.')
+    config = '\n'.join(f"location = {path} {{\n    default_type {kind};\n    return 200 '{text}';\n}}" for path, (kind, text) in pages.items())
     found = next((host for host in request('/nginx/dead-hosts') if address in host.get('domain_names', [])), None)
     if found and found.get('advanced_config') == config:
         return
     data = {'certificate_id': 0, 'ssl_forced': False, 'hsts_enabled': False, 'hsts_subdomains': False, 'http2_support': False,
-            'advanced_config': config, 'meta': {MARKER: {'download': path}}}
+            'advanced_config': config, 'meta': {MARKER: {'download': list(pages)}}}
     if found:
         request('/nginx/dead-hosts/' + str(found['id']), data, 'PUT')
     else:

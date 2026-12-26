@@ -23,7 +23,41 @@ ID = 'own'
 NPM_PROVIDER = 'other'  # what Nginx Proxy Manager calls an uploaded certificate
 FILES = ('authority', 'certificate.crt')
 AUTHORITY = 'authority/authority.crt'
+PAGE = '/certificate'
 AUTHORITY_DAYS, DAYS, RENEW = 3650, 397, 60
+PAGE_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Install the certificate</title>
+<style>
+body { margin: 0 auto; max-width: 640px; padding: 24px; background: #0b0b0f; color: #f5f5f5; font: 17px/1.5 system-ui, sans-serif; }
+h1 { font-size: 26px; line-height: 1.25; }
+h2 { font-size: 18px; margin: 28px 0 4px; }
+p, ol { margin: 0; color: #c8c8d0; }
+ol { padding-left: 22px; }
+a { display: inline-block; margin: 8px 0; padding: 14px 20px; border-radius: 8px; background: #ef4444; color: #0b0b0f; font-weight: 700; text-decoration: none; }
+</style>
+</head>
+<body>
+<h1>Install the certificate of this server</h1>
+<a href="/certificate.crt">Download the certificate</a>
+<h2>iPhone, iPad</h2>
+<ol>
+<li>Settings &gt; General &gt; VPN &amp; Device Management: install the profile</li>
+<li>Settings &gt; General &gt; About &gt; Certificate Trust Settings: turn it on</li>
+</ol>
+<h2>Android</h2>
+<p>In Settings, search for "CA certificate" and choose the file.</p>
+<h2>Windows</h2>
+<p>Open the file, choose Install Certificate &gt; Local Machine &gt; Trusted Root Certification Authorities.</p>
+<h2>Mac</h2>
+<p>Open the file, then set it to Always Trust in Keychain Access.</p>
+</body>
+</html>
+"""
 
 
 def step_note(_provider):
@@ -94,7 +128,7 @@ def _ready(client):
         make_certificate(catalogue.DOMAIN, folder, _upload(client))
     elif not proxy.existing_wildcard(client):  # somebody deleted it in the proxy
         _upload(client)((folder / 'certificate.crt').read_text(), (folder / 'certificate.key').read_text())
-    default_site.ensure_download(client.request, catalogue.HOST, '/certificate', (folder / 'authority.crt').read_text())
+    default_site.ensure_download(client.request, catalogue.HOST, {PAGE: ('text/html', PAGE_HTML), PAGE + '.crt': ('application/x-x509-ca-cert', (folder / 'authority.crt').read_text())})
     if not proxy.certificate_ready(client):
         raise RuntimeError('Nginx Proxy Manager did not take the certificate. Look at: mlsk logs nginx-proxy-manager')
 
@@ -111,7 +145,7 @@ def step(client):
     _ready(client)
     blank_line()
     print('  Install the certificate on every device. Open this address on the device:')
-    web_address(f'http://{catalogue.HOST}/certificate')
+    web_address(f'http://{catalogue.HOST}{PAGE}')
     print(f'  In your router, set the DNS server to {catalogue.HOST}.')
     print('  If the router cannot do this, set it on every device.')
     choices = ('Done, check it',)

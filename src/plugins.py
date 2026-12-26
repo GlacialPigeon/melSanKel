@@ -67,6 +67,7 @@ INTERFACES: dict[str, dict] = {
             "step": callable,          # (NPM client) -> the whole step; it pauses or returns when it is finished
         },
         "optional": {
+            "PAGE": str,               # path on http://ADDRESS where a device gets what it needs in order to trust it
             "AUTHORITY": str,          # file below nginx-proxy-manager that programs need in order to trust it
             "renew": callable,         # () -> renews it when it is time; runs with every `mlsk watch`
         },

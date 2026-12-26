@@ -196,6 +196,7 @@ Node.js program on the server and `trusted_in(app)` for a container.
 | `FILES` | tuple | Folder below `nginx-proxy-manager` and pattern of the certificate files |
 | `step_note(provider)` | function | The line below the heading of step 5 |
 | `step(client)` | function | The whole step; it returns when it is finished, or pauses |
+| `PAGE` | text, optional | The path on `http://ADDRESS` where a device gets the certificate and the instructions |
 | `AUTHORITY` | text, optional | The file that a device needs in order to trust it |
 | `renew()` | function, optional | Runs with the checks of the server every five minutes, for a certificate that the proxy cannot renew |
 

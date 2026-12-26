@@ -1031,7 +1031,7 @@ def verify_host() -> dict:
 READABLE_FIELDS = {
     "system.username", "system.uid", "system.gid", "system.hostname", "system.architecture",
     "system.timezone", "network.host_ip", "network.gateway", "network.stable_ip", "network.move_to", "notifications.channel",
-    "network.interface", "domain.name", "domain.email", "domain.step_note", "paths.stacks_dir",
+    "network.interface", "domain.name", "domain.email", "domain.step_note", "domain.certificate_page", "paths.stacks_dir",
     "system.os_family", "system.os_codename", "images.mode", "access.outside"
 }
 
@@ -1047,6 +1047,10 @@ def read_field(key: str) -> str:
         import certificates
         provider = provider_of(config)
         return certificates.of(provider).step_note(provider)
+    if key == "domain.certificate_page":  # only when a device has to install the certificate
+        import certificates
+        page = getattr(certificates.of(provider_of(config)), "PAGE", "")
+        return page and f"http://{config['network']['host_ip']}{page}"
     section, name = key.split(".", 1)
     if key == "access.outside":
         return access.saved(config)

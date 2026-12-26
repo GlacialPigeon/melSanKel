@@ -60,4 +60,17 @@ with tempfile.TemporaryDirectory(prefix='melsankel-phones-') as name:
     code,output=terminal(command,env,'2\n1\n2\n')
     assert '  3. In Settings > Manage users, add a user:\n' in output,output
     assert sorted(path.name for path in (root/'state').iterdir())==['core.done','sent'] and not (root/'stacks/_lab').exists()
+# A domain only for this network: the certificate comes before the address, and the DNS server is one of the things to check.
+with tempfile.TemporaryDirectory(prefix='melsankel-phones-') as name:
+    import setup_config
+    from _sample_config import sample_config
+    root=Path(name);env=fixture(root);env.update(LC_ALL='C.UTF-8',COLUMNS='80');(root/'state/core.done').touch()
+    for outside,steps,first,last in (('none','1. Connect the phone to your Wi-Fi\n  2.','It uses your Wi-Fi, not a guest network','    The DNS server of your Wi-Fi is 192.0.2.20\n'),
+                                     ('tailscale','2. Allow the VPN and leave Tailscale on\n  3.','Tailscale is on and signed in with the same account','')):
+        cfg=sample_config();cfg['domain']={'name':'office.home.arpa','provider':'lan'};cfg['access']={'outside':outside};cfg['notifications']={'channel':'telegram'}
+        setup_config.save(Path(env['MLSK_CONFIG']),cfg,replace=True)
+        code,output=terminal(['bash',str(REPO/'scripts/phones.sh'),str(root)],env,'1\n2\n3\n')
+        number=3 if outside=='none' else 4
+        assert f'  {steps} Install the certificate from http://192.0.2.20/certificate\n  {number}. Open this address:\n\n    https://vault.office.home.arpa\n' in output,output
+        assert f'  Check on the phone:\n    {first}\n    The phone has internet, over Wi-Fi or mobile data\n    The certificate is installed and trusted\n{last}\n  [1] It opens' in output,output
 print('PHONES TEST OK: optional selection, a way back to the phones, both confirmations and hidden credentials')

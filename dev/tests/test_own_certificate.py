@@ -108,6 +108,9 @@ class Own(unittest.TestCase):
         self.assertEqual(host['domain_names'], [HOST])
         self.assertIn((self.folder / 'authority.crt').read_text(), host['advanced_config'])
         self.assertNotIn('PRIVATE', host['advanced_config'])
+        self.assertIn('location = /certificate {\n    default_type text/html;', host['advanced_config'])
+        self.assertIn('href="/certificate.crt"', host['advanced_config'])
+        self.assertIn('location = /certificate.crt {', host['advanced_config'])
         # Again, after an interruption: nothing is made twice, a device that has the authority already keeps it.
         before = {path.name: path.read_text() for path in self.folder.iterdir()}
         self.assertTrue(self.step(client, ['2'])[1])
@@ -191,7 +194,7 @@ class Own(unittest.TestCase):
 
     def test_the_download_can_break_nothing(self):
         with self.assertRaises(ValueError):
-            default_site.ensure_download(Client().request, HOST, '/certificate', "'; return 200")
+            default_site.ensure_download(Client().request, HOST, {'/certificate': ('text/html', "'; return 200")})
 
 
 if __name__ == '__main__':

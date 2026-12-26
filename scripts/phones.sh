@@ -5,6 +5,7 @@ need_user
 requires core
 domain="$(cfg domain.name)"
 channel="$(cfg notifications.channel)"
+certificate="$(cfg domain.certificate_page)"  # empty when every phone trusts the certificate already
 section 'PHONES'
 # Names shown to the user.
 phone_name() {
@@ -51,21 +52,23 @@ esac
 # Nothing is remembered: the next phone, also one of the same kind, gets the same instructions.
 if [[ "$tailscale" == 1 ]]; then
 section 'TAILSCALE ON THE PHONE'
-terminal_text <<TXT
-  1. Install Tailscale and sign in with the same account as before
-  2. Allow the VPN and leave Tailscale on
-  3. Open this address:
-TXT
-_tf address "https://vault.$domain"
-msg 'It also works on Wi-Fi. Turn Wi-Fi off once, to be sure that Tailscale works.'
+open_steps=('Install Tailscale and sign in with the same account as before' 'Allow the VPN and leave Tailscale on')
+checks=('Tailscale is on and signed in with the same account')
 else
 section 'YOUR SERVICES ON THE PHONE'
-terminal_text <<TXT
-  1. Connect the phone to your Wi-Fi
-  2. Open this address:
-TXT
-_tf address "https://vault.$domain"
+open_steps=('Connect the phone to your Wi-Fi')
+checks=('It uses your Wi-Fi, not a guest network')
 fi
+checks+=('The phone has internet, over Wi-Fi or mobile data')
+if [[ -n "$certificate" ]]; then
+  open_steps+=("Install the certificate from $certificate")
+  checks+=('The certificate is installed and trusted')
+  [[ "$tailscale" == 1 ]] || checks+=("The DNS server of your Wi-Fi is $(cfg network.host_ip)")
+fi
+number=0
+for line in "${open_steps[@]}" 'Open this address:'; do printf '  %s. %s\n' "$((++number))" "$line"; done | terminal_text
+_tf address "https://vault.$domain"
+[[ "$tailscale" == 0 ]] || msg 'It also works on Wi-Fi. Turn Wi-Fi off once, to be sure that Tailscale works.'
 # What a person can put right is tried again here: an answer of "no" never ends the command (rule 12).
 while true; do
   choose '  [1] It opens, continue' '  [2] It does not open' '  [3] Not now'
@@ -74,11 +77,7 @@ while true; do
     3) later ;;
   esac
   _tf blank
-  terminal_text <<TXT
-  Check on the phone:
-    $([[ "$tailscale" == 1 ]] && printf 'Tailscale is on and signed in with the same account' || printf 'It uses your Wi-Fi, not a guest network')
-    The phone has internet, over Wi-Fi or mobile data
-TXT
+  { printf '  Check on the phone:\n'; printf '    %s\n' "${checks[@]}"; } | terminal_text
 done
 if [[ "$channel" == telegram ]]; then
   for device in "${devices[@]}"; do ok "Your $(phone_name "$device") is connected"; done
