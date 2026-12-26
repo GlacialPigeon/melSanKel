@@ -29,15 +29,11 @@ Potrjene 26. 12. 2026:
 | B15 | Program ostane angleški. Vpraša za jezik Nextclouda in jezike prepoznave besedila. |
 | B16 | Obnovitveni ključ hrani `owner`. |
 | B17 | `mlsk handover` izpiše list za predajo stranki, brez gesel. |
-
-Čakajo potrditev lastnika:
-
-| # | Predlog |
-|---|---------|
-| T1 | Cloudflare Tunnel kot neobvezen dodatek po namestitvi, z objavo po posameznih storitvah. |
-| T2 | Objaviti je mogoče samo Nextcloud, Paperless in Vaultwarden (seznam v 3.3). Upravljalne strani nikoli. |
-| T3 | Zasebni dostop prek aplikacije Cloudflare One kot druga možnost poleg Tailscale, če preizkus P5 uspe. |
-| T4 | Za strežnik se uporabi cela ločena domena, ne poddomena, kadar naj bo kaj objavljeno (razlog v 3.4). |
+| B18 | Cloudflare Tunnel je neobvezen dodatek po namestitvi, objava je po posameznih storitvah. |
+| B19 | Objaviti je mogoče samo Nextcloud, Paperless, Vaultwarden in ntfy. Upravljalne strani nikoli. |
+| B20 | Zasebni dostop prek aplikacije Cloudflare One je druga možnost poleg Tailscale, če preizkus P5 uspe. |
+| B21 | Strežnik, ki kaj objavlja, dobi celo ločeno domeno, ne poddomene (razlog v 3.4). |
+| B22 | SFTP je dodaten cilj kopij za napravo na drugi lokaciji. Dostop do te naprave uredi njen lastnik na svoji strani. melSanKel potrebuje samo naslov, vrata, uporabnika, mapo in ključ. Samba ostane za lokalno omrežje in VPN. |
 
 ## 2. Vloge in pravice
 
@@ -116,7 +112,7 @@ Vrstni red: Nextcloud (račun onemogočen, seje zaprte), Paperless (račun neakt
 | Način | Za koga | Kaj potrebuje | Privzeto |
 |---|---|---|---|
 | Lokalno omrežje | vsi v hiši ali pisarni | nič na napravah | da |
-| Zasebno od zunaj | `it`, zaposleni na poti | aplikacija na napravi (Tailscale, po T3 tudi Cloudflare One) | ne |
+| Zasebno od zunaj | `it`, zaposleni na poti | aplikacija na napravi (Tailscale, po B20 tudi Cloudflare One) | ne |
 | Objavljeno | zaposleni in stranke, brez aplikacije | domena v Cloudflare in Tunnel | ne |
 
 Vrata na usmerjevalniku se ne odpirajo v nobenem načinu.
@@ -130,7 +126,7 @@ Vrata na usmerjevalniku se ne odpirajo v nobenem načinu.
 - DuckDNS: preveriti, ali sprejme zasebni naslov (P4). Če ne, ostane pot prek Pi-hole.
 - Slabost: lokalni naslov je javno viden. Brez interneta imena delujejo samo prek Pi-hole.
 
-### 3.3 Objavljeno: Cloudflare Tunnel (T1, T2)
+### 3.3 Objavljeno: Cloudflare Tunnel (B18, B19)
 
 Kako deluje: vsebnik `cloudflared` sam odpre odhodno povezavo do Cloudflare. Vhodnih vrat in javnega naslova ne potrebuje, zato deluje tudi za CGNAT.
 
@@ -139,7 +135,7 @@ Kako deluje: vsebnik `cloudflared` sam odpre odhodno povezavo do Cloudflare. Vho
 | Nextcloud | da, na izbiro | delo od zunaj, deljenje s strankami |
 | Paperless | da, na izbiro, z opozorilom | občutljivi dokumenti |
 | Vaultwarden | da, na izbiro, z opozorilom | telefoni brez VPN |
-| ntfy | odprto | obvestila zunaj doma; odločitev po preizkusu |
+| ntfy | da, na izbiro | obvestila zunaj hiše ali pisarne; prijava je obvezna, teme niso javne |
 | NPM, Pi-hole, Kuma, WUD, Beszel, Mailpit, Homepage, UrBackup, SSH | nikoli | upravljanje ali brez prijave |
 
 Ukazi: `mlsk tunnel on`, `off`, `publish NAME`, `unpublish NAME`, `status`.
@@ -159,7 +155,7 @@ Omejitve, ki jih program pove pred vklopom:
 - Pogoji za CDN omejujejo video in nesorazmeren delež velikih datotek. Tunnel ni za medijski strežnik ali varnostne kopije.
 - V lokalnem omrežju brez Pi-hole gre promet objavljene storitve prek interneta. S Pi-hole gre neposredno.
 
-### 3.4 Izbira domene (T4)
+### 3.4 Izbira domene (B21)
 
 - Brezplačni certifikat Cloudflare pokrije `example.com` in `vault.example.com`, ne pa `vault.lab.example.com`. Globlja imena zahtevajo plačljiv dodatek.
 - Zato: strežnik, ki bo kaj objavljal, dobi celo domeno. Poddomena je dovoljena, `mlsk tunnel publish` pa jo zavrne z razlago.
@@ -170,7 +166,7 @@ Omejitve, ki jih program pove pred vklopom:
 
 - Tailscale: `mlsk tailscale on|off`. Brezplačni paket je samo za nekomercialno rabo, program to pove. Koraki, telefoni, `watch`, `selftest`, obnova in odstranitev morajo delovati brez njega.
 - Cilj kopij na naslovu Tailscale je mogoče dodati šele po vklopu.
-- Cloudflare One (T3): isti tunel dobi še pot do naslova strežnika (/32). Naprave imajo aplikacijo in se prijavijo z e-pošto. Do 50 uporabnikov brezplačno, ob prijavi pa zahteva plačilne podatke. Promet ni omejen na 100 MB na zahtevo in TLS ostane do strežnika, če pregled TLS ni vklopljen. Zasebna omrežja so v odjemalcu privzeto izključena, zato je treba spremeniti nastavitev poti. Pravilo na začetku zavrne vse razen strežnika.
+- Cloudflare One (B20): isti tunel dobi še pot do naslova strežnika (/32). Naprave imajo aplikacijo in se prijavijo z e-pošto. Do 50 uporabnikov brezplačno, ob prijavi pa zahteva plačilne podatke. Promet ni omejen na 100 MB na zahtevo in TLS ostane do strežnika, če pregled TLS ni vklopljen. Zasebna omrežja so v odjemalcu privzeto izključena, zato je treba spremeniti nastavitev poti. Pravilo na začetku zavrne vse razen strežnika.
 
 ## 4. Pošta
 
@@ -214,6 +210,7 @@ Omejitve, ki jih program pove pred vklopom:
 
 - Jedro in manjše aplikacije ostanejo v sedanjem arhivu `.tar.gz.age`.
 - Nextcloud in Paperless gresta v shrambo `restic`: na lokalni cilj in prek `rclone` na Sambo (ne prek priklopljene mape CIFS).
+- Cilj SFTP (B22) je nova datoteka v `src/backup_targets/`. Velja za arhiv jedra in za `restic`. Ključ SSH ustvari program, javni del izpiše za skrbnika druge naprave. Ključ strežnika se ob prvi povezavi pokaže in potrdi, ob spremembi se kopija ustavi. Gesla ni.
 - Geslo shrambe je v arhivu jedra. Obnovitveni ključ ostane eden.
 - Potek za eno aplikacijo: način vzdrževanja ali ustavitev, izvoz baze, posnetek baze in datotek skupaj, vrnitev. Napaka aplikacijo vedno vrne v delovanje.
 - Prva kopija lahko traja dolgo. Pred začetkom se izpiše velikost, izpad je samo med posnetkom.
@@ -235,7 +232,7 @@ Omejitve, ki jih program pove pred vklopom:
 Tečejo na GitHubu s pravimi vsebniki, na AMD64 in ARM64. Če preizkus ne uspe, se najprej popravi ta načrt.
 
 - [ ] P1 Vaultwarden: povabilo v organizacijo prek API, zbirka na osebo, vnos gesla pred sprejemom, sprejem, potrditev z `bw`, odvzem dostopa.
-- [ ] P2 `restic` prek `rclone` na Sambo: prva in druga kopija, prekinjena povezava, obnova, čiščenje starih.
+- [ ] P2 `restic` prek `rclone` na Sambo in SFTP: prva in druga kopija, prekinjena povezava, obnova, čiščenje starih.
 - [ ] P3 Nextcloud: osebe in skupine z `occ`, kopija med delom, obnova v prazen vsebnik, primerjava datotek, nadgradnja za eno glavno različico.
 - [ ] P4 DNS: zapis na zasebni naslov pri Cloudflare in DuckDNS, zaznava usmerjevalnika, ki ga zavrne. Potrebuje lastnikov račun, zato teče na napravi.
 - [ ] P5 Tunnel: objava ene storitve, naslov obiskovalca, datoteka nad 100 MB z odjemalcem, zasebna pot prek Cloudflare One. Teče na napravi.
@@ -250,12 +247,12 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 - [ ] G2 Ponudnik Cloudflare in izbira ponudnika
 - [ ] G3 Zapisi DNS, Tailscale kot možnost, novi koraki
 - [ ] G4 Posredovanje pošte
-- [ ] G5 Kopija samo sprememb
+- [ ] G5 Kopija samo sprememb, cilj SFTP
 - [ ] G6 Neobvezne storitve v čarovniku, Paperless, skener
 - [ ] G7 Nextcloud
 - [ ] G8 UrBackup
 - [ ] G9 Osebe, skupine, pravice, odhod
-- [ ] G10 Tunnel (T1, T2), nato zasebni dostop (T3)
+- [ ] G10 Tunnel (B18, B19), nato zasebni dostop (B20)
 - [ ] G11 `mlsk handover`, obnova in odstranitev z vsem vklopljenim
 - [ ] G12 Čista namestitev na Debian VM, nato Raspberry Pi; zapis v `dev/device-tests/`
 
