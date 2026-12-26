@@ -7,3 +7,4 @@ Pravi vsebniki na GitHubu, AMD64 in ARM64. Vsa gesla so naključna in veljajo sa
 - `p3_nextcloud.sh`: osebe, skupine, kopija med delom, obnova, nadgradnja
 - `p4_cloudflare.sh`: NPM pozna ponudnika, pravi Cloudflare zavrne napačen žeton
 - `p6_local.sh`: lokalna domena z lastnim izdajateljem, certifikat v NPM, podaljšanje, kdo mu zaupa
+- `p7_tunnel.sh`: `cloudflared` pred NPM, naslov obiskovalca, stanje zdravja
