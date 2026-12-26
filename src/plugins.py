@@ -1,0 +1,205 @@
+"""Plugin loader: one folder per kind, one .py file per plugin.
+
+A plugin is a module in `src/<kind>/`. It declares what it is through plain module-level names
+(see docs/plugins.md). The loader finds the files, imports them and checks every declared name
+against the interface of its kind. A broken plugin stops the program with the file name and the
+reason. It is never skipped silently.
+
+Adding a service, a domain provider, a notification channel or a backup target is one new file in
+the matching folder: nothing else has to be edited.
+"""
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+from types import ModuleType
+
+BASE = Path(__file__).resolve().parent
+
+
+_LOADED: dict[Path, ModuleType] = {}  # one import per file
+
+
+class PluginError(RuntimeError):
+    """A plugin file that cannot be used. The message names the file and the reason."""
+
+
+# What each kind of plugin must declare. A value is a type (the name must hold such a value) or
+# `callable` (the name must be a function). Names in OPTIONAL may be missing.
+INTERFACES: dict[str, dict] = {
+    # Domain provider: how a domain name is checked and how the HTTPS certificate is proven.
+    "providers": {
+        "required": {
+            "ID": str,                 # short key stored in the configuration, e.g. "duckdns"
+            "LABEL": str,              # name shown to the person, e.g. "DuckDNS"
+            "DOMAIN_EXAMPLE": str,     # example of a valid domain, e.g. "mylab.duckdns.org"
+            "domain_ok": callable,     # (name) -> bool
+            "domain_help": callable,   # () -> list of text lines shown before the domain is asked
+            "TOKEN_LABEL": str,        # what the secret is called when it is asked for
+            "SITE": str,               # address where the person finds the domain and the token
+            "domain_prompt": callable,  # () -> the question that asks for the domain
+            "domain_error": callable,  # () -> text when the domain is not accepted
+            "token_help": callable,    # () -> where the token is; SITE is shown on the next line
+            "npm_certificate_meta": callable,  # (token) -> dict for the NPM certificate request
+            "redact": callable,        # (text) -> text without the token
+        },
+        "optional": {
+            "failure_reason": callable,  # (text, domain) -> one sentence when the provider itself refused, or ''
+        },
+    },
+    # Core service: one Compose project of the core. `build(shared)` creates its catalogue.App.
+    "services": {
+        "required": {
+            "ID": str,                 # the service name, also the folder name under the stacks folder
+            "LABEL": str,              # name shown to the person
+            "CHANGELOG": str,          # fixed page with the release notes
+            "build": callable,         # (shared: dict) -> None; creates the App, may put values in `shared`
+        },
+        "optional": {
+            "ORDER": int,              # position; the order also gives the local port numbers
+            "HOSTNAME": str,           # first part of the address, default is ID
+            "enabled": callable,       # (channel) -> bool; False when the service is not part of the core
+            "HOMEPAGE": tuple,         # (group, icon, description, position) of its entry on the Homepage; none = no entry
+            "CREDENTIALS": tuple,      # (user key, password key, fixed user) in its .env, for the copy in Vaultwarden
+            "EXPECTED_STATUS": tuple,  # HTTP statuses that mean it is healthy (default: the usual ones)
+            "RESTART_ORDER": int,      # position when the services start again after a backup
+            "STEP": str,               # installation step that starts it (dns-core, core, monitoring, ...)
+            "STOP_FIRST": bool,        # stops before the others during a backup or restore
+        },
+    },
+    # Notification channel: where alerts and notices are sent.
+    "notifiers": {
+        "required": {
+            "ID": str,                 # short key stored in the configuration (notifications.channel), e.g. "ntfy"
+            "LABEL": str,              # name shown to the person
+            "NOTE": str,               # one sentence about the channel, shown when the person chooses
+            "send": callable,          # (level, title, body, url, topic, silent) -> None; raises when it fails
+        },
+        "optional": {
+            "ORDER": int,
+            "SHOWS_COMMAND": bool,     # True: the text names the Telegram command that deals with the message (a channel without buttons)
+        },
+    },
+    # Backup destination besides the local folder. Copies go to it with rclone.
+    "backup_targets": {
+        "required": {
+            "ID": str,                 # short key stored in the backup settings, e.g. "samba"
+            "LABEL": str,              # long name shown in menus
+            "SHORT_LABEL": str,        # short name for lists and summaries
+            "PREPARE": str,            # what to have ready, in the checklist ("a Samba share")
+            "DEFAULT_RETAIN": int,     # how many copies are kept by default
+            "REMOTE_NAME": str,        # section name in the rclone file, e.g. "melsankel_samba"
+            "configure": callable,     # (root) -> None; guided setup of the connection
+            "remote_path": callable,   # (root) -> rclone address of the folder with the copies
+            "location": callable,      # (folder) -> where the copies are, in words
+            "forget": callable,        # (root) -> None; removes what the target keeps besides the rclone section
+            "removal_notes": callable,  # () -> lines shown after the destination was removed
+            "uninstall_action": callable,  # (location) -> line for the uninstall summary, or None for the generic one
+        },
+        "optional": {
+            "ORDER": int,
+            "CHOICE": str,             # the name in the question where the backups go, when it says more than LABEL
+        },
+    },
+    # Telegram bot command: one file is one command of the bot (/help, /status, /restart ...).
+    "bot_commands": {
+        "required": {
+            "ID": str,                 # the command without the slash: lower case letters, digits and underscore
+            "DESCRIPTION": str,        # one line for the menu of Telegram and for /help
+            "KIND": str,               # read (always on), action (needs actions on) or danger (needs the danger switch too)
+            "run": callable,           # (bot, chat_id, argument) -> reply text (HTML) or None when the command sent its own message
+        },
+        "optional": {
+            "ORDER": int,              # position in the menu and /help
+            "NEEDS_IDLE": bool,        # an action refuses to start while a backup holds the lock (default True)
+            "confirm": callable,       # (bot, argument) -> Proposal, or a text that says why nothing can be done
+            "execute": callable,       # (bot, argument) -> (ok, text); runs after the confirmation
+        },
+    },
+}
+
+
+def _check(path: Path, module: ModuleType, kind: str) -> None:
+    spec = INTERFACES[kind]
+    for name, want in spec["required"].items():
+        if not hasattr(module, name):
+            raise PluginError(f"{path}: missing '{name}' (a {kind[:-1]} plugin must declare it)")
+        value = getattr(module, name)
+        if want is callable:
+            if not callable(value):
+                raise PluginError(f"{path}: '{name}' must be a function")
+        elif not isinstance(value, want) or (want is str and not value.strip()):
+            raise PluginError(f"{path}: '{name}' must be a non-empty {want.__name__}")
+    for name, want in spec["optional"].items():
+        if hasattr(module, name):
+            value = getattr(module, name)
+            if (want is callable and not callable(value)) or (want is not callable and not isinstance(value, want)):
+                raise PluginError(f"{path}: '{name}' has the wrong type")
+
+
+def _import(path: Path, kind: str) -> ModuleType:
+    name = f"{kind}.{path.stem}"
+    if path in _LOADED:
+        return _LOADED[path]
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise PluginError(f"{path}: cannot be loaded")
+    module = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)
+    except Exception as error:  # a plugin may fail in any way; the person sees which file and why
+        raise PluginError(f"{path}: {type(error).__name__}: {error}") from error
+    _LOADED[path] = module
+    return module
+
+
+def load(kind: str, folder: Path | None = None) -> list[ModuleType]:
+    """All plugins of one kind, in the order of their ORDER (default 100), then by file name.
+
+    `folder` is for tests: it replaces `src/<kind>/`."""
+    if kind not in INTERFACES:
+        raise PluginError(f"unknown plugin kind '{kind}'")
+    root = folder if folder is not None else BASE / kind
+    if not root.is_dir():
+        return []
+    found = []
+    for path in sorted(root.glob("*.py")):
+        if path.name.startswith("_"):
+            continue
+        module = _import(path, kind)
+        _check(path, module, kind)
+        found.append((getattr(module, "ORDER", 100), path.name, module))
+    ids = [getattr(m, "ID", None) for _, _, m in found]
+    seen = set()
+    for (_, filename, _), plugin_id in zip(found, ids):
+        if plugin_id is not None:
+            if plugin_id in seen:
+                raise PluginError(f"{root / filename}: the id '{plugin_id}' is already used by another plugin")
+            seen.add(plugin_id)
+    return [module for _, _, module in sorted(found, key=lambda item: (item[0], item[1]))]
+
+
+def get(kind: str, plugin_id: str) -> ModuleType:
+    """The plugin of this kind with this id, or a PluginError that lists the ones that exist."""
+    modules = load(kind)
+    for module in modules:
+        if getattr(module, "ID", None) == plugin_id:
+            return module
+    known = ", ".join(str(getattr(m, "ID", m.__name__)) for m in modules) or "none"
+    raise PluginError(f"no {kind[:-1]} '{plugin_id}' (available: {known})")
+
+
+def check_all() -> None:
+    """Load every plugin of every kind. Called at program start: a broken file stops the program there."""
+    for kind in INTERFACES:
+        load(kind)
+
+
+def stop_if_broken() -> None:
+    """For entry points: print the problem and exit with status 1 instead of a traceback."""
+    try:
+        check_all()
+    except PluginError as error:
+        from terminal_format import error as show_error
+        show_error(f"A plugin file is broken, so melSanKel does not start: {error}")
+        raise SystemExit(1) from None

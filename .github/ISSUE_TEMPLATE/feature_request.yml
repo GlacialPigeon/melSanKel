@@ -1,0 +1,15 @@
+name: Idea or request
+description: Something melSanKel could do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do
+      description: The problem first, then the way you imagine it
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it today

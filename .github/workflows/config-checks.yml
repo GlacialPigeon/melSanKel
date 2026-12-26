@@ -1,0 +1,110 @@
+name: Installer and recovery checks
+# A push runs one job (`quick`), also on main, so that a private repository does not use up its minutes. Everything runs on
+# pull requests and by hand: gh workflow run config-checks.yml --ref main
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - 'feat/**'
+      - 'fix/**'
+      - 'feature/**'
+    paths-ignore:
+      - 'docs/**'
+
+permissions:
+  contents: read
+
+jobs:
+  quick:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age rclone
+          python3 -m pip install --disable-pip-version-check PyYAML ruff
+      - name: Static checks
+        run: |
+          ruff check --select F src tests
+          shellcheck --severity=error install.sh scripts/*.sh
+          python3 -m compileall -q src tests
+      - name: Installer and recovery regression tests
+        run: bash install.sh test
+
+  # Both architectures on real runners (10.3, R13). The offline tests use stubs for the host, so they run the same
+  # on AMD64 and on ARM64; the installation itself is tested on real computers.
+  offline-regression:
+    if: github.event_name != 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age rclone
+          python3 -m pip install --disable-pip-version-check PyYAML
+      - name: Python syntax
+        run: python3 -m compileall -q src tests
+      - name: Installer and recovery regression tests
+        run: bash install.sh test
+      - name: Verify entry point fails safely without saved config
+        run: |
+          ! bash install.sh continue
+          ! bash install.sh system
+          ! bash install.sh generate
+          bash install.sh help
+          bash install.sh detect >/dev/null
+
+  # The code must run on the Python of the oldest supported system (3.13, Debian 13) and on the newest Python.
+  python-versions:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13", "3.x"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age rclone
+          python -m pip install --disable-pip-version-check PyYAML
+      - name: Python syntax
+        run: python -m compileall -q src tests
+      - name: Installer and recovery regression tests
+        run: bash install.sh test
+
+  # The supported releases (11.3) in a clean container: the tests and the detection of the system run on them.
+  # Not required: a container has no init system and no hardware, so a failure here is looked at, not blocking.
+  supported-systems:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['debian:13', 'ubuntu:26.04']
+    container: ${{ matrix.image }}
+    steps:
+      - name: Install tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install --yes git sudo bash python3 python3-yaml gnupg nodejs age rclone iproute2 ca-certificates e2fsprogs
+      - uses: actions/checkout@v4
+      - name: Which system is this
+        run: python3 src/os_support.py check && python3 src/os_support.py source repository
+      - name: Installer and recovery regression tests
+        run: bash install.sh test

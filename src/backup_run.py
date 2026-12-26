@@ -1,0 +1,305 @@
+"""One backup run: notice, maintenance window, stop, archive, restart, upload, retention, report (40, 11.2, 20.1).
+
+The Docker and Uptime Kuma side comes in as `host`, an object with these methods (cli/backup.py provides them, the
+tests provide stand-ins):
+
+    running()                 -> {slug: [service, ...]} of what runs now
+    stop(slugs)               stops the services in the given order
+    restart(running)          -> list of slugs that did not come back (and clears backup-resume.json)
+    maintenance(start: bool)  mutes the monitors in Uptime Kuma, or ends that
+    push(message)             reports a good backup to the push monitor
+    notify(level, title, body)
+    sleep(seconds)
+"""
+import plugins
+import json
+import shutil
+import subprocess
+import time
+
+import app_registry
+import backup_estimate
+import backup_manager as manager
+import backup_note
+import backup_sequence
+import backup_session
+import backup_settings as rules
+import watch_settings
+from terminal_format import Progress, format_age, format_duration, heading, status
+from terminal_format import output as print
+
+NOTICE_WAIT = 10  # seconds between the notice and the stop; ntfy runs on this device and stops with the rest
+EXPECTED_SECONDS = 'unknown'
+
+
+# Services that stop before the others (AutoKuma, so that it does not report the stop of the rest).
+_STOP_FIRST = {m.ID for m in plugins.load('services') if getattr(m, 'STOP_FIRST', False)}
+
+
+def result_path():
+    return manager.root() / '_lab/backup-result.json'
+
+
+def resume_path():
+    return manager.root() / '_lab/backup-resume.json'
+
+
+def previous_result():
+    try:
+        return json.loads(result_path().read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def write_json(name, data, mode=0o644):
+    manager.atomic_text(manager.root() / '_lab' / name, json.dumps(data, indent=2) + '\n', mode)
+
+
+def last_good(previous):
+    times = [value for value in previous.get('last_success', {}).values() if isinstance(value, (int, float))]
+    return f'The last good backup was made {format_age(time.time() - max(times))}.' if times else 'There is no good backup yet.'
+
+
+def pause_estimate(previous):
+    """How long the core is away (T3, 40.7 e): the time measured last run, `unknown` before the first one."""
+    groups = previous.get('groups') or []
+    seconds = groups[0]['stopped_s'] if groups and groups[0].get('name') == 'core' else previous.get('stopped_s')
+    if not isinstance(seconds, (int, float)) or seconds <= 0:
+        return 'unknown'
+    return 'about ' + format_duration(max(60, round(seconds / 60) * 60))
+
+
+def _known():
+    try:
+        return app_registry.names(manager.root())
+    except (OSError, KeyError, ValueError):  # no installation to read: the identifiers are shown
+        return {}
+
+
+def _spoken(slugs):
+    return app_registry.spoken(slugs, _known())
+
+
+def downtimes(record):
+    """[(what, `2 min`)] for `/backup`: how long each part was away in the last backup, the core first."""
+    known = _known()
+    return [('The core services' if group['name'] == 'core' else backup_estimate.label({**group, 'names': [known.get(slug, slug) for slug in group['slugs']]}),
+             format_duration(max(1, group['stopped_s']))) for group in record.get('groups') or []]
+
+
+def notice_body(estimate):
+    """What stops, for how long, and what that means until it is back (11.2)."""
+    core, *apps = [item for item in estimate['groups'] if not item.get('idle')]
+    lines = [('The core services stop' if apps else 'All services stop') + f" for {backup_estimate.rounded(core['seconds'])}, Pi-hole too."]
+    if apps:
+        lines.append('Then your applications stop one at a time: ' + ', '.join(f"{backup_estimate.label(item)} {backup_estimate.rounded(item['seconds'])}" for item in apps) + '.')
+    lines.append('You get a message when it is done.')
+    return '\n'.join(lines)
+
+
+def preflight(host):
+    """Everything that can be checked before a service is stopped (40.2 point 1, T24)."""
+    data = manager.settings()
+    names = rules.selected(data)
+    if not names:
+        raise RuntimeError('No backup destination is set up. Add one with: mlsk backup configure')
+    if rules.untested(data):
+        raise RuntimeError('A destination was not tested yet. Finish the setup with: mlsk backup configure')
+    if not manager.public_path().exists():
+        raise RuntimeError('The recovery key is missing. Set up backups again with: mlsk backup configure')
+    for name in data['remotes']:
+        getattr(manager.target(name), 'refresh', lambda root: None)(manager.root())
+    if data.get('local'):
+        manager.local_directory()
+    directory = manager.staging_directory()
+    needed = manager.estimate_size() * 1.03 + 256 * 1024 ** 2
+    if shutil.disk_usage(directory).free < needed:
+        raise RuntimeError('Not enough free space for the backup on the server. Free some space or move the local backup folder.')
+    return data, names
+
+
+def upload_pending(names, results, errors):
+    """Copies that were made earlier but did not reach a destination yet (40.2 point 8)."""
+    pending = manager.pending()
+    left = {}
+    for name, archive in pending.items():
+        if name not in names:
+            continue
+        path = manager.staging_directory() / archive
+        if not path.is_file():
+            continue
+        try:
+            with Progress(f'Copying an earlier backup to the {rules.spoken(name)}') as progress:
+                manager.upload(path, name)
+                manager.retain_remote(name, keep=archive)
+                progress.done(True, f'{rules.LABELS[name]}: the earlier backup arrived')
+            results[name] = 'VERIFIED'
+        except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+            left[name] = archive
+            results[name] = 'FAILED'
+            errors[name] = str(exc)[:200]
+    manager.save_pending(left)
+    return left
+
+
+def clean_staging(left):
+    """Without a local destination the archive is deleted once every destination has it."""
+    data = manager.settings()
+    if data.get('local'):
+        return
+    keep = set(left.values())
+    for path in manager.staging_directory().glob('melsankel-*-full.tar.gz.age*'):
+        base = path.name[:-7] if path.name.endswith('.sha256') else path.name
+        if base not in keep:
+            path.unlink(missing_ok=True)
+
+
+def _failed(name, errors):
+    """The line of a destination that did not get the backup. The message already names it in most cases."""
+    label, text = rules.LABELS[name], errors[name]
+    status('', text if text.startswith(label) else f'{label}: {text}', 'error')
+
+
+def run(host, *, reason='manual', public=None, retain=True, keep=False):
+    """The whole run. Returns the record that was written; raises RuntimeError if the backup failed."""
+    previous = previous_result()
+    last_success = dict(previous.get('last_success', {}))
+    resume = resume_path()
+    if resume.exists() and host.restart(json.loads(resume.read_text())):
+        raise RuntimeError('Services from an interrupted backup are not running. Run: sudo mlsk internal backup-recover')
+    try:
+        data, names = preflight(host)
+        session = backup_session.Session(manager.root(), recipient_key=public)
+        limit = watch_settings.load(manager.root())['backup.downtime']
+    except (OSError, ValueError, RuntimeError) as exc:
+        write_json('backup-result.json', {**previous, 'time': time.time(), 'failed': str(exc)[:200]})
+        host.notify('critical', 'Backup failed', f'{str(exc)[:160]}\nNo service was stopped. {last_good(previous)}')
+        raise
+    remotes = [name for name in names if name != 'local']
+    results = {name: 'PENDING' for name in names}
+    errors = {}
+    heading('BACKUP' if last_success else 'FIRST BACKUP')
+    left = upload_pending(names, results, errors)
+    for name, state in list(results.items()):
+        if state == 'VERIFIED':
+            last_success[name] = time.time()
+    results = {name: 'PENDING' for name in names}
+
+    estimate = backup_estimate.mark_idle(backup_estimate.estimate(session.groups, previous), host.running())
+    for line in backup_estimate.preview_lines(estimate, limit):
+        print(line)
+    sent = host.notify('info', 'Backup starting', notice_body(estimate))
+    if any(state == 'SENT' for state in (sent or {}).values()):
+        with Progress('Sending a notice') as progress:
+            host.sleep(NOTICE_WAIT)
+            progress.clear()
+
+    running = host.running()
+    manager.atomic_text(resume, json.dumps(running, indent=2) + '\n', 0o644)
+    archive = None
+    failure = None
+    groups = []
+    down = {}
+    restart_failures = []
+    started = time.monotonic()
+    try:
+        host.maintenance(True)
+        groups = backup_sequence.copy_groups(host, session, running, down, first=_STOP_FIRST)
+        archive = session.finish(groups)
+        manager.verify_checksum(archive)
+    except backup_sequence.SequenceStopped as exc:
+        failure = exc
+        restart_failures = exc.slugs
+        session.abort()
+    except BaseException as exc:
+        failure = exc
+        session.abort()
+        if not isinstance(exc, Exception):
+            raise
+    finally:
+        if down:
+            restart_failures = sorted({*restart_failures, *host.restart(down)})
+        elif not restart_failures:
+            host.restart({})  # nothing is stopped: this only removes the resume file
+        try:
+            host.maintenance(False)
+        except Exception:
+            pass
+    paused_for = groups[0]['stopped_s'] if groups else 0
+    size = archive.stat().st_size if archive else 0
+
+    if archive is not None:
+        if 'local' in names:
+            try:
+                if retain:
+                    manager.retain_local(keep=archive)
+                results['local'] = 'VERIFIED'
+                last_success['local'] = time.time()
+                status('', f"{rules.LABELS['local']}: backup verified", 'success')
+            except (OSError, RuntimeError) as exc:
+                results['local'] = 'FAILED'
+                errors['local'] = str(exc)[:200]
+                _failed('local', errors)
+        for name in remotes:
+            try:
+                with Progress(f'Copying to the {rules.spoken(name)}') as progress:
+                    manager.upload(archive, name)
+                    if retain:
+                        manager.retain_remote(name, keep=archive)
+                    progress.done(True, f'{rules.LABELS[name]}: backup verified')
+                results[name] = 'VERIFIED'
+                last_success[name] = time.time()
+            except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+                results[name] = 'FAILED'
+                errors[name] = str(exc)[:200]
+                _failed(name, errors)
+        known = _known()
+        backup_note.write([name for name in names if results[name] == 'VERIFIED'], archive.name,
+                          [known.get(slug, slug) for group in session.groups for slug in group['slugs']])
+        left = {name: archive.name for name in remotes if results[name] != 'VERIFIED'}
+        manager.save_pending(left)
+        if not keep:
+            clean_staging(left)
+    else:
+        for name in names:
+            results[name] = 'FAILED'
+            errors[name] = str(failure)[:200] if failure else 'The archive was not made.'
+
+    record = {'time': time.time(), 'targets': results, 'errors': errors, 'archive': archive.name if archive else '',
+              'size': size, 'duration_s': round(time.monotonic() - started), 'stopped_s': paused_for, 'groups': groups,
+              'restart_failures': restart_failures, 'last_success': last_success, 'reason': reason}
+    write_json('backup-result.json', record)
+    report(host, previous, record, data, failure)
+    if failure is not None:
+        raise failure
+    if restart_failures:
+        raise RuntimeError('Services did not start again: ' + _spoken(restart_failures) + '. Run: sudo mlsk internal backup-recover')
+    if any(state != 'VERIFIED' for state in results.values()):
+        raise RuntimeError('The backup did not reach every destination. The next run tries again.')
+    return record
+
+
+def report(host, previous, record, data, failure):
+    """The message after the run: critical when no copy exists, warning for a partial one, recovery after a failure (40.2 point 8)."""
+    results = record['targets']
+    good = [name for name, state in results.items() if state == 'VERIFIED']
+    bad = [name for name, state in results.items() if state != 'VERIFIED']
+    last = last_good(previous)
+    if record['restart_failures']:
+        host.notify('critical', 'Services did not start', 'After the backup these do not run: ' + _spoken(record['restart_failures']) + '.\nStart them: sudo mlsk internal backup-recover')
+    if not good:
+        reason = record['errors'].get(bad[0], 'unknown reason') if bad else 'unknown reason'
+        host.notify('critical', 'Backup failed', f'{reason[:160]}\n{last}')
+        return
+    if bad:
+        missing = [f"Not copied to the {rules.spoken(name)}: {(record['errors'].get(name) or 'unknown reason').removeprefix(rules.LABELS[name] + ': ').rstrip('.')}." for name in bad]
+        there = ' and '.join('the ' + rules.spoken(name) for name in good)
+        host.notify('warning', 'Backup incomplete', '\n'.join([*missing, f'The copy in {there} is good. The next backup tries again.']))
+    else:
+        was_bad = bool(previous) and (previous.get('failed') or any(state != 'VERIFIED' for state in previous.get('targets', {}).values()))
+        body = f"{backup_estimate.size_text(record['size'])}, took {format_duration(record['duration_s'])}.\n{rules.sentence(data['schedule'])}."
+        host.notify('recovery' if was_bad else 'info', 'Backup finished', body)
+    try:
+        host.push(f"{len(good)} of {len(results)} destinations, {backup_estimate.size_text(record['size'])}")
+    except Exception:
+        pass

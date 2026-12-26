@@ -1,0 +1,398 @@
+#!/usr/bin/env python3
+"""`bash install.sh restore`: a new device from a full backup, without a complete installation first.
+
+    prepare [FILE or FOLDER]   as the person: find the backup, open and check all of it, compare the device, confirm, save the settings
+    unpack FILE                as root (called by prepare): ask for the key and unpack into /var/lib/melsankel-restore
+    facts | discard            as root: what the settings need from the unpacked backup | delete it
+    active                     exit 0 while a confirmed restore is not finished (`bash install.sh continue` goes on with it)
+    finish                     as the person: remove what only the restore needed
+
+Everything that can fail because of the person or the backup (a wrong key, a damaged file, another address) fails in `prepare`,
+before anything is installed. scripts/restore.sh then does the work. The key is never saved. The unpacked data is readable by
+root only and is deleted at the end.
+"""
+from __future__ import annotations
+
+import datetime
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+from pathlib import Path
+
+import plugins
+import rclone_config
+import samba_name
+import setup_config
+from interaction import Paused, ask, choice
+from terminal_format import Progress, blank_line, columns, command_block, error as show_error, heading, name_list, printed_elsewhere, status
+from terminal_format import output as print
+
+STAGE = Path('/var/lib/melsankel-restore')
+CONFIG = 'melsankel/config.toml'
+SHOWN = 9
+
+
+def marker() -> Path:
+    return setup_config.config_path().parent / 'restore.json'
+
+
+def state() -> dict:
+    try:
+        return json.loads(marker().read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def saved_name() -> str:
+    return state().get('archive', 'the backup')
+
+
+def _root(*args, **options):
+    return subprocess.run(['sudo', sys.executable, str(Path(__file__).resolve()), *map(str, args)], check=False, **options)
+
+
+# --- where the backup is --------------------------------------------------------------------------------------------------------
+
+def from_path(text: str) -> Path:
+    """The archive itself, or the newest one in a folder. Raises ValueError with what was checked."""
+    import backup_manager
+    path = Path(text).expanduser().absolute()
+    if path.is_dir():
+        found = backup_manager.valid_local_archives(path)
+        if not found:
+            raise ValueError('no complete backup is in this folder. A backup is a file melsankel-...-full.tar.gz.age with its .sha256 next to it.')
+        return found[0]
+    if not path.is_file():
+        raise ValueError('this file does not exist.')
+    if not backup_manager.ARCHIVE_RE.fullmatch(path.name):
+        raise ValueError('this is not a melSanKel backup. Its name is melsankel-...-full.tar.gz.age and must not be changed.')
+    try:
+        backup_manager.verify_checksum(path)
+    except RuntimeError as error:
+        raise ValueError(f'{error} The file {path.name}.sha256 must be next to it.') from None
+    return path
+
+
+def listing(entries: list[dict]) -> list[dict]:
+    """The complete backups of `rclone lsjson -R`, newest first."""
+    import backup_manager
+    paths = {entry['Path'] for entry in entries}
+    found = [entry for entry in entries if backup_manager.ARCHIVE_RE.fullmatch(entry['Name']) and entry['Path'] + '.sha256' in paths]
+    return sorted(found, key=lambda entry: entry['Name'], reverse=True)
+
+
+def label(entry: dict) -> str:
+    from backup_estimate import size_text
+    made = datetime.datetime.strptime(entry['Name'].split('-')[1], '%Y%m%dT%H%M%SZ').replace(tzinfo=datetime.timezone.utc).astimezone()
+    folder = str(Path(entry['Path']).parent)
+    return f"{made:%Y-%m-%d %H:%M}  {size_text(entry['Size']):>8}" + ('' if folder == '.' else f'  {folder}')
+
+
+def from_samba(home: Path, last: dict) -> Path:
+    """Choose a backup on a share and download it. The login is used once and saved nowhere. `last` holds the share and the username
+    of the try before, so that after a mistake only the wrong part is typed again; never the password."""
+    import backup_settings as rules
+
+    def check(address):
+        try:
+            rules.check_samba_share(address)
+        except ValueError as error:
+            return str(error)
+        return None
+
+    heading('SAMBA SHARE')
+    print('  It must be on your home network, Tailscale is not connected yet.')
+    blank_line()
+    address = ask('share' if last.get('share') else 'share, for example //192.168.1.10/backups', default=last.get('share'), check=check)
+    last['share'] = address
+    host, share, folder = rules.check_samba_share(address)
+    name, host = host, samba_name.find(host)
+    if not host:
+        raise ValueError(f'{name} was not found on this network. Enter the IP address of that computer instead of its name.')
+    typed = last['user'] = ask('username', default=last.get('user') or 'guest')
+    domain, _, user = typed.rpartition('\\')  # a Windows domain is rare: it can stand in front of the name
+    password = ask('password', secret=True, optional=True)
+    with tempfile.TemporaryDirectory(prefix='melsankel-restore-') as private:
+        config = Path(private) / 'rclone.conf'
+
+        def rclone(*args, text=None):
+            result = subprocess.run(['rclone', '--config', str(config), *args], input=text, capture_output=True, text=True)
+            if result.returncode:
+                raise ValueError(rclone_config.reason(result.stderr, host))
+            return result.stdout
+
+        hidden = rclone('obscure', '-', text=password + '\n').strip() if password else ''
+        config.touch(mode=0o600)
+        config.write_text(f'[share]\ntype = smb\nhost = {host}\nuser = {user}\npass = {hidden}\ndomain = {domain or "WORKGROUP"}\n')
+        base = f'share:{share}' + (f'/{folder}' if folder else '')
+        limits = ('--contimeout', '15s', '--timeout', '2m', '--retries', '2')
+        with Progress('Looking for backups') as progress:
+            found = listing(json.loads(rclone('lsjson', '-R', '--files-only', '--max-depth', '5', base, *limits) or '[]'))
+            progress.clear()
+        if not found:
+            raise ValueError('no complete backup was found on this share.')
+        blank_line()
+        print('  Which backup do you want to restore?\n')
+        for number, entry in enumerate(found[:SHOWN], 1):
+            print(f'  [{number}] {label(entry)}')
+        if len(found) > SHOWN:
+            print(f'\n  {len(found) - SHOWN} older ones are not shown. For one of them, copy the file to this server.')
+        print()
+        entry = found[int(choice([str(n) for n in range(1, min(len(found), SHOWN) + 1)])) - 1]
+        target = home / 'melSanKel_restore'
+        target.mkdir(mode=0o700, exist_ok=True)
+        with Progress('Downloading the backup') as progress:
+            for name in (entry['Path'], entry['Path'] + '.sha256'):
+                rclone('copyto', f'{base}/{name}', str(target / Path(name).name), *limits)
+            progress.done(True, 'Downloaded the backup')
+    return from_path(str(target / entry['Name']))
+
+
+def find(source: str | None, home: Path) -> Path:
+    last = {}
+    while True:
+        try:
+            if source:
+                return from_path(source)
+            blank_line()
+            print('  Where is the backup?\n')
+            print('  [1] On a Samba share or NAS')
+            print('  [2] In a file or folder on this server\n')
+            if choice(('1', '2')) == '1':
+                return from_samba(home, last)
+            return from_path(ask('backup file, or the folder it is in'))
+        except ValueError as error:
+            status('', str(error)[:1].upper() + str(error)[1:], 'error')
+            if source:
+                raise RuntimeError('Nothing was changed.') from None
+            print()
+
+
+# --- the settings ---------------------------------------------------------------------------------------------------------------
+
+def compare(facts: dict, found: dict) -> list[tuple[str, str, str]]:
+    """What differs from the old server in a way the data cannot follow."""
+    from backup_restore import mismatches
+    here = {**facts['host'], 'os_id': found['system']['os_id'], 'username': found['system']['username'], 'uid': str(found['system']['uid']),
+            'lan_ip': found['network']['host_ip']}
+    return mismatches(facts['host'], here)
+
+
+def advice(different: list[tuple[str, str, str]], facts: dict) -> list[str]:
+    old, names, hints = facts['host'], {label for label, _, _ in different}, []
+    if 'Address' in names:
+        hints.append(f"Reserve {old['lan_ip']} for the network card of this server in your router, restart the server and run this again.")
+    if names & {'User', 'User id'}:
+        hints.append(f"Sign in as {old['username']} with user id {old['uid']}. The first user of a new system has 1000.")
+    if 'System' in names:
+        hints.append(f"Install {old['os_id'].capitalize()}, as on the old server.")
+    return hints
+
+
+def settings(facts: dict, found: dict) -> dict:
+    """The settings of the backup, with the system and the network card of this device."""
+    old = facts['config']
+    if old.get('meta', {}).get('format_version') != setup_config.FORMAT_VERSION:
+        raise RuntimeError('This backup was made by another version of melSanKel. Restore it with the version that made it.')
+    if old.get('storage') or old['paths']['stacks_dir'] != setup_config.DEFAULT_STACKS:
+        raise RuntimeError('The old server kept its data on a separate disk. Install melSanKel first (bash install.sh), choose the disk there, '
+                           'then run: sudo mlsk backup restore FILE')
+    return {'meta': {'format_version': setup_config.FORMAT_VERSION}, 'system': found['system'], 'network': dict(found['network']),
+            'domain': old['domain'], 'tls': old.get('tls') or {'mode': 'production'}, 'paths': {'stacks_dir': setup_config.DEFAULT_STACKS},
+            'notifications': old['notifications'], 'images': old['images']}
+
+
+def prepare(source: str | None) -> int:
+    target = setup_config.config_path()
+    if os.geteuid() == 0:
+        raise RuntimeError('Run as a regular SSH user, without sudo.')
+    if target.exists():
+        if state():
+            print('  A restore was started here and goes on now.')
+            return 0
+        raise RuntimeError('melSanKel is already installed here. To replace its data with a backup, run: sudo mlsk backup restore FILE')
+    if not sys.stdin.isatty():
+        raise RuntimeError('A restore asks for the recovery key, so it needs an interactive SSH terminal.')
+    marker().unlink(missing_ok=True)
+    heading('RESTORE ON A NEW SERVER')
+    print('  The backup brings back your settings, accounts, certificate, applications and the backup schedule.')
+    blank_line()
+    print('  Have ready:')
+    print('    the recovery key of the backup')
+    print('    the login of your Tailscale account')
+    blank_line()
+    print('  Nothing is changed before you confirm.')
+    blank_line()
+    found = setup_config.detect()
+    setup_config._require_supported_system(found['support'])
+    setup_config._require_clean_host()
+    setup_config._memory_and_disk_notes()
+    setup_config.ensure_tools({'ip': 'iproute2', 'age': 'age', 'rclone': 'rclone'}, target)
+    if not found['network']['interface']:
+        found['network'] = setup_config._network()
+    if not (found['network']['interface'] and found['network']['host_ip'] and found['network']['gateway']):
+        raise RuntimeError('This server has more than one connection, or none. Leave only the cable or only Wi-Fi on and run this again.')
+    archive = find(source, Path.home())
+    downloaded = archive.parent == Path.home() / 'melSanKel_restore'
+    blank_line()
+    if _root('unpack', archive).returncode:
+        raise RuntimeError('The backup was not opened. Nothing was changed.')
+    printed_elsewhere()
+    confirmed = False
+    try:
+        facts = json.loads(_root('facts', stdout=subprocess.PIPE, text=True).stdout or '{}')
+        if not facts:
+            raise RuntimeError('The settings in the backup could not be read. Nothing was changed.')
+        different = compare(facts, found)
+        if different:
+            from backup_restore import refusal
+            raise RuntimeError(refusal(different, advice(different, facts)))
+        config = settings(facts, found)
+        config['network']['stable_ip'] = setup_config._server_address_choice(None, config['network']['interface'], config['network']['host_ip'], other_address=False)
+        setup_config.validate(config)
+        summary(facts, config)
+        from backup_restore import restore_word
+        if ask('type RESTORE to continue (Enter cancels)', optional=True, check=restore_word) != 'RESTORE':
+            raise RuntimeError('Nothing was changed.')
+        setup_config.save(target, config)
+        marker().write_text(json.dumps({'archive': archive.name, 'downloaded': str(archive.parent) if downloaded else ''}) + '\n')
+        marker().chmod(0o600)
+        confirmed = True
+        return 0
+    finally:
+        if not confirmed:
+            _root('discard')
+
+
+def summary(facts: dict, config: dict) -> None:
+    network = config['network']
+    known = {module.ID: module.LABEL for module in plugins.load('services')}
+    heading('SUMMARY')
+    columns([('Domain', config['domain']['name']), ('Address', setup_config._address_text(network)), ('Network', network['interface']),
+             ('Old server', f"{facts['config']['system']['hostname']}, {facts['host']['os_id'].capitalize()} {facts['host']['os_version']}, {facts['host']['architecture']}"),
+             ('Services', name_list(sorted((known.get(slug, slug) for slug in facts['apps']), key=str.casefold)))])
+    blank_line()
+    print('  It takes about 20 to 40 minutes. You are needed once more, for the sign-in to Tailscale.')
+    blank_line()
+
+
+# --- as root --------------------------------------------------------------------------------------------------------------------
+
+def discard() -> None:
+    if STAGE.is_symlink():
+        raise RuntimeError('Unexpected link: ' + str(STAGE))
+    if STAGE.exists():
+        shutil.rmtree(STAGE)
+
+
+def unpack(archive: Path) -> None:
+    from backup_restore import extract_checked
+    discard()
+    STAGE.mkdir(mode=0o700)
+    try:
+        print('  The whole backup is opened and checked first.')
+        blank_line()
+        extract_checked(archive, STAGE / 'content')
+    except BaseException:
+        discard()
+        raise
+    status('  ✓', 'The recovery key fits and the backup is complete', 'success')
+
+
+def content() -> tuple[dict, Path]:
+    """The unpacked backup, checked again: a restore can go on days later."""
+    import backup_archive
+    folder = STAGE / 'content'
+    if not folder.is_dir():
+        raise RuntimeError('The opened backup is missing. Remove this installation with bash install.sh uninstall and bash install.sh reset, then restore again.')
+    backup_archive.verify(folder)
+    return json.loads((folder / backup_archive.MANIFEST).read_text()), folder
+
+
+def facts() -> dict:
+    manifest, folder = content()
+    return {'host': manifest['host'], 'apps': manifest['inventory'].get('apps', []), 'config': tomllib.loads((folder / CONFIG).read_text())}
+
+
+def complete(backed_up: bool) -> None:
+    """The last screen: what applies now, and what is left to do."""
+    import docker_access
+    import kernel_memory
+    config = setup_config.load()
+    connect = docker_access.reconnect(config['system']['username'], config['network']['host_ip'])
+    older = docker_access.session_is_older()
+    heading('RESTORE COMPLETE')
+    columns([('Passwords', 'those of the backup, sign in everywhere as before'), ('Recovery key', 'the one of the backup applies again'),
+             ('Split DNS', 'stays as it is in Tailscale')])
+    steps = []
+    memory = kernel_memory.waiting()
+    if memory or kernel_memory.RESTART.exists():
+        # One restart does all of it: the updates, the memory of the containers on a Raspberry Pi and the access to Docker.
+        if memory:
+            why = 'Restart the server. Beszel can then show the memory of your services' + (', and your SSH session gets access to Docker:' if older else ':')
+        else:
+            why = 'Restart the server, the updates of the system need it' + ('. Your SSH session then gets access to Docker:' if older else ':')
+        steps += [(why, ['sudo reboot']), ('Connect again when the server is back:', connect[-1:])]
+    elif older:
+        steps.append(('Connect again, this SSH session has no access to Docker yet:', connect))
+    if not backed_up:
+        steps.append(('Make a first backup:', ['sudo mlsk backup now']))
+    if not steps:
+        return
+    heading('STILL TO DO')
+    for number, (text, commands) in enumerate(steps, 1):
+        if number > 1:
+            blank_line()
+        print(f'  {number}. {text}')
+        blank_line()
+        command_block(*commands, indent='       ')
+
+
+def finish() -> None:
+    folder = state().get('downloaded')
+    if folder and Path(folder) == Path.home() / 'melSanKel_restore' and not Path(folder).is_symlink():
+        shutil.rmtree(folder, ignore_errors=True)
+    _root('discard')
+    marker().unlink(missing_ok=True)
+
+
+def main(argv=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    action = argv[0] if argv else ''
+    try:
+        if action == 'active' and len(argv) == 1:
+            return 0 if state() and setup_config.config_path().exists() else 1
+        if action == 'prepare' and len(argv) <= 2:
+            return prepare(argv[1] if len(argv) == 2 else None)
+        if action == 'finish' and len(argv) == 1:
+            finish()
+            return 0
+        if action == 'complete' and argv[1:] in (['backup'], ['no-backup']):
+            complete(argv[1] == 'backup')
+            return 0
+        if action in ('unpack', 'facts', 'discard') and os.geteuid() == 0:
+            if action == 'unpack' and len(argv) == 2:
+                unpack(Path(argv[1]))
+            elif action == 'facts':
+                sys.stdout.write(json.dumps(facts()) + '\n')
+            else:
+                discard()
+            return 0
+        print('  Use: bash install.sh restore [FILE or FOLDER]', file=sys.stderr)
+        return 2
+    except (KeyboardInterrupt, EOFError, Paused):
+        print('\n  Interrupted. Nothing was changed.' if action == 'prepare' else '', file=sys.stderr)
+        return 130
+    except (OSError, RuntimeError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+        show_error(str(error))
+        if getattr(error, 'commands', None):
+            command_block(*error.commands, file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

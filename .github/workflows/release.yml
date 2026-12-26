@@ -1,0 +1,43 @@
+name: Release
+
+# A tag vMAJOR.MINOR.PATCH makes a GitHub release with the section of CHANGELOG.md as its notes.
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install the tools the tests use
+        run: sudo apt-get update && sudo apt-get install -y python3-yaml age rclone
+      - name: The tag is the version of the code
+        run: |
+          python3 - <<'PY'
+          import os, sys
+          sys.path.insert(0, 'src')
+          import release
+          tag = os.environ['GITHUB_REF_NAME']
+          if tag != release.tag():
+              raise SystemExit(f'The tag {tag} is not the version of the code ({release.tag()}).')
+          PY
+      - name: Tests
+        run: python3 -m unittest discover -s tests
+      - name: Notes of the release
+        run: python3 src/release_notes.py notes "${GITHUB_REF_NAME}" > notes.md
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flag=""
+          case "${GITHUB_REF_NAME}" in v0.*) flag="--prerelease" ;; esac
+          gh release create "${GITHUB_REF_NAME}" --title "melSanKel ${GITHUB_REF_NAME#v}" --notes-file notes.md $flag

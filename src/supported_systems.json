@@ -1,0 +1,8 @@
+{
+  "note": "The one list of supported systems (10.3, 11.3). A new release is added here and nowhere else.",
+  "releases": {
+    "debian": {"13": {"codename": "trixie", "name": "Debian 13"}},
+    "ubuntu": {"26.04": {"codename": "resolute", "name": "Ubuntu 26.04 LTS"}}
+  },
+  "architectures": {"arm64": "ARM64", "amd64": "AMD64"}
+}

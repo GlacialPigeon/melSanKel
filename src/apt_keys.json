@@ -1,0 +1,6 @@
+{
+  "note": "Fingerprints of the signing keys of the package sources melSanKel adds (R5). A key with another fingerprint is never used. Read from the keys themselves (gpg --show-keys) and the NO_PUBKEY long ids that apt reports.",
+  "docker": {"fingerprint": "9DC858229FC7DD38854AE2D88D81803C0EBFCD88", "name": "Docker Release (CE deb)"},
+  "tailscale": {"fingerprint": "2596A99EAAB33821893C0A79458CA832957F5868", "name": "Tailscale Inc. (pkgs.tailscale.com)"},
+  "nodesource": {"fingerprint": "6F71F525282841EEDAF851B42F59B5F99B1BE0B4", "name": "NodeSource"}
+}

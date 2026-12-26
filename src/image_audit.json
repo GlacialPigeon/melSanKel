@@ -1,0 +1,134 @@
+[
+  {
+    "service": "vaultwarden/app",
+    "repository": "vaultwarden/server",
+    "tag": "1.37.5",
+    "digest": "sha256:4fe17f415f90087377d37c755e0ea3cf189dcc6794e49cdd2a9adbb4937d9e1f",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-11-03."
+  },
+  {
+    "service": "uptime-kuma/app",
+    "repository": "louislam/uptime-kuma",
+    "tag": "2.5.9",
+    "digest": "sha256:e88415a90dd2f7efecdbc18de0490aff292764a3ac471531bf1d0481725591bd",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-11-03."
+  },
+  {
+    "service": "autokuma/app",
+    "repository": "ghcr.io/bigboot/autokuma",
+    "tag": "2.0.0",
+    "digest": "sha256:8acbd3ad3ec8cb6c066aa0ee541154921283ec78159015937128541921c47974",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-11-03."
+  },
+  {
+    "service": "ntfy/app",
+    "repository": "binwiederhier/ntfy",
+    "tag": "v2.37.1",
+    "digest": "sha256:a1dde1f3210b68ac0c29e53298c96a988d06c320d1201d72f3e8e224d1a546f3",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-11-03."
+  },
+  {
+    "service": "wud/app",
+    "repository": "getwud/wud",
+    "tag": "9.7.0",
+    "digest": "sha256:609f285ff706ceaed6d7b31c2622ab4d1f91dbd99db43fe247c1ef79dc920e72",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-11-03."
+  },
+  {
+    "service": "pihole/app",
+    "repository": "pihole/pihole",
+    "tag": "2026.10.1",
+    "digest": "sha256:30f803ad5dd60ff96cc0a63008a2e9271af481c1b0399a182192b2e91152c1f9",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-11-03."
+  },
+  {
+    "service": "nginx-proxy-manager/app",
+    "repository": "jc21/nginx-proxy-manager",
+    "tag": "2.16.0",
+    "digest": "sha256:4393e642e233e5efd5adeb7f10918d4aaea71c9ed875b94190273fc8e87f9594",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-11-03."
+  },
+  {
+    "service": "mailpit/app",
+    "repository": "axllent/mailpit",
+    "tag": "v1.33.0",
+    "digest": "sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-11-03."
+  },
+  {
+    "service": "beszel/app",
+    "repository": "henrygd/beszel",
+    "tag": "0.21.1",
+    "digest": "sha256:8514a69d9bbbcb74f371a3205561ee231fc0289739cea64e8131f341d695b770",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-11-03."
+  },
+  {
+    "service": "beszel/agent",
+    "repository": "henrygd/beszel-agent",
+    "tag": "0.21.1",
+    "digest": "sha256:cb6868012964d7a68debaa2c84bb72285e5f08531e81f506bd4c493bf052e41c",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-11-03."
+  },
+  {
+    "service": "homepage/app",
+    "repository": "ghcr.io/gethomepage/homepage",
+    "tag": "v2.7.0",
+    "digest": "sha256:19c5c09184458a41b7b5915e71463a39f36cd33540f41bdbed008791b8182d5f",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-11-03."
+  }
+]

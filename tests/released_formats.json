@@ -1,0 +1,16 @@
+{
+  "release": "0.1.0",
+  "formats": {
+    "config": 3,
+    "workflow": 7,
+    "backup-settings": 3,
+    "backup-archive": 4,
+    "backup-inventory": 2,
+    "watch-settings": 1,
+    "watch-state": 1,
+    "telegram-bot": 1,
+    "app-manifest": 1,
+    "answers": 1,
+    "snapshot": 1
+  }
+}
