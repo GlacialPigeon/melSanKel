@@ -21,7 +21,8 @@ import catalogue
 import plugins
 from setup_config import load as load_setup
 
-CREDS = {m.ID: m.CREDENTIALS for m in plugins.load('services') if hasattr(m, 'CREDENTIALS')}
+SERVICES = {m.ID: m for m in plugins.load('services')}
+CHANGED = {name for m in SERVICES.values() for name in getattr(m, 'CHANGED_LOGINS', ())}  # melSanKel makes new passwords for these
 
 def cli(args, env, input_text=None, ok=True):
     proc=subprocess.run(['bw',*args],input=input_text,text=True,capture_output=True,env=env)
@@ -39,15 +40,16 @@ def edit_item(item, env):
     encoded=cli(['encode'],env,input_text=json.dumps(item,ensure_ascii=False)).stdout.strip()
     cli(['edit','item',item['id']],env,input_text=encoded+'\n')
 
-def entry_password(slug, e):
-    user_key,pass_key,user_default=CREDS[slug]
-    password=e.get(pass_key,'')
-    if slug=='mailpit':
-        if ':' not in password:return None
-        user,password=password.split(':',1)
-    else:user=e.get(user_key,'') if user_key else (catalogue.USER if user_default=='__MLSK_USER__' else user_default)
-    if not password or not user:return None
-    return user,password
+def logins(slug, name, values, read_env, root):
+    """[(entry name, (user, password))] of one service. The service file says how (src/services/)."""
+    service=SERVICES.get(slug)
+    if hasattr(service,'logins'):
+        return service.logins(name,values,lambda other:read_env(root/other/'.env'),root)
+    if not hasattr(service,'CREDENTIALS'):return []
+    user_key,pass_key,user_default=service.CREDENTIALS
+    user=values.get(user_key,'') if user_key else (catalogue.USER if user_default=='__MLSK_USER__' else user_default)
+    password=values.get(pass_key,'')
+    return [(name,(user,password))] if user and password else []
 
 ATTEMPTS = 3  # then the way out is offered; Vaultwarden itself blocks an address after about ten
 
@@ -149,8 +151,6 @@ def sync(root, apps, read_env):
         # Do not invalidate unrelated CLI logins; this is isolated local config.
         cli(['lock'],env,ok=False)
 
-PHONES='ntfy (phones)'
-
 def _save(root, apps, read_env, env, progress):
     """Every login that is not in the folder melSanKel yet becomes an entry there. Returns the names of the new entries and of those
     with a new password. Only the password of the phones is ever changed: `mlsk ntfy-rotate` makes a new one."""
@@ -164,22 +164,7 @@ def _save(root, apps, read_env, env, progress):
     for a in apps:
         slug=a['slug']
         if slug not in catalogue.core_slugs():continue
-        values=read_env(root/slug/'.env')
-        if values.get('RPILAB_WEB_USER') and values.get('RPILAB_WEB_PASSWORD'):
-            creds=(values['RPILAB_WEB_USER'],values['RPILAB_WEB_PASSWORD'])
-        elif slug=='uptime-kuma':
-            e=read_env(root/'autokuma/.env')
-            creds=(e.get('AUTOKUMA__KUMA__USERNAME'),e.get('AUTOKUMA__KUMA__PASSWORD')) if e.get('AUTOKUMA__KUMA__USERNAME') and e.get('AUTOKUMA__KUMA__PASSWORD') else None
-        elif slug in CREDS:
-            creds=entry_password(slug,values)
-        else:creds=None
-        entries=[(a['name'],creds)] if creds else []
-        # ntfy: phones sign in as `reader`, which can only read the two topics (20.3).
-        if slug=='ntfy' and values.get('NTFY_READER_USER') and values.get('NTFY_READER_PASSWORD'):
-            entries.append((a['name']+' (phones)',(values['NTFY_READER_USER'],values['NTFY_READER_PASSWORD'])))
-        # ntfy bootstrap must actually exist; do not import placeholders.
-        if slug=='ntfy' and not (root/'ntfy/data/cache/.admin-initialized').exists():continue
-        for name,creds in entries:
+        for name,creds in logins(slug,a['name'],read_env(root/slug/'.env'),read_env,root):
             legacy_name='melSanKel - '+name
             old_item=byname.get(name) or byname.get(legacy_name)
             if old_item:
@@ -189,7 +174,7 @@ def _save(root, apps, read_env, env, progress):
                 notes=updated.get('notes') or ''
                 repo='https://github.com/GlacialPigeon/melSanKel'
                 if repo not in notes:updated['notes']=notes.rstrip()+('\n' if notes.strip() else '')+repo
-                if name==PHONES and (old_item.get('login') or {}).get('password')!=creds[1]:
+                if name in CHANGED and (old_item.get('login') or {}).get('password')!=creds[1]:
                     updated['login']={**(old_item.get('login') or {}),'password':creds[1]};changed.append(name)
                 if updated!=old_item:edit_item(updated,env)
                 byname[name]=updated

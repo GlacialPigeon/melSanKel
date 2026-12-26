@@ -7,9 +7,24 @@ LABEL='ntfy'
 ORDER=40
 CHANGELOG='https://github.com/binwiederhier/ntfy/releases'
 HOMEPAGE = ('Notifications', 'ntfy', 'Messages to phones', 8)
-CREDENTIALS = ('NTFY_ADMIN_USER', 'NTFY_ADMIN_PASSWORD', None)
+CHANGED_LOGINS = ('ntfy (phones)',)  # `mlsk ntfy-rotate` makes a new one
 RESTART_ORDER = 5
 STEP = 'ntfy-started'
+
+
+def logins(name, env, read, root):
+    """The owner, and the phones: they sign in as `reader`, which can only read the two topics (20.3).
+    Before the users exist in ntfy itself, the values are placeholders and nothing is offered."""
+    if not (root / 'ntfy/data/cache/.admin-initialized').exists():
+        return []
+    found = ((name, 'NTFY_ADMIN'), (name + ' (phones)', 'NTFY_READER'))
+    return [(entry, (env[key + '_USER'], env[key + '_PASSWORD'])) for entry, key in found if env.get(key + '_USER') and env.get(key + '_PASSWORD')]
+
+
+def monitor(address):
+    """N4: the health endpoint says more than the front page."""
+    return {'type': 'keyword', 'url': address + 'v1/health', 'keyword': '"healthy":true', 'accepted_statuscodes': ['200-299'],
+            'description': 'melSanKel: ntfy health.'}
 
 
 def build(shared):

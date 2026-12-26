@@ -11,6 +11,11 @@ STEP = 'homepage-started'
 HOSTNAME='home'  # first part of the address; the domain follows
 
 
+def before_start():
+    import cli.services
+    cli.services.homepage_repair(quiet=True)
+
+
 def build(shared):
     """Creates the App of this service. `shared` carries values that a later service needs."""
     # Homepage (41): the entry page. melSanKel writes config/services.yaml itself (homepage_sync); no Docker socket, no labels.

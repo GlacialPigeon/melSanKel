@@ -7,10 +7,15 @@ LABEL='Mailpit'
 ORDER=90
 CHANGELOG='https://github.com/axllent/mailpit/releases'
 HOMEPAGE = ('Passwords & mail', 'mailpit', 'Mail that stays on this server', 7)
-CREDENTIALS = (None, 'MP_UI_AUTH', '__MLSK_USER__')
 RESTART_ORDER = 3
 STEP = 'core'
 HOSTNAME='mail'  # first part of the address; the domain follows
+
+
+def logins(name, env, read, root):
+    """The user and the password are one value: USER:PASSWORD."""
+    user, separator, password = env.get('MP_UI_AUTH', '').partition(':')
+    return [(name, (user, password))] if separator and user and password else []
 
 
 def build(shared):

@@ -11,6 +11,13 @@ STEP = 'monitoring'
 HOSTNAME='kuma'  # first part of the address; the domain follows
 
 
+def logins(name, env, read, root):
+    """AutoKuma holds the account that melSanKel created."""
+    auto = read('autokuma')
+    user, password = auto.get('AUTOKUMA__KUMA__USERNAME'), auto.get('AUTOKUMA__KUMA__PASSWORD')
+    return [(name, (user, password))] if user and password else []
+
+
 def build(shared):
     """Creates the App of this service. `shared` carries values that a later service needs."""
     # K3: a second resolver, so that alerts can still leave when Pi-hole does not answer.

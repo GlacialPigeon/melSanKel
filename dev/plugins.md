@@ -16,6 +16,12 @@ installer copy the folders to the installed `mlsk`.
 - Tests: `dev/tests/test_contract_<kind>.py` runs the same checks on every plugin of a kind, so a new
   file is tested without writing a test.
 
+## One thing, one file
+
+Shared code never compares the name of a service, a channel, a provider, a destination or a network system
+(`if slug == 'ntfy'`). It asks the plugin for a value or a function, and the plugin answers. `dev/tests/test_contract_one_file.py`
+refuses a new comparison; the few that are not about a plugin are listed there with the reason.
+
 ## Kinds
 
 | Folder | What it is | State |
@@ -23,6 +29,7 @@ installer copy the folders to the installed `mlsk`.
 | `src/providers/` | Domain provider: how a domain is checked and how the HTTPS certificate is proven | in use (Cloudflare, DuckDNS) |
 | `src/services/` | Core service: its Compose project | in use (the 10 core services) |
 | `src/notifiers/` | Notification channel | in use (ntfy, Telegram) |
+| `src/network_systems/` | Who configures the network interface, and how the address is fixed there | in use (netplan, NetworkManager, systemd-networkd, ifupdown) |
 | `src/backup_targets/` | Backup destination besides the local folder (rclone) | in use (Samba) |
 | `src/bot_commands/` | Telegram bot command | in use (every `/command` of the bot) |
 | `src/cli/` | `mlsk` commands, one file per area | in use (see below) |
@@ -73,11 +80,18 @@ the end (a higher number) unless there is a reason.
 | `EXPECTED_STATUS` | number, optional | HTTP status `mlsk selftest` expects from the service |
 | `RESTART_ORDER` | number, optional | Position when `mlsk restart` starts the services in order |
 | `STEP` | text, optional | Installer step name of the service (for the progress and the resume) |
+| `SERVES_DNS` | true, optional | Names are not resolved while it stands still |
+| `logins(name, env, read, root)` | function, optional | `[(entry, (user, password))]` for Vaultwarden, when `CREDENTIALS` cannot say it |
+| `CHANGED_LOGINS` | tuple, optional | Entries whose password melSanKel itself changes, so the one in Vaultwarden follows |
+| `monitor(address)` | function, optional | What differs from the usual monitor of Uptime Kuma |
+| `extra_monitors(host, domain)` | function, optional | `{file name: monitor}` besides the usual one |
+| `not_ready(env)` | function, optional | `(sentence, command)` when it cannot start yet, or `None` |
+| `before_start()` | function, optional | Runs before every start |
 | `STOP_FIRST` | true, optional | The service is stopped while its data is copied or restored |
 
 Still outside the file: the one-time setup of Kuma, ntfy and Beszel (`mlsk internal ...`), the
-special checks of `mlsk watch` for ntfy and WUD, and the Uptime Kuma monitors. They stay in `src/cli/`
-and the monitors in `src/kuma_api.py`; moving them needs hooks that no second service uses yet.
+special checks of `mlsk watch` for ntfy and WUD. They stay in `src/cli/` and `src/watch.py`; moving them needs hooks that no
+second service uses yet.
 
 ## Notification channel (`src/notifiers/<name>.py`)
 
@@ -92,6 +106,13 @@ the notes under it and `notifications.notify()` follow the files. The saved choi
 | `NOTE` | text | The explanation under the name in the menu; `\n` starts a new line |
 | `send(level, title, body, url, topic, silent)` | function | Sends one message; raises `OSError`, `RuntimeError`, `ValueError` or `KeyError` when it fails |
 | `ORDER` | number, optional | Position in the menu |
+| `WUD_TRIGGERS` | dict | `{trigger: {EVENTS, THRESHOLD, ONDIGEST, texts, values}}`: the notices What's Up Docker sends itself |
+| `WUD_OBSOLETE` | tuple | Triggers of earlier versions, removed from the settings |
+| `wud_connection(domain)` | function | The settings every trigger needs; raises `RuntimeError` when the channel is not connected |
+| `kuma_notification(alone)` | function | The notification for Uptime Kuma, or `None` when another channel is enough |
+| `PREPARE`, `MANUAL_STEP`, `FAILED_HINT` | text, optional | For the checklist, for `--plan`, and after a failed test message |
+
+`src/channels.py` knows which channels are chosen (`uses`, `chosen`); nothing else compares the saved word.
 
 `SHOWS_COMMAND` (true or false, optional): a channel without buttons says so, and then the text of a message ends with
 `On Telegram: /command` when a command deals with it. ntfy sets it; Telegram has the buttons itself.
@@ -146,6 +167,19 @@ the uninstall summary and the `--source` choices follow the files. The shared rc
 | `removal_notes()` | function | Lines shown after the destination was removed |
 | `uninstall_action(location)` | function | Own line for the uninstall summary, or `None` for the generic line |
 | `ORDER` | number, optional | Position in lists (default 100) |
+
+## Network system (`src/network_systems/<name>.py`)
+
+They are asked in the order of `ORDER`; the first one that knows the interface decides. `src/static_ip.py` applies the plan with a
+timer that undoes it, so a file only says what to write and which commands to run.
+
+| Name | Type | Meaning |
+|---|---|---|
+| `ID` | text | Short name |
+| `runs(interface, host)` | function | `True` (it runs the interface), `False` (it runs it, but it cannot be set) or `None` (ask the next one) |
+| `plan(new)` | function | A `network_tools.Plan`. Nothing is written here |
+| `NEW_FILE` | path | The file it adds, or `MARKER`: the text that marks the change in a file that existed |
+| `connection(interface)` | function, optional | What is active now, for the way back |
 
 ## Domain provider (`src/providers/<name>.py`)
 

@@ -218,8 +218,14 @@ for answer, wanted in ((Result(0, '172.18.0.5\n'), '172.18.0.5:80'), (Result(0, 
         assert notifications.ntfy_local_address() == wanted
 
 # --- Vaultwarden gets a second entry for the phones ---------------------------------------------------------------------
-vault = (ROOT / 'src/vault_sync.py').read_text()
-assert "NTFY_READER_USER" in vault and "(phones)" in vault
+import vault_sync
+with tempfile.TemporaryDirectory() as folder:
+    folder = Path(folder)
+    keys = {'NTFY_ADMIN_USER': 'me', 'NTFY_ADMIN_PASSWORD': 'a', 'NTFY_READER_USER': 'reader', 'NTFY_READER_PASSWORD': 'b'}
+    assert vault_sync.logins('ntfy', 'ntfy', keys, None, folder) == [], 'ntfy does not know the users yet'
+    (folder / 'ntfy/data/cache').mkdir(parents=True)
+    (folder / 'ntfy/data/cache/.admin-initialized').touch()
+    assert vault_sync.logins('ntfy', 'ntfy', keys, None, folder) == [('ntfy', ('me', 'a')), ('ntfy (phones)', ('reader', 'b'))]
 
 # --- selftest ----------------------------------------------------------------------------------------------------------------
 import selftest

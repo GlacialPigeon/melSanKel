@@ -178,7 +178,7 @@ def describe(root: Path, storage_available: bool = True, config: dict | None = N
             "boot_line": any(e.get("kind")=="kernel_options" for e in journal._events()),
             "storage_available": storage_available,
             "host_name": _host_name(config),
-            "dns_stops": any(p.name=='pihole' for p in projects),
+            "dns_stops": any(m.ID in {p.name for p in projects} for m in plugins.load('services') if getattr(m,'SERVES_DNS',False)),
             "docker": {"ours": docker_ours, "objects": counts,
                        "foreign": uninstall_docker.foreign_count(counts) if counts['available'] else 0},
             "limitations": [

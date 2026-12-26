@@ -248,26 +248,22 @@ def render(root,permissions=True,config=None):
     for group in sorted({a.group for a in apps}):
         tag=root/'autokuma/monitors'/(category_id(group)+'.json')
         if not tag.exists():tag.write_text(json.dumps({'type':'tag','name':group,'color':'#3B82F6'},indent=2)+'\n')
-    dns=[]
+    dns=[];services={m.ID:m for m in _SERVICES}
     for a in apps:
         if a.internal:dns.append(HOST+' '+a.hostname)
         for host,_,_,_ in a.extra_routes:dns.append(HOST+' '+host)
         if a.internal:
             monitor={'type':'http','name':a.name,'url':a.url,'interval':60,'max_retries':2,'maxredirects':0,'active':a.slug in core_slugs(),'accepted_statuscodes':['200-399','401','403'],'description':'melSanKel: HTTPS domain.',
                      'tag_names':[{'name':category_id(a.group),'value':''}]}
-            if a.slug=='ntfy':
-                # N4: the health endpoint says more than the front page.
-                monitor.update({'type':'keyword','url':a.url+'v1/health','keyword':'"healthy":true','accepted_statuscodes':['200-299'],'description':'melSanKel: ntfy health.'})
+            different=getattr(services.get(a.slug),'monitor',None)
+            if different:monitor.update(different(a.url))
             q=root/'autokuma/monitors'/(a.slug+'.json')
             if not q.exists():q.write_text(json.dumps(monitor,indent=2,ensure_ascii=False)+'\n')
-    if any(a.slug=='pihole' for a in apps):
-        # C3: a name is resolved through Pi-hole itself, so a stopped or broken DNS is reported.
-        q=root/'autokuma/monitors/pihole-dns.json'
-        if not q.exists():
-            monitor={'type':'dns','name':'Pi-hole DNS','hostname':'vault.'+DOMAIN,'dns_resolve_server':HOST,'port':53,'dns_resolve_type':'A',
-                     'interval':60,'max_retries':2,'active':True,'description':'melSanKel: Pi-hole answers DNS.',
-                     'tag_names':[{'name':category_id('Network'),'value':''}]}
-            q.write_text(json.dumps(monitor,indent=2,ensure_ascii=False)+'\n')
+    for a in apps:
+        extra=getattr(services.get(a.slug),'extra_monitors',None)
+        for name,monitor in (extra(HOST,DOMAIN) if extra else {}).items():
+            q=root/'autokuma/monitors'/(name+'.json')
+            if not q.exists():q.write_text(json.dumps(monitor,indent=2,ensure_ascii=False)+'\n')
     # Pi-hole v6: FTLCONF_misc_dnsmasq_lines is set through the Compose env.
     # Its UI/API cannot change this setting (intentionally read-only).
     # Keep persistent user apps when regenerating the core. On any collision,

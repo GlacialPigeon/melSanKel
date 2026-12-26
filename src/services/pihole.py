@@ -9,6 +9,7 @@ HOMEPAGE = ('Network', 'pi-hole', 'DNS and ad blocking', 1)
 CREDENTIALS = (None, 'FTLCONF_webserver_api_password', 'admin')
 RESTART_ORDER = 1
 STEP = 'dns-core'
+SERVES_DNS = True
 
 
 FALLBACK_DNS = ('9.9.9.9', '149.112.112.112')
@@ -30,6 +31,13 @@ def container_dns(resolvers=None):
             continue
         result.append(server)
     return result[:3]
+
+
+def extra_monitors(host, domain):
+    """C3: a name is resolved through Pi-hole itself, so a stopped or broken DNS is reported."""
+    return {'pihole-dns': {'type': 'dns', 'name': 'Pi-hole DNS', 'hostname': 'vault.' + domain, 'dns_resolve_server': host, 'port': 53,
+                           'dns_resolve_type': 'A', 'interval': 60, 'max_retries': 2, 'active': True, 'description': 'melSanKel: Pi-hole answers DNS.',
+                           'tag_names': [{'name': c.category_id('Network'), 'value': ''}]}}
 
 
 def build(shared):

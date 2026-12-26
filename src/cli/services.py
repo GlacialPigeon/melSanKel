@@ -11,6 +11,7 @@ import cleanup
 import devices
 import backup_manager
 import notifications
+import plugins
 import redact
 import service_log
 import wud_api
@@ -61,20 +62,25 @@ def ensure_images(slug,profiles=()):
 
 CORE_BOOTSTRAPPING=False
 
+def _of_step(step):
+    """The core services that one step of the installation starts, in the order in which they start."""
+    return [m.ID for m in sorted(plugins.load('services'),key=lambda m:getattr(m,'RESTART_ORDER',100)) if getattr(m,'STEP','')==step]
+
 @backup_manager.operation_lock()
 def start(slug,show_address=True):
     a=base.app(slug);e=read_env(base.ROOT/slug/'.env')
-    if slug=='autokuma' and not (e.get('AUTOKUMA__KUMA__USERNAME') and e.get('AUTOKUMA__KUMA__PASSWORD')):
-        base.abort('AutoKuma has no Uptime Kuma account yet. Create it with:','mlsk kuma-setup')
+    service=next((m for m in plugins.load('services') if m.ID==slug),None)  # None: an application of the user
+    waits=service.not_ready(e) if hasattr(service,'not_ready') else None
+    if waits:base.abort(*waits)
     if shutil.disk_usage(base.ROOT).free<2*1024**3:raise SystemExit('Less than 2 GiB available: free space first.')
     pin_restored_images(slug)
-    if slug=='homepage':homepage_repair(quiet=True)
+    if hasattr(service,'before_start'):service.before_start()
     # Pull only active-profile images that are absent locally; never refresh a tag.
     ensure_images(slug)
     base.network();base.compose(slug,'up','-d','--wait','--wait-timeout','180','--pull','never')
     _remember_intent(a,True)
     kuma.monitor(slug,True)
-    if not CORE_BOOTSTRAPPING and slug not in ('pihole','nginx-proxy-manager') and is_running('nginx-proxy-manager'):
+    if not CORE_BOOTSTRAPPING and slug not in _of_step('dns-core') and is_running('nginx-proxy-manager'):
         proxy.proxy_sync()
     # During an installation one summary of the addresses follows (I7).
     if show_address and a['url'] and not CORE_BOOTSTRAPPING and not base._MERGED and not os.environ.get('MLSK_PHASE'):web_address(a['url'].rstrip('/'))
@@ -99,7 +105,7 @@ def bootstrap_dns():
     base.require_root();base.network();CORE_BOOTSTRAPPING=True
     try:
         with base.service_list('Starting services'):
-            for slug in ['pihole','nginx-proxy-manager']:start(slug)
+            for slug in _of_step('dns-core'):start(slug)
     finally:CORE_BOOTSTRAPPING=False
 
 def validate():
@@ -122,14 +128,14 @@ def bootstrap_core():
     CORE_BOOTSTRAPPING=True
     try:
         with base.service_list('Starting services'):
-            for slug in ['mailpit','vaultwarden']:start(slug)
+            for slug in _of_step('core'):start(slug)
     finally:CORE_BOOTSTRAPPING=False
     proxy.proxy_sync()
 
 def core_summary():
     """The addresses of the running core services, shown once after they are started (I7)."""
     rows=[(a['name'],a['url']) for a in base.apps() if a['url'] and a['slug'] in catalogue.core_slugs()
-          and a['slug'] not in ('pihole','nginx-proxy-manager') and is_running(a['slug'])]
+          and a['slug'] not in _of_step('dns-core') and is_running(a['slug'])]
     base.blank_line();_status('','The core services are running','success');print()
     for name,url in rows:print(f'    {name:<22} {url}')
 

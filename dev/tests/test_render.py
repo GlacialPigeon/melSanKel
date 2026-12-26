@@ -8,7 +8,7 @@ import yaml
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'src'))
 from catalogue import render,read_env
-from vault_sync import entry_password
+from vault_sync import logins
 from _sample_config import sample_config
 
 with tempfile.TemporaryDirectory(prefix='melsankel-static-') as tmp:
@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory(prefix='melsankel-static-') as tmp:
         assert (env_path.stat().st_mode & 0o077)==0, slug
     mail=read_env(root/'mailpit/.env')
     assert mail['MP_UI_AUTH'].startswith('operator:') and len(mail['MP_UI_AUTH'].split(':',1)[1])==14 and mail['MP_UI_AUTH'].split(':',1)[1].isalnum()
-    assert entry_password('mailpit',mail)[0]=='operator'
+    assert logins('mailpit','Mailpit',mail,read_env,root)[0][1][0]=='operator'
     ntfy=read_env(root/'ntfy/.env')
     assert ntfy['NTFY_ADMIN_USER']=='operator'
     assert len(ntfy['NTFY_ADMIN_PASSWORD'])==14 and ntfy['NTFY_ADMIN_PASSWORD'].isalnum()

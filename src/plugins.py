@@ -82,6 +82,13 @@ INTERFACES: dict[str, dict] = {
             "EXPECTED_STATUS": tuple,  # HTTP statuses that mean it is healthy (default: the usual ones)
             "RESTART_ORDER": int,      # position when the services start again after a backup
             "STEP": str,               # installation step that starts it (dns-core, core, monitoring, ...)
+            "SERVES_DNS": bool,        # names are not resolved while it stands still
+            "logins": callable,        # (name, own .env, read .env of a service, stacks folder) -> [(entry name, (user, password))], when CREDENTIALS cannot say it
+            "CHANGED_LOGINS": tuple,   # entries whose password melSanKel itself changes, so the one in Vaultwarden follows
+            "monitor": callable,       # (address) -> what differs from the usual monitor of Uptime Kuma
+            "extra_monitors": callable,  # (host, domain) -> {file name: monitor} besides the usual one
+            "not_ready": callable,     # (own .env) -> (sentence, command) when it cannot start yet, or None
+            "before_start": callable,  # () -> None; runs before every start
             "STOP_FIRST": bool,        # stops before the others during a backup or restore
         },
     },
