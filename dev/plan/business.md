@@ -18,7 +18,7 @@ Potrjene 26. 12. 2026:
 | B4 | Vsakega novega člana v Vaultwardenu potrdi `owner` s svojim glavnim geslom. Geslo se ne shrani. |
 | B5 | Brez urejanja pisarniških dokumentov v brskalniku v prvi različici. |
 | B6 | Naprave v lokalnem omrežju najdejo storitve prek javnega zapisa DNS, ki kaže na lokalni naslov strežnika. Pi-hole kot DNS za vso hišo je možnost, ne pogoj. |
-| B7 | Tailscale ni več korak namestitve. Vklopi se pozneje z `mlsk tailscale on`. |
+| B7 | Tailscale ni več korak namestitve. Dostop od zunaj je vprašanje v čarovniku (Cloudflare, Tailscale, pozneje) in korak 8, dodaja se z `mlsk access`. |
 | B8 | Pravice so v datoteki, ureja jih meni `mlsk people`. Spletna stran za pregled in urejanje pravic je odložena, dokler vse drugo ne deluje. Brala in pisala bo isto datoteko. |
 | B9 | Program ureja samo tisto, kar je sam ustvaril. Ročnih dodatkov ne briše. `mlsk people check` pokaže razlike. |
 | B10 | 2FA je obvezna za `owner` in `it`, kjer aplikacija to omogoča, za ostale priporočena. |
@@ -166,7 +166,7 @@ Omejitve, ki jih program pove pred vklopom:
 
 ### 3.5 Zasebno od zunaj
 
-- Tailscale: `mlsk tailscale on|off`. Brezplačni paket je samo za nekomercialno rabo, program to pove. Koraki, telefoni, `watch`, `selftest`, obnova in odstranitev morajo delovati brez njega.
+- Tailscale: korak 8 ali pozneje `mlsk access`. Brezplačni paket je samo za nekomercialno rabo, program to pove. Koraki, telefoni, `watch`, `selftest`, obnova in odstranitev morajo delovati brez njega.
 - Cilj kopij na naslovu Tailscale je mogoče dodati šele po vklopu.
 - Cloudflare One (B20): isti tunel dobi še pot do naslova strežnika (/32). Naprave imajo aplikacijo in se prijavijo z e-pošto. Do 50 uporabnikov brezplačno, ob prijavi pa zahteva plačilne podatke. Promet ni omejen na 100 MB na zahtevo in TLS ostane do strežnika, če pregled TLS ni vklopljen. Zasebna omrežja so v odjemalcu privzeto izključena, zato je treba spremeniti nastavitev poti. Pravilo na začetku zavrne vse razen strežnika.
 
@@ -236,7 +236,7 @@ Zahteva lastnika: obnoviti samo eno storitev, da se novejše spremembe drugih ne
 ## 7. Čarovnik in predaja
 
 - Novo vprašanje: `Which extras do you want?` (Nextcloud, Paperless, UrBackup, nič). Več izbir hkrati. Pozneje `mlsk extra add NAME` in `remove NAME`.
-- Korak Tailscale odpade, koraki se preštevilčijo, `workflow_version` se dvigne.
+- Koraki: 1 pregled, 2 sistem, 3 DNS in proxy, 4 naslov strežnika, 5 domena (zapis, usmerjevalnik, certifikat), 6 storitve, 7 računi, 8 dostop od zunaj, 9 kopije, 10 konec. Žeton domene se vpiše enkrat, v koraku 5.
 - Izbira ponudnika domene: DuckDNS ali Cloudflare.
 - Opozorila o pomnilniku temeljijo na meritvi izbranih storitev, ne na imenu naprave.
 - Vsa nova vprašanja imajo ključ v `--answers`, skrivnosti v `--secrets`.
@@ -293,7 +293,8 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 - [x] G1 Preizkusi P1 do P3
 - [x] G2 Ponudnik Cloudflare in izbira ponudnika (`src/providers/cloudflare.py`; pravi žeton in certifikat potrdi naprava)
 - [x] G2a Preureditev po 7a, pred novimi storitvami
-- [ ] G3 Zapisi DNS, Tailscale kot možnost, novi koraki
+- [x] G3 Zapisi DNS, Tailscale kot možnost, novi koraki (pravi zapisi in usmerjevalnik se potrdijo na napravi)
+- [ ] G3a Povsem lokalni način z lastnim certifikatom (besedila in omejitve še niso potrjene)
 - [ ] G4 Posredovanje pošte
 - [ ] G5 Kopija samo sprememb, cilj SFTP, obnova ene storitve (B23)
 - [ ] G6 Neobvezne storitve v čarovniku, Paperless, skener
