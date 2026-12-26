@@ -152,12 +152,12 @@ images = (ROOT / 'scripts/images.sh').read_text()
 assert 'core_images.py" list --platform' in images and 'docker pull --platform' in images
 assert 'done <<<"$images"' in images and "</dev/null" in images
 common = (ROOT / 'scripts/common.sh').read_text()
-assert 'system|tailscale|vault-cli|images) echo 2' in common
+assert 'system|vault-cli|images) echo 2' in common
 cont = (ROOT / 'scripts/continue.sh').read_text()
-assert 'phase images sudo bash "$ROOT/scripts/images.sh" "$ROOT"' in cont and 'pending_any system tailscale vault-cli images' in cont
+assert 'phase images sudo bash "$ROOT/scripts/images.sh" "$ROOT"' in cont and 'pending_any system vault-cli images' in cont
 import install_status
-assert install_status.step_phases('ntfy')[1] == ['system', 'tailscale', 'vault-cli', 'images']
-assert 'WORKFLOW_VERSION = 7' in (ROOT / 'src/phase_state.py').read_text()
+assert install_status.step_phases('ntfy')[1] == ['system', 'vault-cli', 'images']
+assert 'WORKFLOW_VERSION = 8' in (ROOT / 'src/phase_state.py').read_text()
 
 # --- every `while read` loop is fed a list (lesson 1) ----------------------------------------------
 checked = 0

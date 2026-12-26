@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Step 3: Tailscale login (done by continue.sh) and the approved /32 route to this server.
+# Step 8, Tailscale: the approved /32 route to this server.
 source "${1:?}/scripts/common.sh"
 need_root
 requires tailscale
@@ -45,6 +45,6 @@ journal ip-forward-applied "$initial_forward"
 tailscale debug prefs | journal tailscale-prefs || true
 tailscale set --accept-dns=false --advertise-routes="$ip/32"
 
-# Only the route and the key are asked for here, and both are read back. Split DNS follows in step 5, phones come later (T1).
+# Only the route and the key are asked for here, and both are read back. Split DNS follows in access-tailscale.sh, phones come later (T1).
 python3 "$ROOT/src/tailscale_step.py" settings "$host" "$ip"
 complete tailscale-route

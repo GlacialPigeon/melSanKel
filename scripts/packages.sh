@@ -30,7 +30,6 @@ package_plan() {
   }
   add_row System '' "${base_packages[@]}"
   add_row Docker download.docker.com "${docker_packages[@]}"
-  if command -v tailscale >/dev/null 2>&1; then present+=(tailscale); else add_row Tailscale pkgs.tailscale.com tailscale; fi
   if command -v node >/dev/null 2>&1; then present+=(nodejs); else add_row Node.js deb.nodesource.com nodejs; fi
   if command -v bw >/dev/null 2>&1; then present+=(@bitwarden/cli); else rows+=$'Bitwarden\t@bitwarden/cli (from npm)\n'; fi
   unset -f add_row

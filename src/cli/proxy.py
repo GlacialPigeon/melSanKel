@@ -8,6 +8,7 @@ import catalogue
 import plugins
 from catalogue import read_env
 import default_site
+import domain_address
 import devices
 import interaction
 from interaction import ask
@@ -190,27 +191,68 @@ def _certificate_ready(client):
     _status('',f'Certificate for {base.WILDCARD} is ready','success')
     return True
 
+def _choose(first,second=None):
+    """1 for the first choice, 2 for the second one; the last choice pauses."""
+    options=[first,*([second] if second else []),'Pause installation']
+    print('\n'+''.join(f'  [{number}] {text}\n' for number,text in enumerate(options,1)))
+    selected=int(interaction.choice(tuple(str(number) for number in range(1,len(options)+1))))
+    if selected==len(options):raise interaction.Paused()
+    print()
+    return selected
+
+def _leads_here():
+    """Whether a device in this network finds the server by its domain. A router that holds the answer back is explained."""
+    domain,address=catalogue.DOMAIN,catalogue.HOST
+    while True:
+        with Progress('Checking the domain') as progress:
+            found=domain_address.wait(domain,address,domain_address.routers(catalogue.ROUTER))
+            progress.clear()
+        if found==domain_address.OK:
+            _status('',f'{domain} leads to {address} in your network','success')
+            return
+        if found==domain_address.UNKNOWN:
+            _status('',f'It could not be checked whether {domain} leads to this server, because no DNS server answers','warning')
+            return
+        if found==domain_address.MISSING:
+            _status('',f'{domain} does not lead to {address} yet','error')
+            _choose('Check again')
+            continue
+        _status('',f'Your router does not pass on the address of {domain}','error')
+        print('  Many routers block names that lead to a device at home (DNS rebind protection).')
+        print(f'  In the router, add {domain} to the exceptions.')
+        if _choose('Done, check it','My router cannot do this')==2:
+            print(f'  Then set the DNS server of your computer and phones to {address}.')
+            print()
+            return
+
 def domain_cert():
-    """One-time guided issuance via NPM API. Credentials live only inside NPM."""
+    """The token of the domain is entered once: the domain leads to this server, then the certificate is requested.
+    The token only lives inside NPM afterwards."""
     client=Npm();client.authenticate()
-    if _certificate_ready(client):return
+    ready=_certificate_ready(client)
+    routers=domain_address.routers(catalogue.ROUTER)
+    if ready and domain_address.state(catalogue.DOMAIN,catalogue.HOST,routers) in (domain_address.OK,domain_address.UNKNOWN):return
+    set_address=getattr(_provider(),'set_address',None)
     _certificate_intro()
-    key='domain_token'
+    key='domain_token';leads=not set_address
     while True:
         token=ask(_provider().TOKEN_LABEL,secret=True,key=key,check=lambda v:'a token without line breaks is required.' if '\n' in v or '\r' in v else None)
         print()
         check=getattr(_provider(),'token_problem',None)
         problem=check(token,catalogue.DOMAIN) if check else ''
         try:
-            if not problem and _issue(client,token):return
+            if not problem and not leads:
+                problem=set_address(catalogue.DOMAIN,catalogue.HOST,token)
+                if not problem:
+                    _leads_here();leads=True
+            if not problem and (ready or _issue(client,token)):return
         finally:
             token=''
         if problem:_status('',problem,'error')
         else:_say_reason()
-        print('\n  [1] Enter the token again\n  [2] Pause installation\n')
-        if interaction.choice(('1','2'))=='2':raise interaction.Paused()
-        print()
-        if _certificate_ready(client):return
+        _choose('Enter the token again')
+        ready=_certificate_ready(client)
+        if ready and leads:return
         key=None  # a prepared answer (--answers) did not work, so now it is typed
 
 def _api_message(error):

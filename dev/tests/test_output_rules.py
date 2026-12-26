@@ -728,22 +728,20 @@ class StepTwo(unittest.TestCase):
             '  System        age, rclone, smartmontools',
             '  Docker        docker-ce, docker-ce-cli, containerd.io, docker-buildx-plugin,',
             '                docker-compose-plugin (from download.docker.com)',
-            '  Tailscale     tailscale (from pkgs.tailscale.com)',
             '  Node.js       nodejs (from deb.nodesource.com)',
             '  Bitwarden     @bitwarden/cli (from npm)', '',
             '  Already here  ca-certificates, curl, gnupg, openssl, python3, python3-yaml,',
             '                iproute2, util-linux, e2fsprogs'])
 
     def test_what_is_here_already_moves_to_its_own_row(self):
-        text = self.plan(['docker-ce'], programs=('tailscale', 'node', 'bw'))
-        self.assertNotIn('  Tailscale ', text)
+        text = self.plan(['docker-ce'], programs=('node', 'bw'))
         self.assertNotIn('  Bitwarden ', text)
-        self.assertRegex(text, r'Already here  docker-ce, tailscale, nodejs, @bitwarden/cli')
+        self.assertRegex(text, r'Already here  docker-ce, nodejs, @bitwarden/cli')
 
     def test_nothing_is_said_when_nothing_is_missing(self):
         script = (ROOT / 'scripts/packages.sh').read_text()
         everything = ' '.join(re.search(name + r'_packages=\((.*)\)', script)[1] for name in ('base', 'docker')).split()
-        self.assertEqual(self.plan(everything, programs=('tailscale', 'node', 'bw')), '')
+        self.assertEqual(self.plan(everything, programs=('node', 'bw')), '')
 
     def test_a_hidden_step_shows_only_a_failure(self):
         import steps

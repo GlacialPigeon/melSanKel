@@ -104,14 +104,14 @@ except ValueError:
 else:
     raise AssertionError('A configuration without the image mode must be refused')
 assert 'images.mode' in s.READABLE_FIELDS and 'system.os_family' in s.READABLE_FIELDS and 'system.os_codename' in s.READABLE_FIELDS
-assert s.FORMAT_VERSION == 3
+assert s.FORMAT_VERSION == 4
 with tempfile.TemporaryDirectory() as temp:
     target = Path(temp) / 'private' / 'config.toml'
     config = sample_config()
     config['images'] = {'mode': 'latest'}
     s.save(target, config)
     assert s.load(target)['images']['mode'] == 'latest'
-    text = target.read_text().replace('format_version = 3', 'format_version = 2')
+    text = target.read_text().replace(f'format_version = {s.FORMAT_VERSION}', 'format_version = 2')
     target.write_text(text)
     target.chmod(0o600)
     try:

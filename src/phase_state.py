@@ -18,7 +18,7 @@ from terminal_format import Progress, blank_line, command_block, error as _error
 
 STATUS = Path("/var/lib/melsankel-status")
 # The order and meaning of the installation steps. A new number asks every installation to run the changed steps again.
-WORKFLOW_VERSION = 7
+WORKFLOW_VERSION = 8
 PHASE = re.compile(r"^[a-z0-9][a-z0-9-]{0,50}$")
 
 

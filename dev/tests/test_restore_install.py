@@ -253,7 +253,7 @@ class RealArchive(unittest.TestCase):
 
 
 class LastScreen(unittest.TestCase):
-    CONFIG = {'system': {'username': 'rpi'}, 'network': {'host_ip': '192.0.2.20'}}
+    CONFIG = {'system': {'username': 'rpi'}, 'network': {'host_ip': '192.0.2.20'}, 'access': {'outside': 'tailscale'}}
 
     def shown(self, backed_up, older, memory=False, updates=False):
         import docker_access
@@ -329,6 +329,8 @@ class Flow(unittest.TestCase):
 esac
 exec "{sys.executable}" "$@"
 ''')
+        for name in ('access', 'access-tailscale'):
+            (self.root / f'scripts/{name}.sh').write_text((ROOT / f'scripts/{name}.sh').read_text())
         for name in ('preflight', 'system', 'tailscale', 'vault-cli', 'tailscale-route', 'generate', 'watch-timer'):
             (self.root / f'scripts/{name}.sh').write_text(f'echo {name} >>"{self.trace}"\n')
 
@@ -341,7 +343,7 @@ exec "{sys.executable}" "$@"
     def test_the_order_and_only_what_is_needed(self):
         code, output, lines = self.run_it()
         self.assertEqual(code, 0, output)
-        self.assertEqual(lines, ['preflight', 'system', 'tailscale', 'vault-cli', 'tailscale-route', 'static-ip', 'generate',
+        self.assertEqual(lines, ['preflight', 'system', 'vault-cli', 'static-ip', 'tailscale', 'tailscale-route', 'generate',
                                  'mlsk internal restore-install', 'watch-timer', 'finish', 'mlsk selftest'])
         for phase in [phase for step in install_status.step_phases('ntfy') for phase in step]:
             self.assertTrue((self.root / f'state/{phase}.done').exists(), phase)

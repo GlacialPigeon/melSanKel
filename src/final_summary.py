@@ -4,6 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 import plugins
+import access
 import channels
 from setup_config import load
 from phase_state import is_done
@@ -159,7 +160,10 @@ def next_steps(cfg,start_page,bot):
     print('  Your logins are in Vaultwarden, in the folder melSanKel.')
     print('  Turn on two-step login there: Settings > Security > Two-step login')
     _heading('PHONES')
-    print('  A phone needs Tailscale to reach your services'+('.' if not channels.uses(channel,'ntfy') else ', and ntfy for the alerts.'))
+    tailscale=access.uses(cfg,'tailscale')
+    alerts=channels.uses(channel,'ntfy')
+    if tailscale:print('  A phone needs Tailscale to reach your services'+(', and ntfy for the alerts.' if alerts else '.'))
+    else:print('  A phone in your network reaches your services by itself.'+(' For the alerts it needs ntfy.' if alerts else ''))
     _commands('bash install.sh phones')
     _heading('YOUR OWN APPS')
     print('  melSanKel starts the app and gives it an address and monitoring.')
@@ -171,9 +175,9 @@ def next_steps(cfg,start_page,bot):
     _heading('OTHER PEOPLE')
     print('  To let someone else use your services:')
     blank_line()
-    print('  1. Invite the person in the Tailscale admin console, page Users.')
-    print('  2. Allow new Vaultwarden accounts for 15 minutes:')
-    _commands('sudo mlsk vault signups open',indent=' '*7)
+    if tailscale:print('  1. Invite the person in the Tailscale admin console, page Users.')
+    print(('  2. ' if tailscale else '  ')+'Allow new Vaultwarden accounts for 15 minutes:')
+    _commands('sudo mlsk vault signups open',indent=' '*(7 if tailscale else 4))
     rows=[('sudo mlsk telegram bot enable','answers, for example to /status','enabled'),
           ('sudo mlsk telegram bot actions enable','stop, restart or update a service','actions'),
           ('sudo mlsk telegram bot danger enable','reboot the server, update everything','danger')]

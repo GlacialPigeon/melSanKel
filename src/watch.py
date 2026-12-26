@@ -157,6 +157,14 @@ class Host:
     def domain(self):
         return ''
 
+    def public_address(self):
+        """True when the public DNS leads the domain to this server."""
+        return False
+
+    def uses(self, way):
+        """True when the services are reached from outside in this way (src/access_ways/)."""
+        return False
+
     def is_root(self):
         return os.geteuid() == 0
 
@@ -599,6 +607,8 @@ TAILSCALE_STATES = {'NeedsLogin': 'is signed out', 'Stopped': 'is turned off', '
 
 
 def check_tailscale(ctx):
+    if not ctx.host.uses('tailscale'):
+        return []
     code, out = ctx.host.run(['tailscale', 'status', '--json'])
     if code == 127:
         return [Reading('tailscale', 'tailscale', 'Tailscale', 'critical', 'Tailscale is not installed.', advice='Set it up again: bash install.sh continue')]
@@ -656,6 +666,8 @@ def key_days(status_json, now):
 
 def check_tailscale_key(ctx):
     """3.6: the key of this device expires (0.6: `tailscale status --json` has Self.KeyExpiry; it is empty when expiry is off)."""
+    if not ctx.host.uses('tailscale'):
+        return []
     code, out = ctx.host.run(['tailscale', 'status', '--json'])
     if code != 0:
         return [Reading('tailscale-key', 'tailscale-key', 'Tailscale key', 'skipped', 'the Tailscale status could not be read')]
@@ -710,9 +722,13 @@ def split_dns_state(text, domain, ip):
 
 def check_split_dns(ctx):
     """3.6, 0.4: Split DNS sends your domain to this server. Possible only where `tailscale dns status` lists the routes."""
+    if not ctx.host.uses('tailscale'):
+        return []
     domain, ip = ctx.host.domain(), ctx.host.server_ip()
     if not domain or not ip:
         return [Reading('split-dns', 'split-dns', 'Split DNS', 'skipped', 'the domain is not known here')]
+    if ctx.host.public_address():
+        return []  # the domain itself leads to this server, so no device needs it
     code, out = ctx.host.run(['tailscale', 'dns', 'status'])
     if code != 0:
         return [Reading('split-dns', 'split-dns', 'Split DNS', 'skipped', 'this Tailscale version cannot list the Split DNS routes')]

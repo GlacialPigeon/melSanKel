@@ -36,6 +36,13 @@ class WatchHost(watch.Host):
     def domain(self):
         return catalogue.DOMAIN
 
+    def uses(self, way):
+        return way in [chosen.ID for chosen in catalogue.ACCESS]
+
+    def public_address(self):
+        import domain_address
+        return catalogue.HOST in (domain_address.public(catalogue.DOMAIN) or ())
+
     def served_certificate_days(self):
         import selftest
         try:return selftest.certificate_days(catalogue.HOST,'vault.'+catalogue.DOMAIN)

@@ -73,16 +73,16 @@ with tempfile.TemporaryDirectory() as temp:
         assert not hasattr(phase_state,'_dashboard_choices')
 print('CHECKPOINT DIGEST TEST OK: stages stay valid for the saved configuration and no dashboard exception remains')
 
-# Telegram connected after an installation with ntfy only: step 8 is finished, although nobody could write the marker
+# Telegram connected after an installation with ntfy only: step 7 is finished, although nobody could write the marker
 import install_status
 with tempfile.TemporaryDirectory() as temp:
     root=Path(temp);(root/'_lab').mkdir();cfg={'paths':{'stacks_dir':str(root)},'network':{'host_ip':'192.0.2.20'}}
-    later=lambda:next(state for number,_,state in install_status.summary('both',exists=lambda _:False,done=phase_state.is_done) if number==8)
+    later=lambda:next(state for number,_,state in install_status.summary('both',exists=lambda _:False,done=phase_state.is_done) if number==7)
     with patch.object(phase_state,'STATUS',root/'status'),patch.object(phase_state,'load',return_value=cfg), \
          patch.object(phase_state.os,'geteuid',return_value=0),patch.object(phase_state,'_root_owned',return_value=True), \
          patch.dict(phase_state.os.environ,{'SUDO_USER':'operator'}):
         (root/'_lab/telegram.json').write_text(json.dumps({'token':'1:a','chat_id':5,'user_id':5}))
-        phases=install_status.step_phases('ntfy')[7]
+        phases=install_status.step_phases('ntfy')[6]
         for name in phases[:-1]:phase_state.mark(name)
         assert phases[-1]=='kuma-channels' and not phase_state.is_done('telegram-connected'),'a running installation still tests the connection'
         phase_state.mark('kuma-channels')
@@ -90,7 +90,7 @@ with tempfile.TemporaryDirectory() as temp:
         for text in ('{}','no json','[]'):
             (root/'_lab/telegram.json').write_text(text)
             assert not phase_state.is_done('telegram-connected') and 'telegram-connected' not in phase_state.finished() and later()=='IN PROGRESS',text
-print('TELEGRAM LATER OK: the saved connection finishes step 8')
+print('TELEGRAM LATER OK: the saved connection finishes step 7')
 
 import json
 from types import SimpleNamespace
@@ -163,7 +163,7 @@ for number,wanted in ((3,'Steps 1 to 3 are finished'),(2,'Steps 1 and 2 are fini
     assert (code,text)==(0,f'  ✓ {wanted}\n'),(code,text)
 assert continued([])==(0,'',[]),'a first installation says nothing'
 # a phase in the middle is missing: only the steps before it count, everything that is finished is still looked at
-code,text,calls=continued([phase for phase in channel_phases if phase!='split-dns'])
+code,text,calls=continued([phase for phase in channel_phases if phase!='domain-cert'])
 assert text=='  ✓ Steps 1 to 4 are finished\n' and 'homepage' in calls,(text,calls)
 # a service that stopped: what it is, what to do, and no line that says that all is well
 code,text,calls=continued(channel_phases,states={'beszel':'STOPPED'})

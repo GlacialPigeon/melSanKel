@@ -29,10 +29,16 @@ choose() {
   read_choice "$#" later
   after_prompt
 }
-if [[ "$channel" == telegram ]]; then
+tailscale=0
+[[ ",$(cfg access.outside)," != *,tailscale,* ]] || tailscale=1
+if [[ "$tailscale" == 1 && "$channel" == telegram ]]; then
   msg 'A phone needs Tailscale to reach your services.'
-else
+elif [[ "$tailscale" == 1 ]]; then
   msg 'A phone needs Tailscale to reach your services, and ntfy for the alerts.'
+elif [[ "$channel" == telegram ]]; then
+  msg 'A phone in your network reaches your services by itself.'
+else
+  msg 'A phone in your network reaches your services by itself. For the alerts it needs ntfy.'
 fi
 msg 'Which phones do you want to connect?'
 choose '  [1] iPhone' '  [2] Android' '  [3] Both' '  [4] Not now'
@@ -43,6 +49,7 @@ case "$MLSK_CHOICE" in
   *) later 0 ;;
 esac
 # Nothing is remembered: the next phone, also one of the same kind, gets the same instructions.
+if [[ "$tailscale" == 1 ]]; then
 section 'TAILSCALE ON THE PHONE'
 terminal_text <<TXT
   1. Install Tailscale and sign in with the same account as before
@@ -51,6 +58,14 @@ terminal_text <<TXT
 TXT
 _tf address "https://vault.$domain"
 msg 'It also works on Wi-Fi. Turn Wi-Fi off once, to be sure that Tailscale works.'
+else
+section 'YOUR SERVICES ON THE PHONE'
+terminal_text <<TXT
+  1. Connect the phone to your Wi-Fi
+  2. Open this address:
+TXT
+_tf address "https://vault.$domain"
+fi
 # What a person can put right is tried again here: an answer of "no" never ends the command (rule 12).
 while true; do
   choose '  [1] It opens, continue' '  [2] It does not open' '  [3] Not now'
@@ -61,7 +76,7 @@ while true; do
   _tf blank
   terminal_text <<TXT
   Check on the phone:
-    Tailscale is on and signed in with the same account
+    $([[ "$tailscale" == 1 ]] && printf 'Tailscale is on and signed in with the same account' || printf 'It uses your Wi-Fi, not a guest network')
     The phone has internet, over Wi-Fi or mobile data
 TXT
 done
@@ -134,7 +149,7 @@ for device in "${devices[@]}"; do
     _tf blank
     terminal_text <<TXT
   Check on the phone:
-    Tailscale is on
+    $([[ "$tailscale" == 1 ]] && printf 'Tailscale is on' || printf 'It uses your Wi-Fi')
     Default server is https://ntfy.$domain
     User $user has the password from Vaultwarden, entry "ntfy (phones)"
     You are subscribed to lab-alerts

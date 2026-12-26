@@ -122,9 +122,9 @@ class Step(unittest.TestCase):
         for output in ('', 'something else', OSError('no tailscale')):
             self.assertIn('could not be checked', self.go([output], ['1']))
 
-    def test_the_step_is_marked_only_after_the_check(self):
-        script = (ROOT / 'scripts/access.sh').read_text()
-        self.assertTrue(script.index('src/split_dns.py" ') < script.index('mark_step split-dns'))
+    def test_it_is_left_out_when_the_domain_leads_here_by_itself(self):
+        for answer, needed in (({'192.0.2.20'}, False), ({'192.0.2.99'}, True), (set(), True), (None, True)):
+            self.assertEqual(split_dns.needed('lab.duckdns.org', '192.0.2.20', lambda _server, _name: answer), needed, answer)
 
 
 if __name__ == '__main__':

@@ -15,9 +15,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import channels  # noqa: E402
 
 STEP_NAMES = (
-    "Check this server", "Install the system", "Connect Tailscale", "Start DNS and the proxy",
-    "Set up network access", "Get the HTTPS certificate", "Start the core services",
-    "Create your accounts", "Set up backups", "Finish")
+    "Check this server", "Install the system", "Start DNS and the proxy", "Keep the server address",
+    "Set up your domain", "Start the core services", "Create your accounts",
+    "Connect from outside", "Set up backups", "Finish")
 
 
 def step_phases(channel: str) -> list[list[str]]:
@@ -26,14 +26,14 @@ def step_phases(channel: str) -> list[list[str]]:
     telegram = channels.uses(channel, "telegram")
     return [
         ["preflight"],
-        ["system", "tailscale", "vault-cli", "images"],
-        ["tailscale-route"],
+        ["system", "vault-cli", "images"],
         ["generate", "dns-core"],
-        ["stable-ip", "split-dns"],
+        ["stable-ip"],
         ["domain-cert"],
         ["core", "monitoring"] + (["ntfy-started", "ntfy-initialized"] if ntfy else []) + ["kuma-connected", "wud-started", "beszel-started", "homepage-started"],
         ["vault-account", "vault-signups-closed", "vault-connected"] + (["telegram-connected"] if telegram else [])
         + (["ntfy-ready"] if ntfy else []) + ["wud-connected", "kuma-channels"],
+        ["outside"],
         ["backup-ready", "first-backup", "backup-timer", "watch-timer"],
         ["core-complete"],
     ]

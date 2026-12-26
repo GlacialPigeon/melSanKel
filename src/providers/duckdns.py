@@ -3,6 +3,8 @@
 This file is everything melSanKel knows about DuckDNS. Another provider is another file in this
 folder with the same names (see dev/plugins.md)."""
 import re
+import urllib.parse
+import urllib.request
 
 ID = "duckdns"
 LABEL = "DuckDNS"
@@ -41,6 +43,21 @@ def npm_certificate_meta(token: str) -> dict:
     return {"dns_challenge": True, "dns_provider": "duckdns",
             "dns_provider_credentials": "dns_duckdns_token=" + token + "\n",
             "propagation_seconds": 120, "key_type": "rsa"}
+
+
+def set_address(domain: str, address: str, token: str, opener=urllib.request.urlopen) -> str:
+    """The name and everything below it lead to this address. DuckDNS takes the token only in the address of the request."""
+    query = urllib.parse.urlencode({"domains": domain.split(".")[0], "token": token, "ip": address})
+    try:
+        with opener("https://www.duckdns.org/update?" + query, timeout=20) as answer:
+            said = answer.read(200).decode(errors="replace").strip()
+    except (OSError, ValueError):
+        return "DuckDNS does not answer. Check the internet connection."
+    return "" if said.startswith("OK") else f"DuckDNS did not accept this token for {domain}."
+
+
+def removal(domain: str) -> str:
+    return f"delete the domain {domain} in your account"
 
 
 def failure_reason(text: str, domain: str) -> str:

@@ -30,13 +30,13 @@ MLSK_STEP_COUNT=10
 step_number() {
   case "$1" in
     preflight) echo 1 ;;
-    system|tailscale|vault-cli|images) echo 2 ;;
-    tailscale-route) echo 3 ;;
-    generate|dns-core) echo 4 ;;
-    stable-ip|split-dns) echo 5 ;;
-    domain-cert) echo 6 ;;
-    core|monitoring|ntfy-started|ntfy-initialized|kuma-connected|wud-started|beszel-started|homepage-started) echo 7 ;;
-    vault-account|vault-signups-closed|telegram-connected|ntfy-ready|wud-connected|kuma-channels|vault-connected) echo 8 ;;
+    system|vault-cli|images) echo 2 ;;
+    generate|dns-core) echo 3 ;;
+    stable-ip) echo 4 ;;
+    domain-cert) echo 5 ;;
+    core|monitoring|ntfy-started|ntfy-initialized|kuma-connected|wud-started|beszel-started|homepage-started) echo 6 ;;
+    vault-account|vault-signups-closed|telegram-connected|ntfy-ready|wud-connected|kuma-channels|vault-connected) echo 7 ;;
+    outside|tailscale|tailscale-route) echo 8 ;;
     backup-ready|first-backup|backup-timer|watch-timer) echo 9 ;;
     core-complete) echo 10 ;;
     *) echo 0 ;;
@@ -46,12 +46,12 @@ step_name() {
   case "$1" in
     1) echo 'Check this server' ;;
     2) echo 'Install the system' ;;
-    3) echo 'Connect Tailscale' ;;
-    4) echo 'Start DNS and the proxy' ;;
-    5) echo 'Set up network access' ;;
-    6) echo 'Get the HTTPS certificate' ;;
-    7) echo 'Start the core services' ;;
-    8) echo 'Create your accounts' ;;
+    3) echo 'Start DNS and the proxy' ;;
+    4) echo 'Keep the server address' ;;
+    5) echo 'Set up your domain' ;;
+    6) echo 'Start the core services' ;;
+    7) echo 'Create your accounts' ;;
+    8) echo 'Connect from outside' ;;
     9) echo 'Set up backups' ;;
     10) echo 'Finish' ;;
     *) echo "$1" ;;

@@ -26,9 +26,6 @@ run() {
   mark_step "$name"
 }
 part() { section "Restore $1/5: $2"; note "$3"; msg ''; }
-tailscale_running() {
-  tailscale status --json 2>/dev/null | python3 -c 'import json,sys;sys.exit(0 if json.load(sys.stdin).get("BackendState")=="Running" else 1)' >/dev/null 2>&1
-}
 
 check_host
 channel="$(cfg notifications.channel)"
@@ -41,26 +38,16 @@ if ! has_completed vault-cli; then
   part 2 'Install the system' 'About 5 to 10 minutes. You do not need to do anything.'
   package_plan
   run system sudo bash "$ROOT/scripts/system.sh" "$ROOT"
-  run tailscale sudo bash "$ROOT/scripts/tailscale.sh" "$ROOT"
   run vault-cli sudo bash "$ROOT/scripts/vault-cli.sh" "$ROOT"
 fi
-if ! has_completed stable-ip; then
-  part 3 'Connect the network' 'About 3 minutes. You sign in to Tailscale and change two settings in the browser.'
-  if ! has_completed tailscale-route && ! tailscale_running; then
-    msg '  First delete the old server in Tailscale Admin, otherwise two servers offer the same route:'
-    _tf address 'https://login.tailscale.com/admin/machines'
-    # Not a finished part: a device that was signed out again has to sign in again.
-    ensure_sudo
-    sudo python3 "$ROOT/src/tailscale_step.py" login || {
-      code=$?
-      if [[ "$code" == 3 ]]; then exit 0; fi
-      resume_install_err
-      exit "$code"
-    }
-    tailscale_running
+if ! has_completed outside; then
+  if [[ "$(cfg access.outside)" == none ]]; then
+    part 3 'Connect the network' 'About 1 minute. You do not need to do anything.'
+  else
+    part 3 'Connect the network' "$(python3 "$ROOT/src/access.py")"
   fi
-  run tailscale-route sudo bash "$ROOT/scripts/tailscale-route.sh" "$ROOT"
   run stable-ip sudo python3 "$ROOT/src/static_ip.py" apply "$ROOT"
+  run outside bash "$ROOT/scripts/access.sh" "$ROOT" restore
 fi
 if ! has_completed restored; then
   part 4 'Bring back the data' 'About 10 to 20 minutes. You do not need to do anything.'

@@ -63,8 +63,8 @@ class ChannelNote(unittest.TestCase):
             s._menu(s.NOTIFICATION_LABELS, s.NOTIFICATION_QUESTION, s.NOTIFICATION_NOTES, s.NOTIFICATION_RECOMMENDED)
         lines = out.getvalue().splitlines()
         self.assertEqual([line for line in lines if "recommended" in line], ["  [3] ntfy and Telegram (recommended)"])
-        self.assertIn("Tailscale must be on", s.NOTIFICATION_NOTES[0])
-        self.assertIn("Tailscale is not needed", s.NOTIFICATION_NOTES[1])
+        self.assertIn("needs Cloudflare or Tailscale", s.NOTIFICATION_NOTES[0])
+        self.assertIn("It works everywhere", s.NOTIFICATION_NOTES[1])
         self.assertIn("      The bot can also control the server.", lines)
         self.assertNotIn("recommended", " ".join(s.NOTIFICATION_LABELS), "the summary shows the plain name")
 

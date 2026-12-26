@@ -1,6 +1,7 @@
 """Cloudflare: an own domain whose DNS is at Cloudflare, certificate proof through the DNS-01 challenge.
 
-This file is everything melSanKel knows about Cloudflare. The token is checked as soon as it is entered, only by reading."""
+This file is everything melSanKel knows about Cloudflare. The token is checked as soon as it is
+entered, only by reading. The two records with the address of the server are the only thing that is written."""
 import json
 import re
 import urllib.error
@@ -56,8 +57,13 @@ def token_steps() -> list[str]:
             "  3. Create the token and copy it. Cloudflare shows it only once."]
 
 
-def _ask(path: str, token: str, opener) -> tuple[int, dict]:
-    request = urllib.request.Request(API + path, headers={"Authorization": "Bearer " + token, "Accept": "application/json", "User-Agent": "melSanKel"})
+class _Problem(Exception):
+    """One sentence for the person."""
+
+
+def _ask(path: str, token: str, opener, method: str = "GET", body: dict | None = None) -> tuple[int, dict]:
+    headers = {"Authorization": "Bearer " + token, "Accept": "application/json", "User-Agent": "melSanKel", "Content-Type": "application/json"}
+    request = urllib.request.Request(API + path, headers=headers, method=method, data=json.dumps(body).encode() if body is not None else None)
     try:
         with opener(request, timeout=20) as answer:
             return answer.status, json.load(answer)
@@ -65,34 +71,87 @@ def _ask(path: str, token: str, opener) -> tuple[int, dict]:
         return error.code, {}
 
 
+def _wrong_domain(domain: str) -> str:
+    return f"This token cannot change {domain}. Create one for this domain."
+
+
+def _zone(domain: str, token: str, opener) -> str | None:
+    """The ID of the domain in Cloudflare; None when Cloudflare gives no clear answer. Raises _Problem."""
+    if not re.fullmatch(r"[!-~]+", token):
+        raise _Problem(NOT_ACCEPTED)
+    parts = domain.split(".")
+    for start in range(len(parts) - 1):  # the server can also have a name below the domain, for example lab.example.com
+        name = ".".join(parts[start:])
+        status, answer = _ask("/zones?" + urllib.parse.urlencode({"name": name}), token, opener)
+        if status in (400, 401, 403):
+            raise _Problem(NOT_ACCEPTED)
+        if status != 200:
+            return None
+        found = answer.get("result") or []
+        if found and found[0].get("status") != "active":
+            raise _Problem(f"{name} is not active in Cloudflare yet. Check the nameservers at your registrar.")
+        if found:
+            return found[0]["id"]
+    raise _Problem(_wrong_domain(domain))
+
+
 def token_problem(token: str, domain: str, opener=urllib.request.urlopen) -> str:
     """Why this token cannot be used for the domain, or ''. Without an answer from Cloudflare nothing is claimed: the request
     of the certificate decides then."""
-    wrong_domain = f"This token cannot change {domain}. Create one for this domain."
     try:
-        token.encode("latin-1")
-        if not re.fullmatch(r"\S+", token):
-            return NOT_ACCEPTED
-        parts = domain.split(".")
-        for start in range(len(parts) - 1):  # the server can also have a name below the domain, for example lab.example.com
-            zone = ".".join(parts[start:])
-            status, answer = _ask("/zones?" + urllib.parse.urlencode({"name": zone}), token, opener)
-            if status in (400, 401, 403):
-                return NOT_ACCEPTED
-            if status != 200:
-                return ""
-            found = answer.get("result") or []
-            if not found:
-                continue
-            if found[0].get("status") != "active":
-                return f"{zone} is not active in Cloudflare yet. Check the nameservers at your registrar."
-            status, _ = _ask(f"/zones/{found[0]['id']}/dns_records?per_page=5", token, opener)
-            return wrong_domain if status in (401, 403) else ""
-        return wrong_domain
-    except UnicodeError:
-        return NOT_ACCEPTED
+        zone = _zone(domain, token, opener)
+        if zone is None:
+            return ""
+        status, _ = _ask(f"/zones/{zone}/dns_records?per_page=5", token, opener)
+        return _wrong_domain(domain) if status in (401, 403) else ""
+    except _Problem as problem:
+        return str(problem)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return ""
+
+
+OURS = "melSanKel"  # the comment of our records: no other record is ever changed
+_ADDRESS_TYPES = ("A", "AAAA", "CNAME")
+
+
+def set_address(domain: str, address: str, token: str, opener=urllib.request.urlopen) -> str:
+    """The domain and every name below it that has no record of its own lead to this address. Not through the proxy of Cloudflare:
+    the address is one of the own network."""
+    silent = "Cloudflare does not answer. Try again in a few minutes."
+    try:
+        zone = _zone(domain, token, opener)
+        if zone is None:
+            return silent
+        plan = []
+        for name in (domain, "*." + domain):  # look at everything first, then change
+            status, answer = _ask(f"/zones/{zone}/dns_records?" + urllib.parse.urlencode({"name": name, "per_page": 100}), token, opener)
+            if status in (401, 403):
+                return _wrong_domain(domain)
+            if status != 200:
+                return silent
+            records = [record for record in answer.get("result") or [] if record.get("type") in _ADDRESS_TYPES]
+            if any(record["type"] == "A" and record.get("content") == address and not record.get("proxied") for record in records) and len(records) == 1:
+                continue
+            if any(record.get("comment") != OURS for record in records):
+                return f"Cloudflare already has a record for {name}. If you do not need it, delete it there: DNS, Records."
+            plan.append((name, records))
+        for name, records in plan:
+            body = {"type": "A", "name": name, "content": address, "ttl": 1, "proxied": False, "comment": OURS}
+            path, method = (f"/zones/{zone}/dns_records/{records[0]['id']}", "PUT") if records else (f"/zones/{zone}/dns_records", "POST")
+            status, _ = _ask(path, token, opener, method, body)
+            if status in (401, 403):
+                return _wrong_domain(domain)
+            if status != 200:
+                return f"Cloudflare did not save the record for {name}."
+        return ""
+    except _Problem as problem:
+        return str(problem)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return silent
+
+
+def removal(domain: str) -> str:
+    return f"delete the records {domain} and *.{domain}"
 
 
 def npm_certificate_meta(token: str) -> dict:
@@ -106,7 +165,7 @@ def failure_reason(text: str, domain: str) -> str:
     """What certbot-dns-cloudflare says when Cloudflare refused the token, or when the token does not reach the domain."""
     if _REFUSED.search(text):
         return NOT_ACCEPTED
-    return f"This token cannot change {domain}. Create one for this domain." if _NO_ZONE.search(text) else ""
+    return _wrong_domain(domain) if _NO_ZONE.search(text) else ""
 
 
 def redact(text: str) -> str:

@@ -120,9 +120,9 @@ class Screens(unittest.TestCase):
   [2] DuckDNS
       A free name such as mylab.duckdns.org.''')
 
-    def certificate(self, problems, tokens, typed):
+    def certificate(self, problems, tokens, typed, leads=('ok',)):
         """Runs the step with a pretended proxy. Returns the screen and the tokens that reached it."""
-        sent, certs, screen = [], [], io.StringIO()
+        sent, certs, screen, leads = [], [], io.StringIO(), list(leads)
 
         class Client:
             def authenticate(self):
@@ -136,7 +136,8 @@ class Screens(unittest.TestCase):
                 return certs[0]
         import answers
         with patch.object(proxy, 'Npm', Client), patch.object(proxy.catalogue, 'PROVIDER', 'cloudflare'), patch.object(proxy.catalogue, 'DOMAIN', 'example.com'), \
-                patch.object(cloudflare, 'token_problem', lambda _t, _d: problems.pop(0)), patch.object(answers, 'lookup', lambda *_a, **_k: None), \
+                patch.object(cloudflare, 'token_problem', lambda _t, _d: problems.pop(0)), patch.object(cloudflare, 'set_address', lambda *_a: ''), \
+                patch.object(proxy.domain_address, 'state', lambda *_a, **_k: leads.pop(0) if len(leads) > 1 else leads[0]), patch.object(proxy.domain_address, 'PAUSE', 90), patch.object(proxy.domain_address.time, 'sleep', lambda _s: None), patch.object(answers, 'lookup', lambda *_a, **_k: None), \
                 patch('getpass.getpass', lambda _p: tokens.pop(0)), patch('builtins.input', lambda _p='': typed.pop(0)), \
                 patch.dict(os.environ, {'COLUMNS': '80', 'LC_ALL': 'C.UTF-8', 'NO_COLOR': '1'}), \
                 contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):

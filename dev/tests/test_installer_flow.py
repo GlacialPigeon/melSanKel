@@ -24,51 +24,56 @@ if [[ "$1 $2" == "backup now" && ! -f "{root}/allow-backup" ]]; then exit 1; fi
  */installer_storage.py|*/host_guard.py|*/vault_account.py) exit 0 ;;
  */static_ip.py) echo static-ip >>"{trace}"; exit 0 ;;
  */backup_manager.py) if [[ "$2" == count ]]; then if [[ -f "{root}/no-backups" ]]; then echo 0; else echo 2; fi; else echo backup-setup >>"{trace}"; fi; exit 0 ;;
+ */split_dns.py) shift; exec "{python}" -c 'import sys;sys.path.insert(0,"{REPO}/src");import domain_address;domain_address.public=lambda *_:None;import runpy;runpy.run_path("{REPO}/src/split_dns.py",run_name="__main__")' "$@" ;;
  */final_summary.py) echo summary >>"{trace}"; exit 0 ;;
 esac
 exec "{python}" "$@"
 ''')
-    for name in ('preflight','permissions','system','tailscale','tailscale-route','generate','dns-core','domain-cert','core','vault-cli','images','monitoring','phones','backup-timer','watch-timer'):
+    for name in ('preflight','permissions','system','tailscale-route','generate','dns-core','domain-cert','core','vault-cli','images','monitoring','phones','backup-timer','watch-timer'):
         body=f'#!/usr/bin/env bash\necho {name} >>"{trace}"\n'
         if name=='system':body+=f'touch "{root}/state/system.done"\n'
         (root/f'scripts/{name}.sh').write_text(body)
     # The steps with a manual part run as they are written.
-    for name in ('access',):
+    # Nobody can be asked about the domain here, so Split DNS is needed (test_domain_address.py has the other case).
+    (root/'scripts/tailscale.sh').write_text(f'echo tailscale >>"{trace}"\n')
+    for name in ('access','access-tailscale'):
         shutil.copyfile(REPO/f'scripts/{name}.sh',root/f'scripts/{name}.sh')
     command=['bash',str(REPO/'scripts/continue.sh'),str(root)]
     code,output=terminal(command,env,'2\n')
     assert code==0,output
     assert 'Choice:' in output and 'bash install.sh continue' in output
     # The owner sees numbered steps, never the internal phase names (T21).
-    for heading in ('STEP 1/10: CHECK THIS SERVER','STEP 2/10: INSTALL THE SYSTEM','STEP 3/10: CONNECT TAILSCALE',
-                    'STEP 4/10: START DNS AND THE PROXY','STEP 5/10: SET UP NETWORK ACCESS'):
+    for heading in ('STEP 1/10: CHECK THIS SERVER','STEP 2/10: INSTALL THE SYSTEM','STEP 3/10: START DNS AND THE PROXY','STEP 4/10: KEEP THE SERVER ADDRESS',
+                    'STEP 5/10: SET UP YOUR DOMAIN','STEP 6/10: START THE CORE SERVICES','STEP 7/10: CREATE YOUR ACCOUNTS','STEP 8/10: CONNECT FROM OUTSIDE'):
         assert heading in output,(heading,output)
     assert 'dns-core' not in output and 'tailscale-route' not in output
     assert 'Restrict to domain' in output and 'login.tailscale.com/admin/dns' in output
-    # The first pause is the Split DNS confirmation of step 5: the steps before it are done.
-    assert (root/'state/dns-core.done').exists() and not (root/'state/split-dns.done').exists()
+    # The first pause is the Split DNS confirmation of step 8: the steps before it are done.
+    assert (root/'state/vault-connected.done').exists() and not (root/'state/outside.done').exists()
     assert trace.read_text().splitlines().count('static-ip')==1
-    assert 'STEP 6/10' not in output and not (root/'state/vault-account.done').exists()
+    assert 'STEP 9/10' not in output
+    first=output
     code,output=terminal(command,env,'1\n1\n1\n1\n')
+    assert 'STEP 8/10' in output and 'STEP 7/10' not in output,'only what is not finished'
     assert code!=0,output
     assert (root/'state/backup-ready.done').exists() and not (root/'state/first-backup.done').exists()
     assert 'backup-timer' not in trace.read_text() and 'watch-timer' not in trace.read_text()
     lines=trace.read_text().splitlines()
-    # The order of step 8: account, registration closed, the logins saved right away, then the alerts (11.4, R3; owner 25. 12. 2026).
+    # The order of step 7: account, registration closed, the logins saved right away, then the alerts (11.4, R3; owner 25. 12. 2026).
     assert lines.index('mlsk start wud')<lines.index('mlsk vault signups close')
     assert lines.index('mlsk vault signups close')<lines.index('mlsk vault connect')<lines.index('mlsk internal wud-setup')
     assert lines.count('mlsk vault signups close')==1 and lines.count('mlsk core-summary')==1
-    # Step 7 is one list of services: the title comes from the script, every command only adds its name.
-    assert output.count('Starting services ...')==1 and 'Step 8 saves them in Vaultwarden.' in ' '.join(output.split())
+    # Step 6 is one list of services: the title comes from the script, every command only adds its name.
+    assert first.count('Starting services ...')==1 and 'Step 7 saves them in Vaultwarden.' in ' '.join(first.split())
     lists=(root/'lists').read_text().splitlines()
     for command_text in ('start ntfy','internal ntfy-init','kuma-setup','start wud','internal beszel-setup','start homepage'):
         assert 'list=1 '+command_text in lists,(command_text,lists)
     assert 'list= core-summary' in lists and 'list= vault signups close' in lists
-    # 5b: the Uptime Kuma account is made in step 7 (K4); the alert channels follow the Telegram and WUD setup in step 8
+    # 5b: the Uptime Kuma account is made in step 6 (K4); the alert channels follow the Telegram and WUD setup in step 7
     assert lines.index('mlsk start ntfy')<lines.index('mlsk internal ntfy-init')<lines.index('mlsk kuma-setup')<lines.index('mlsk start wud')<lines.index('mlsk internal beszel-setup')<lines.index('mlsk start homepage')
     assert lines.index('mlsk vault connect')<lines.index('mlsk internal ntfy-ready')<lines.index('mlsk internal wud-setup')<lines.index('mlsk kuma-channels')
     assert lines.count('mlsk kuma-setup')==1 and lines.count('mlsk kuma-channels')==1
-    assert 'STEP 8/10: CREATE YOUR ACCOUNTS' in output and 'STEP 9/10: SET UP BACKUPS' in output
+    assert 'STEP 9/10: SET UP BACKUPS' in output
     assert 'dashboards' not in lines and 'full' not in lines
     assert not any('restore' in line for line in lines)
     (root/'allow-backup').touch()

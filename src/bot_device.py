@@ -59,7 +59,10 @@ def backup_sizes(record: dict) -> list[tuple[str, int, int]]:
 
 def net_facts(host) -> dict:
     """The address of the server, its name and Tailscale. Every part is optional: a missing one is just left out."""
-    facts = {'ip': host.server_ip() or '', 'domain': host.domain() or '', 'tailscale': 'not installed', 'tailscale_ips': []}
+    facts = {'ip': host.server_ip() or '', 'domain': host.domain() or '', 'tailscale': '', 'tailscale_ips': []}
+    if not host.uses('tailscale'):
+        return facts
+    facts['tailscale'] = 'not installed'
     code, out = host.run(['tailscale', 'status', '--json'])
     if code != 127:
         try:

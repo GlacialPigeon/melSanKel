@@ -73,6 +73,7 @@ SPECS = {
     'gateway': Spec(check=_ipv4, doc='Default gateway IPv4, when it cannot be detected'),
     'provider': Spec('enum', 'providers', doc='Domain provider'),
     'domain': Spec(doc='Domain name of the provider'),
+    'access': Spec('enum', 'access_ways+none', doc='Access from outside your network'),
     'stable_ip': Spec('enum', ('router', 'installer'), doc='Who keeps the server address'),
     'static_ip': Spec(check=_ipv4, doc='The address melSanKel sets, with stable_ip: installer (default: the current one)'),
     'channel': Spec('enum', 'notifiers+both', doc='Notification channel'),
@@ -110,6 +111,8 @@ def _allowed(spec):
         return None
     if spec.values == 'providers':
         return _plugin_ids('providers')
+    if spec.values == 'access_ways+none':
+        return _plugin_ids('access_ways') + ('none',)
     if spec.values == 'notifiers+both':
         return _plugin_ids('notifiers') + ('both',)
     return spec.values
@@ -428,7 +431,8 @@ def record(key, value):
 
 # The questions of the first setup that are always asked, in the order they are asked. Others are asked only
 # when needed: interface, host_ip, gateway (not detected), storage_disk (external disk).
-SETUP_KEYS = {'storage': 'where Docker keeps its data', 'provider': 'which service holds your domain name', 'domain': 'your domain', 'stable_ip': 'how the server keeps its address',
+SETUP_KEYS = {'storage': 'where Docker keeps its data', 'provider': 'which service holds your domain name', 'domain': 'your domain',
+              'access': 'how you reach your services from outside', 'stable_ip': 'how the server keeps its address',
               'channel': 'where your messages go', 'images': 'which versions of the services', 'start': 'whether the installation starts at once'}
 
 

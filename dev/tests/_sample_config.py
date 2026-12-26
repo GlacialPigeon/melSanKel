@@ -11,6 +11,7 @@ def sample_config(username="operator", domain="test-lab.duckdns.org", ip="192.0.
         },
         "network": {"interface": "eth0", "host_ip": ip, "gateway": "192.0.2.1", "stable_ip": "router"},
         "domain": {"name": domain, "provider": "duckdns"},
+        "access": {"outside": "tailscale"},
         "paths": {"stacks_dir": "/opt/stacks"},
         "images": {"mode": "verified"},
     }

@@ -23,6 +23,7 @@ import tempfile
 import tomllib
 from pathlib import Path
 
+import access
 import plugins
 import rclone_config
 import samba_name
@@ -105,7 +106,7 @@ def from_samba(home: Path, last: dict) -> Path:
         return None
 
     heading('SAMBA SHARE')
-    print('  It must be on your home network, Tailscale is not connected yet.')
+    print('  It must be in this network. The access from outside is not set up yet.')
     blank_line()
     address = ask('share' if last.get('share') else 'share, for example //192.168.1.10/backups', default=last.get('share'), check=check)
     last['share'] = address
@@ -203,7 +204,7 @@ def settings(facts: dict, found: dict) -> dict:
                            'then run: sudo mlsk backup restore FILE')
     return {'meta': {'format_version': setup_config.FORMAT_VERSION}, 'system': found['system'], 'network': dict(found['network']),
             'domain': old['domain'], 'tls': old.get('tls') or {'mode': 'production'}, 'paths': {'stacks_dir': setup_config.DEFAULT_STACKS},
-            'notifications': old['notifications'], 'images': old['images']}
+            'access': old['access'], 'notifications': old['notifications'], 'images': old['images']}
 
 
 def prepare(source: str | None) -> int:
@@ -223,7 +224,7 @@ def prepare(source: str | None) -> int:
     blank_line()
     print('  Have ready:')
     print('    the recovery key of the backup')
-    print('    the login of your Tailscale account')
+    print('    the login of your Tailscale account, if you used it')
     blank_line()
     print('  Nothing is changed before you confirm.')
     blank_line()
@@ -276,7 +277,7 @@ def summary(facts: dict, config: dict) -> None:
              ('Old server', f"{facts['config']['system']['hostname']}, {facts['host']['os_id'].capitalize()} {facts['host']['os_version']}, {facts['host']['architecture']}"),
              ('Services', name_list(sorted((known.get(slug, slug) for slug in facts['apps']), key=str.casefold)))])
     blank_line()
-    print('  It takes about 20 to 40 minutes. You are needed once more, for the sign-in to Tailscale.')
+    print('  It takes about 20 to 40 minutes.' + (' You are needed once more, for the sign-in to Tailscale.' if access.uses(config, 'tailscale') else ''))
     blank_line()
 
 
@@ -327,7 +328,7 @@ def complete(backed_up: bool) -> None:
     older = docker_access.session_is_older()
     heading('RESTORE COMPLETE')
     columns([('Passwords', 'those of the backup, sign in everywhere as before'), ('Recovery key', 'the one of the backup applies again'),
-             ('Split DNS', 'stays as it is in Tailscale')])
+             *([('Split DNS', 'stays as it is in Tailscale')] if access.uses(config, 'tailscale') else [])])
     steps = []
     memory = raspberry_pi.waiting()
     if memory or raspberry_pi.RESTART.exists():

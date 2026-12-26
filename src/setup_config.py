@@ -22,6 +22,7 @@ import tempfile
 import tomllib
 from pathlib import Path
 import answers
+import access
 import channels
 import config_home
 import os_support
@@ -35,7 +36,7 @@ APP = "melSanKel"
 DEFAULT_STACKS = "/opt/stacks"
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 # The format of config.toml and of the setup checkpoint. A new version reads only its own installations (18.2).
-FORMAT_VERSION = 3
+FORMAT_VERSION = 4
 _NOTIFIERS = plugins.load("notifiers")
 # One choice per channel, and "both" for all of them (the channels are the files of src/notifiers/).
 NOTIFICATION_LABELS = tuple(m.LABEL for m in _NOTIFIERS) + (" and ".join(m.LABEL for m in _NOTIFIERS),)
@@ -281,6 +282,8 @@ def validate(config: dict) -> None:
             raise ValueError('Invalid external storage configuration.')
     if config.get("notifications", {}).get("channel", "ntfy") not in NOTIFICATION_VALUES:
         raise ValueError("Unknown notification channel.")
+    if not access.valid(access.saved(config)):
+        raise ValueError("Unknown way to reach the services from outside.")
 
 
 def _heading(title: str) -> None:
@@ -473,7 +476,7 @@ def ensure_tools(required, target):
 
 class _InitialSetupProgress:
     """Persist only completed, non-secret initial choices for this host identity."""
-    KEYS={'storage','interface','host_ip','gateway','domain','provider','stable_ip','move_to','reserve','channel','images'}
+    KEYS={'storage','interface','host_ip','gateway','domain','provider','access','stable_ip','move_to','reserve','channel','images'}
 
     def __init__(self,target,system):
         self.path=target.parent/'setup-progress.json'
@@ -557,7 +560,7 @@ def _server_address_choice(progress, interface: str, host_ip: str, *, other_addr
     if not system:
         print(changes)
         wireless = Path("/sys/class/net", interface, "wireless").exists()
-        print(f"  {'Over Wi-Fi' if wireless else 'On this system'} melSanKel cannot set it, so it has to be reserved in your router. Step 5 shows what to enter.\n")
+        print(f"  {'Over Wi-Fi' if wireless else 'On this system'} melSanKel cannot set it, so it has to be reserved in your router. Step 4 shows what to enter.\n")
         if progress:
             progress.remember("stable_ip", lambda: "1")
         return "router"
@@ -570,9 +573,9 @@ def _server_address_choice(progress, interface: str, host_ip: str, *, other_addr
                 progress.remember("stable_ip", lambda: "2")
             return "installer"
     labels = ("Reserve it in the router", "Set it on this server")
-    notes = ("You do this yourself in the router. Step 5 shows what to enter.",
+    notes = ("You do this yourself in the router. Step 4 shows what to enter.",
              "melSanKel does this. You can keep the current address or enter another one." if other_address else
-             "melSanKel does this in step 5. If the connection is lost, the change undoes itself.")
+             "melSanKel does this in step 4. If the connection is lost, the change undoes itself.")
     print(changes)
     question = "How do you want to keep it?"
     selected = progress.menu("stable_ip", labels, question, notes, values=STABLE_IP_CHOICES) if progress else _menu(labels, question, notes)
@@ -605,7 +608,8 @@ def _other_address(progress, network: dict) -> None:
 
 def prepare_list(config: dict) -> list[str]:
     """What the owner must have at hand, from the chosen options (T14). How it is used is explained in the step that needs it."""
-    items = [f"Your {provider_of(config).LABEL} and Tailscale accounts"]
+    accounts = [provider_of(config).LABEL, *(way.ACCOUNT for way in access.chosen(config) if hasattr(way, "ACCOUNT"))]
+    items = [f"Your {' and '.join(accounts)} account" + ("s" if len(accounts) > 1 else "")]
     if config["network"].get("stable_ip") == "router" or config["network"].get("reserve"):
         items.append("Access to the settings of your router")
     items += [notifier.PREPARE for notifier in channels.chosen(config.get("notifications", {}).get("channel", "ntfy")) if hasattr(notifier, "PREPARE")]
@@ -650,6 +654,10 @@ def _summary_warnings(config: dict) -> list[str]:
     return warnings
 
 
+def _access_text(config: dict) -> str:
+    return " and ".join(way.LABEL for way in access.chosen(config)) or "not now"
+
+
 def _address_text(network: dict) -> str:
     return (network.get("move_to") or network["host_ip"]) + (", reserved in the router" if network.get("stable_ip") == "router" else ", set on this server")
 
@@ -658,6 +666,7 @@ def _summary(config: dict) -> None:
     """The choices in the order of the questions. The login of Nginx Proxy Manager is not here: it goes to Vaultwarden."""
     _heading("SUMMARY")
     _field("Domain", config["domain"]["name"])
+    _field("From outside", _access_text(config))
     _field("Server address", _address_text(config["network"]))
     _field("Notifications", NOTIFICATION_LABELS[NOTIFICATION_VALUES.index(config["notifications"]["channel"])])
     _field("Versions", IMAGE_LABELS[IMAGE_VALUES.index(config["images"]["mode"])])
@@ -734,6 +743,7 @@ def _setup_once(path: Path | None = None, fresh: bool = False) -> dict:
     # The name is part of every address, of the certificate and of the passkeys in Vaultwarden.
     print("  Choose a name you want to keep. You cannot change it after the installation.\n")
     domain = progress.answer('domain',provider.domain_prompt(),validator=_domain_checker(provider))
+    outside = _access_choice(progress, provider)
     network["stable_ip"] = _server_address_choice(progress, network["interface"], network["host_ip"])
     _other_address(progress, network)
     _heading("NOTIFICATIONS")
@@ -748,6 +758,7 @@ def _setup_once(path: Path | None = None, fresh: bool = False) -> dict:
               "domain": {"name": domain, "provider": provider.ID},
               "tls": {"mode": tls},
               "paths": {"stacks_dir": stacks_dir},
+              "access": {"outside": outside},
               "notifications": {"channel": channel},
               "images": {"mode": IMAGE_VALUES[int(images)-1]}}
     if storage:config['storage']=storage
@@ -832,6 +843,7 @@ def reconfigure(path: Path | None = None) -> int:
     current_images = IMAGE_LABELS[IMAGE_VALUES.index(config["images"]["mode"])]
     provider = provider_of(config)
     labels = (f"Domain: {config['domain']['name']}",
+              f"From outside: {_access_text(config)}",
               f"Server address: {_address_text(config['network'])}",
               f"Notifications: {NOTIFICATION_LABELS[NOTIFICATION_VALUES.index(config.get('notifications',{}).get('channel','ntfy'))]}",
               f"Versions: {current_images}",
@@ -847,16 +859,18 @@ def reconfigure(path: Path | None = None) -> int:
     if selected == "1":
         config["domain"]["name"] = _ask(provider.domain_prompt(), config["domain"]["name"], validator=_domain_checker(provider))
     elif selected == "2":
+        config["access"] = {"outside": _access_choice(None, provider)}
+    elif selected == "3":
         config["network"]["stable_ip"] = _server_address_choice(
             None, config["network"]["interface"], config["network"]["host_ip"])
         _other_address(None, config["network"])
-    elif selected == "3":
+    elif selected == "4":
         choice = _menu(NOTIFICATION_LABELS, NOTIFICATION_QUESTION, NOTIFICATION_NOTES, NOTIFICATION_RECOMMENDED)
         config.setdefault("notifications", {})["channel"] = NOTIFICATION_VALUES[int(choice) - 1]
-    elif selected == "4":
+    elif selected == "5":
         choice = _menu(IMAGE_LABELS, IMAGE_QUESTION, IMAGE_NOTES, IMAGE_RECOMMENDED)
         config["images"] = {"mode": IMAGE_VALUES[int(choice) - 1]}
-    elif selected == "5":
+    elif selected == "6":
         target.unlink()
         return 5
     else:
@@ -883,6 +897,21 @@ def _choose_provider(progress):
     choice = progress.menu("provider", labels, "Which service holds your domain name?",
                            [getattr(p, "NOTE", "") for p in providers], values=[p.ID for p in providers])
     return providers[int(choice) - 1]
+
+
+ACCESS_QUESTION = ("How do you want to reach your services from outside?\n"
+                   "At home or in the office they work without this. No router ports are opened.")
+ACCESS_LATER = "Only in this network. You can add it later with: mlsk access"
+
+
+def _access_choice(progress, provider) -> str:
+    """Whether and how the services can be reached from outside. Only what works with this domain is offered."""
+    _heading("ACCESS FROM OUTSIDE")
+    ways = access.offered(provider.ID)
+    values = [way.ID for way in ways] + [access.NONE]
+    labels, notes = [way.LABEL for way in ways] + ["Not now"], [way.NOTE for way in ways] + [ACCESS_LATER]
+    choice = progress.menu("access", labels, ACCESS_QUESTION, notes, values=values) if progress else _menu(labels, ACCESS_QUESTION, notes)
+    return values[int(choice) - 1]
 
 
 def _domain_checker(provider):
@@ -925,7 +954,7 @@ def save(path: Path, config: dict, *, replace: bool = False) -> None:
     fd, tmp = tempfile.mkstemp(prefix=".config-", dir=path.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as out:
-            for section in ("meta", "system", "network", "domain", "tls", "paths", "notifications", "images", "storage"):
+            for section in ("meta", "system", "network", "domain", "tls", "paths", "access", "notifications", "images", "storage"):
                 if section not in config:
                     continue
                 out.write(f"[{section}]\n")
@@ -1002,7 +1031,7 @@ READABLE_FIELDS = {
     "system.username", "system.uid", "system.gid", "system.hostname", "system.architecture",
     "system.timezone", "network.host_ip", "network.gateway", "network.stable_ip", "network.move_to", "notifications.channel",
     "network.interface", "domain.name", "domain.email", "domain.token_label", "paths.stacks_dir",
-    "system.os_family", "system.os_codename", "images.mode"
+    "system.os_family", "system.os_codename", "images.mode", "access.outside"
 }
 
 
@@ -1016,6 +1045,8 @@ def read_field(key: str) -> str:
     if key == "domain.token_label":
         return provider_of(config).TOKEN_LABEL
     section, name = key.split(".", 1)
+    if key == "access.outside":
+        return access.saved(config)
     if key == "network.move_to":  # only until the server has moved
         return config[section].get(name, "")
     return str(config[section][name])

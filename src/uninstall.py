@@ -308,6 +308,15 @@ def _provider_label(config: dict) -> str:
         return 'domain provider'
 
 
+def _provider_removal(config: dict) -> str:
+    """What is left at the domain provider, in its own words."""
+    domain=config.get('domain',{}).get('name','')
+    try:
+        return plugins.get('providers',config.get('domain',{}).get('provider','')).removal(domain)
+    except (plugins.PluginError,AttributeError):
+        return f"delete the domain {domain} in your account"
+
+
 def _target_action(remote: dict):
     """The own line of a backup destination for the uninstall summary, if its plugin has one."""
     try:
@@ -323,7 +332,8 @@ def manual_actions(config: dict, events: list[dict], details: dict) -> list[str]
     domain=config.get('domain',{}).get('name','')
     host=details.get('host_name','')
     actions=[]
-    if any(e.get('kind')=='tailscale_prefs' for e in events) or 'tailscale' in managed_packages(events):
+    tailscale=any(e.get('kind')=='tailscale_prefs' for e in events) or 'tailscale' in managed_packages(events)
+    if tailscale:
         actions.append(f"Tailscale: in Tailscale Admin (https://login.tailscale.com/admin/machines) delete the device {host}, "
                        f"its route{' '+network['host_ip']+'/32' if network.get('host_ip') else ''} and the Split DNS entry"
                        f"{' for '+domain if domain else ''}.")
@@ -335,10 +345,10 @@ def manual_actions(config: dict, events: list[dict], details: dict) -> list[str]
     for remote in details.get('remote_backups',[]):
         special=_target_action(remote)
         actions.append(special or f"{remote['label']}: the backups are still in {remote['location']}. Delete them yourself if you do not need them.")
-    actions.append("Phones: remove the topics in the ntfy app. Sign out of the Tailscale app if you do not need it any more.")
+    actions.append("Phones: remove the topics in the ntfy app."+(" Sign out of the Tailscale app if you do not need it any more." if tailscale else ""))
     if domain:
         actions.append(f"Computers: restart them, or clear their DNS cache. They remember the names of {domain} for a while.")
-        actions.append(f"{_provider_label(config)}: the domain {domain} is still in your account. Delete it there if you do not need it.")
+        actions.append(f"{_provider_label(config)}: {_provider_removal(config)}, if you do not need it any more.")
     if any(e.get('kind')=='group_change' and e.get('status')=='applied' and not e.get('previously_member') for e in events):
         actions.append("SSH: log out and log in again, this session still belongs to the docker group.")
     return actions
@@ -386,7 +396,7 @@ def _closing(config: dict, events: list[dict], details: dict, applications: str 
             'static':network.get('stable_ip')=='installer',
             'apps':{item['slug']:item['name'] for item in details.get('user_app_list',[])},
             'tailscale':ours or any(e.get('kind')=='tailscale_prefs' for e in events),
-            'domain':config.get('domain',{}).get('name',''),'provider':_provider_label(config),'applications':applications,
+            'domain':config.get('domain',{}).get('name',''),'provider':_provider_label(config),'removal':_provider_removal(config),'applications':applications,
             'outside':_outside_alarm(config),
             'group':any(e.get('kind')=='group_change' and e.get('status')=='applied' and not e.get('previously_member') for e in events)}
 
@@ -428,9 +438,9 @@ def _still_to_do(closing: dict, docker_removed: bool) -> None:
         entry=f"the Split DNS entry for {domain}" if domain else ''
         if route or entry:rows.append(('Tailscale','delete '+' and '.join(filter(None,(route,entry)))))
     if address and closing.get('reserved'):rows.append(('Router',f"remove the DHCP reservation for {address}"))
-    if domain:rows.append((closing['provider'],f"delete the domain {domain} in your account"))
+    if domain:rows.append((closing['provider'],closing['removal']))
     if closing.get('outside'):rows.append(('Outside alarm','delete the check there, or it writes to you'))
-    rows.append(('Phones','remove the topics in the ntfy app, sign out of Tailscale'))
+    rows.append(('Phones','remove the topics in the ntfy app'+(', sign out of Tailscale' if closing.get('tailscale') else '')))
     if domain:rows.append(('Computers','restart them, they remember the old names for a while'))
     if closing.get('backups'):rows.append(('Backups','delete them yourself, they are never removed'))
     blank_line();print("  Only if you do not want melSanKel any more");columns(rows,indent='    ')

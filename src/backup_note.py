@@ -9,6 +9,7 @@ import subprocess
 import textwrap
 from pathlib import Path
 
+import access
 import backup_manager as manager
 import release
 from terminal_format import status
@@ -27,6 +28,11 @@ def text(facts: dict, config: dict, archive: str, apps: list[str]) -> str:
     system, network = config['system'], config['network']
     kept = 'reserved in the router' if network.get('stable_ip') == 'router' else 'static address, set on this server'
     user_id = f"{facts['username']} (user id {facts['uid']}, the first user of a new system has 1000)"
+    tailscale = access.uses(config, 'tailscale')
+    accounts = '   - the login of your Tailscale account\n' if tailscale else ''
+    afterwards = f"""   - Tailscale: delete the old device in the admin console, approve the route {facts['lan_ip']}/32 of the new one
+     and disable its key expiry. Split DNS stays as it is.
+""" if tailscale else ''
     return f"""melSanKel - HOW TO RESTORE THIS BACKUP
 ======================================
 
@@ -49,8 +55,7 @@ Newest backup: {manager.archive_time(archive)}
 2. HAVE READY:
 
    - the recovery key (AGE-SECRET-KEY-1...). It is NOT in this file and nobody can replace it.
-   - the login of your Tailscale account
-   - this folder with the backups
+{accounts}   - this folder with the backups
 
 3. RESTORE. On the new device, as the user above:
 
@@ -64,9 +69,7 @@ Newest backup: {manager.archive_time(archive)}
 
 4. AFTERWARDS:
 
-   - Tailscale: delete the old device in the admin console, approve the route {facts['lan_ip']}/32 of the new one
-     and disable its key expiry. Split DNS stays as it is.
-   - Check everything:  sudo mlsk selftest
+{afterwards}   - Check everything:  sudo mlsk selftest
    - Make a new backup: sudo mlsk backup now
 """
 

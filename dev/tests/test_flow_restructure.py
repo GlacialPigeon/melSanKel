@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory() as temp:
     os.chmod(checkpoint, 0o600)
     progress = s._InitialSetupProgress(target, config['system'])
     assert progress.values == {} and not checkpoint.exists()
-assert (ROOT / 'src/phase_state.py').read_text().count('WORKFLOW_VERSION = 7') == 1
+assert (ROOT / 'src/phase_state.py').read_text().count('WORKFLOW_VERSION = 8') == 1
 
 # --- 3. The wizard: no restore, no e-mail; the questions, the summary, the checklist ------------------------------
 found = {'system': config['system'], 'network': {'interface': 'eth0', 'host_ip': '192.0.2.20', 'gateway': '192.0.2.1'},
@@ -100,8 +100,8 @@ def run_wizard(answers, *, system='netplan', memory=4 * 1024**3, storage=('/opt/
     return cfg, flat(text), asked.call_count
 
 
-cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '3', '1'])
-assert asked == 5, 'only the provider, the domain, the address, the notification channel and the service versions are asked'
+cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '3', '1'])
+assert asked == 6, 'only the provider, the domain, the access from outside, the address, the notification channel and the service versions are asked'
 assert cfg['images']['mode'] == 'verified' and 'Versions Verified versions' in text and 'Verified versions (recommended)' not in text.split('SUMMARY')[1]
 assert 'Which versions of the services do you want to install?' in text and 'You cannot change this choice later' in text
 assert cfg['network']['stable_ip'] == 'router' and cfg['notifications']['channel'] == 'both'
@@ -112,7 +112,7 @@ for part in ('EXISTING BACKUP', 'Restore from', 'Start a new installation', "Ema
 assert 'You cannot change it after the installation' in text
 assert 'How do you want to keep it?' in text and 'Reserve it in the router' in text
 assert 'Where do you want to receive alerts and other messages?' in text
-assert 'Tailscale must be on' in text and 'Tailscale is not needed' in text and 'ntfy and Telegram (recommended)' in text
+assert 'Outside your network it also needs Cloudflare or Tailscale' in text and 'It works everywhere' in text and 'ntfy and Telegram (recommended)' in text
 # T15: the summary shows the labels of the menu. The NPM login goes to Vaultwarden and is not shown.
 assert 'Notifications ntfy and Telegram' in text and 'both' not in text.split('SUMMARY')[1].split('HAVE READY')[0]
 assert 'NPM login' not in text and 'Settings saved in ' in text.split('HAVE READY')[1]
@@ -121,19 +121,19 @@ assert 'Server address 192.0.2.20, reserved in the router' in text
 ready_list = text.split('HAVE READY')[1]
 for part in ('Your DuckDNS and Tailscale accounts', 'the settings of your router', 'The Telegram app', 'Vaultwarden master password and the recovery key', 'A Samba share'):
     assert part in ready_list, part
-cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '2', '', '2', '2'])
+cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '2', '', '2', '2'])
 assert cfg['network']['stable_ip'] == 'installer' and cfg['notifications']['channel'] == 'telegram' and cfg['images']['mode'] == 'latest'
 ready_list = text.split('HAVE READY')[1]
 assert 'The Telegram app' in ready_list and 'settings of your router' not in ready_list and 'ntfy' not in ready_list
 assert 'Server address 192.0.2.20, set on this server' in text
 # Without a supported network system the question is not asked: only the router reservation is possible.
-cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '1'], system='')
-assert asked == 4 and cfg['network']['stable_ip'] == 'router' and 'melSanKel cannot set it, so it has to be reserved in your router' in text
+cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1'], system='')
+assert asked == 5 and cfg['network']['stable_ip'] == 'router' and 'melSanKel cannot set it, so it has to be reserved in your router' in text
 # Memory (17.4) and disks (16.2) are repeated where the owner confirms.
-cfg, text, _ = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1'], memory=int(1.5 * 1024**3))
+cfg, text, _ = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1', '1'], memory=int(1.5 * 1024**3))
 assert 'at least 2 GiB is recommended' in text.split('SUMMARY')[1]
 try:
-    run_wizard(['2', 'mylab.duckdns.org'], memory=512 * 1024**2)
+    run_wizard(['2', 'mylab.duckdns.org', '1'], memory=512 * 1024**2)
 except RuntimeError as error:
     assert 'at least 1 GiB' in str(error)
 else:
@@ -141,7 +141,7 @@ else:
 small = ('/mnt/melsankel/melSanKel', {'mountpoint': '/mnt/melsankel', 'fstype': 'pending', 'prepare_action': 'format',
                                       'format_device': '/dev/disk/by-id/usb-test-part1', 'expected_device': '/dev/sda1',
                                       'expected_fstype': 'vfat', 'expected_uuid': 'B4A0-4B25', 'expected_size': 32 * 1000**3})
-cfg, text, _ = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1'], storage=small)
+cfg, text, _ = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1', '1'], storage=small)
 assert 'smaller than 64 GB' in text.split('SUMMARY')[1]
 
 # The system disk: an SD card of any board, and a small disk, give a warning when it is chosen (16.2).
@@ -177,24 +177,24 @@ with tempfile.TemporaryDirectory() as temp:
         with patch('builtins.input', side_effect=['1', 'other.duckdns.org']), contextlib.redirect_stdout(io.StringIO()):
             assert s.reconfigure(target) == 0
         assert s.load(target)['domain']['name'] == 'other.duckdns.org'
-        with patch('builtins.input', side_effect=['3', '1']), contextlib.redirect_stdout(io.StringIO()):
+        with patch('builtins.input', side_effect=['4', '1']), contextlib.redirect_stdout(io.StringIO()):
             assert s.reconfigure(target) == 0
         assert s.load(target)['notifications']['channel'] == 'ntfy'
-        with patch('static_ip.detect_system', return_value='netplan'), patch('builtins.input', side_effect=['2', '2', '']), \
+        with patch('static_ip.detect_system', return_value='netplan'), patch('builtins.input', side_effect=['3', '2', '']), \
              contextlib.redirect_stdout(io.StringIO()):
             assert s.reconfigure(target) == 0
         assert s.load(target)['network']['stable_ip'] == 'installer'
-        with patch('builtins.input', side_effect=['4', '2']), contextlib.redirect_stdout(io.StringIO()):
+        with patch('builtins.input', side_effect=['5', '2']), contextlib.redirect_stdout(io.StringIO()):
             assert s.reconfigure(target) == 0
         assert s.load(target)['images']['mode'] == 'latest'
-        with patch('builtins.input', side_effect=['6']), contextlib.redirect_stdout(io.StringIO()) as menu:
+        with patch('builtins.input', side_effect=['7']), contextlib.redirect_stdout(io.StringIO()) as menu:
             assert s.reconfigure(target) == 0
         # The current value stands beside every setting, in the words and the order of the summary.
         address = s.load(target)['network']['host_ip']
-        for row in ('[1] Domain: other.duckdns.org', f'[2] Server address: {address}, set on this server', '[3] Notifications: ntfy',
-                    '[4] Versions: Latest versions', '[5] Answer all questions again', '[6] Nothing, go back'):
+        for row in ('[1] Domain: other.duckdns.org', '[2] From outside: Tailscale', f'[3] Server address: {address}, set on this server', '[4] Notifications: ntfy',
+                    '[5] Versions: Latest versions', '[6] Answer all questions again', '[7] Nothing, go back'):
             assert '  ' + row + '\n' in menu.getvalue(), (row, menu.getvalue())
-        with patch('builtins.input', side_effect=['5']), contextlib.redirect_stdout(io.StringIO()):
+        with patch('builtins.input', side_effect=['6']), contextlib.redirect_stdout(io.StringIO()):
             assert s.reconfigure(target) == 5
         assert not target.exists()
 install = (ROOT / 'install.sh').read_text()
@@ -235,10 +235,11 @@ assert 'step_name' in common and 'is not finished yet' in common and 'Complete t
 vault_cli = (ROOT / 'scripts/vault-cli.sh').read_text()
 assert 'requires core' not in vault_cli
 route = (ROOT / 'scripts/tailscale-route.sh').read_text()
-assert 'tailscale_step.py" settings' in route and 'Split DNS' not in route.replace('Split DNS follows in step 5', '')   # T1, C14
+assert 'tailscale_step.py" settings' in route and 'Split DNS' not in route.replace('Split DNS follows in access-tailscale.sh', '')   # T1, C14
 assert 'confirm_action' not in route      # the choice alone is not trusted: tests/test_tailscale_step.py
-access = (ROOT / 'scripts/access.sh').read_text()
-assert 'src/split_dns.py' in access and 'confirm_action' not in access and access.index('split_dns.py" ') < access.index('mark_step split-dns')
+access = (ROOT / 'scripts/access-tailscale.sh').read_text()
+assert access.index('tailscale.sh"') < access.index('tailscale_step.py" login') < access.index('tailscale-route.sh"') < access.index('split_dns.py"') and 'confirm_action' not in access
+assert flow.index('phase vault-signups-closed') < flow.index('phase outside') < flow.index('phase backup-ready'), 'nobody can register when the services open to the outside; a share can be far away'
 assert 'Restrict to domain' in (ROOT / 'src/split_dns.py').read_text()                          # the text: tests/test_split_dns_step.py
 for name in ('phones.sh', 'tailscale-route.sh', 'dns-core.sh'):
     assert 'configure Split DNS' not in (ROOT / 'scripts' / name).read_text(), name          # I11: the instructions appear once
@@ -268,7 +269,7 @@ with tempfile.TemporaryDirectory() as temp:
     # A step that was not finished is named for the owner, not by its internal name (T21).
     script = f'source "{REPO}/scripts/common.sh" "{root}"; has_completed() {{ return 1; }}; requires dns-core'
     result = subprocess.run(['bash', '-c', script], env=env, capture_output=True, text=True)
-    assert result.returncode != 0 and 'Step 4, "Start DNS and the proxy", is not finished yet' in result.stderr + result.stdout
+    assert result.returncode != 0 and 'Step 3, "Start DNS and the proxy", is not finished yet' in result.stderr + result.stdout
     assert 'dns-core' not in (result.stderr + result.stdout).replace('requires dns-core', '')
 
 # --- 7. Registration closes after the first account (R3, 11.4) ----------------------------------------------------------------------------
@@ -315,6 +316,12 @@ class FakeClient:
 account = []        # the e-mail of the NPM administrator account, in the order it was set
 
 
+import domain_address
+import plugins
+patch.object(domain_address, 'state', lambda *_a, **_k: domain_address.OK).start()
+patch.object(plugins.get('providers', 'duckdns'), 'set_address', lambda *_a, **_k: '').start()
+
+
 def run_certificate(results, log, answers=()):
     requests = []
 
@@ -356,17 +363,17 @@ assert len(requests) == 3 and failed and account == ['a@example.org', 'b@example
 # --- 9. The status shows steps, not phases (R11, T21) ----------------------------------------------------------------------------------------------
 import install_status as st
 assert len(st.step_phases('ntfy')) == 10 == len(st.STEP_NAMES)
-assert 'ntfy-started' in st.step_phases('ntfy')[6] and 'ntfy-started' not in st.step_phases('telegram')[6]
-assert 'telegram-connected' in st.step_phases('both')[7] and 'telegram-connected' not in st.step_phases('ntfy')[7]
+assert 'ntfy-started' in st.step_phases('ntfy')[5] and 'ntfy-started' not in st.step_phases('telegram')[5]
+assert 'telegram-connected' in st.step_phases('both')[6] and 'telegram-connected' not in st.step_phases('ntfy')[6]
 assert 'phone-guide' not in sum(st.step_phases('both'), []) and 'vault-email' not in sum(st.step_phases('both'), [])
-rows = st.summary('ntfy', exists=lambda p: p in ('split-dns', 'preflight'), done=lambda p: p in ('preflight', 'system', 'tailscale', 'vault-cli', 'images', 'stable-ip'))
+rows = st.summary('ntfy', exists=lambda p: p in ('outside', 'preflight'), done=lambda p: p in ('preflight', 'system', 'vault-cli', 'images', 'stable-ip'))
 states = {number: state for number, _, state in rows}
 assert states[1] == 'DONE' and states[2] == 'DONE' and states[3] == 'PENDING'
-assert states[5] == 'STALE'                       # split-dns was finished for other settings
-rows = st.summary('ntfy', exists=lambda p: False, done=lambda p: p == 'stable-ip')
-assert {n: v for n, _, v in rows}[5] == 'IN PROGRESS'
+assert states[4] == 'DONE' and states[8] == 'STALE'  # access from outside was finished for other settings
+rows = st.summary('ntfy', exists=lambda p: False, done=lambda p: p == 'vault-account')
+assert {n: v for n, _, v in rows}[7] == 'IN PROGRESS'
 lines = st.render(st.summary('ntfy', exists=lambda p: p == 'generate', done=lambda p: False))
-assert len(lines) == 10 and lines[3].endswith('the settings changed, it runs again') and lines[0].endswith('next'), lines
+assert len(lines) == 10 and lines[2].endswith('the settings changed, it runs again') and lines[0].endswith('next'), lines
 shell = (ROOT / 'scripts/common.sh').read_text()
 for phase_name in sum(st.step_phases('both'), []):                       # every phase of the status has a step in the shell
     if phase_name in ('preflight',):

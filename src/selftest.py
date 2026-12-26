@@ -24,6 +24,7 @@ import urllib.error
 from dataclasses import dataclass
 from pathlib import Path
 
+import access
 import channels
 import pinned_https
 
@@ -681,6 +682,8 @@ def backup_check(ctx):
 
 @check('Tailscale')
 def tailscale_check(ctx):
+    if not access.uses(ctx.config, 'tailscale'):
+        return Result('Tailscale', 'state', SKIPPED, 'Tailscale is not used')
     code, out = ctx.run(['tailscale', 'status', '--json'])
     if code != 0:
         return Result('Tailscale', 'state', FAIL, 'tailscale did not report a status')

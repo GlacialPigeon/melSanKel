@@ -117,12 +117,15 @@ def _system_part(docker=True):
             state='OK' if r.returncode==0 else 'ERROR'
         except (FileNotFoundError,subprocess.TimeoutExpired):state='UNREACHABLE'
         rows=[(state,'Docker','running' if state=='OK' else 'does not answer')]
-    try:
-        r=subprocess.run(['tailscale','status','--json'],capture_output=True,text=True,timeout=15)
-        state,detail=diagnose.tailscale_summary(r.stdout) if r.returncode==0 else ('ERROR','tailscale did not answer')
-    except (FileNotFoundError,subprocess.TimeoutExpired):state,detail='UNREACHABLE','tailscale is not installed or does not answer'
-    return Part('System',[*rows,(state,'Tailscale',detail,('running','the key does not expire') if detail.endswith('does not expire') else (detail,))],'System',
-                'Docker and Tailscale are running' if docker else 'Tailscale is running')
+    used=['Docker'] if docker else []
+    if any(way.ID=='tailscale' for way in catalogue.ACCESS):
+        try:
+            r=subprocess.run(['tailscale','status','--json'],capture_output=True,text=True,timeout=15)
+            state,detail=diagnose.tailscale_summary(r.stdout) if r.returncode==0 else ('ERROR','tailscale did not answer')
+        except (FileNotFoundError,subprocess.TimeoutExpired):state,detail='UNREACHABLE','tailscale is not installed or does not answer'
+        rows.append((state,'Tailscale',detail,('running','the key does not expire') if detail.endswith('does not expire') else (detail,)))
+        used.append('Tailscale')
+    return Part('System',rows,'System',' and '.join(used)+(' are running' if len(used)>1 else ' is running') if used else '')
 
 def _services_part():
     """The state with the health of every container: a service that runs but does not work is not fine."""

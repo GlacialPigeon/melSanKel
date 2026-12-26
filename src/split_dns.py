@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Step 5: Split DNS in the Tailscale admin console, so that the devices find the services by name.
+"""Step 8, Tailscale: Split DNS in the admin console, so that the devices find the services by name.
+
+Only when the domain itself does not lead to this server (src/domain_address.py): then the devices ask Pi-hole for it.
 
 The setting is read back (`tailscale dns status`) and the installation goes on only when it is right: without it the
 computer of the owner does not find Vaultwarden in step 8. Only when Tailscale does not tell, the choice is trusted.
@@ -10,6 +12,7 @@ import subprocess
 import sys
 import time
 
+import domain_address
 import interaction
 from terminal_format import Progress, blank_line, columns, output, status, web_address
 from watch import split_dns_state
@@ -50,7 +53,14 @@ def _choose(first: str) -> None:
     blank_line()
 
 
+def needed(domain: str, ip: str, asker=domain_address.ask) -> bool:
+    """False when the public DNS leads to this server: with the route, a device finds it from everywhere."""
+    return ip not in (domain_address.public(domain, asker) or ())
+
+
 def step(domain: str, ip: str, *, sleep=time.sleep) -> None:
+    if not needed(domain, ip):
+        return
     blank_line()
     state = read(domain, ip)
     if state != 'ok':  # an earlier installation or an interrupted one may have set it already

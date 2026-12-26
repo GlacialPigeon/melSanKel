@@ -270,7 +270,7 @@ class Settings(unittest.TestCase):
         self.assertIn("network.get('reserve') is True", Path(uninstall.__file__).read_text())
 
     def test_a_restore_offers_no_other_address(self):
-        for other, expected in ((True, 'You can keep the current address'), (False, 'in step 5')):
+        for other, expected in ((True, 'You can keep the current address'), (False, 'in step 4')):
             screen = io.StringIO()
             with patch.object(static_ip, 'detect_system', lambda _i: 'networkmanager'), \
                  patch.object(dhcp_probe, 'present', lambda _i: True), patch('builtins.input', lambda _p='': '2'), \

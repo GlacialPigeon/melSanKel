@@ -133,8 +133,8 @@ esac
 exec "{sys.executable}" "$@"
 ''')
         (root / 'scripts/permissions.sh').write_text('exit 0\n')
-        for name in ('preflight', 'system', 'tailscale', 'vault-cli', 'images', 'tailscale-route', 'generate', 'dns-core', 'stable-ip',
-                     'split-dns', 'domain-cert', 'core', 'monitoring', 'ntfy-started', 'ntfy-initialized', 'kuma-connected',
+        for name in ('preflight', 'system', 'vault-cli', 'images', 'generate', 'dns-core', 'stable-ip', 'outside',
+                     'domain-cert', 'core', 'monitoring', 'ntfy-started', 'ntfy-initialized', 'kuma-connected',
                      'wud-started', 'beszel-started', 'homepage-started'):
             (root / f'state/{name}.done').touch()
         for name in done:
@@ -161,8 +161,8 @@ exec "{sys.executable}" "$@"
         shared = ('vault-account', 'vault-signups-closed', 'vault-connected', 'wud-connected', 'kuma-channels')
         for channel, own in (('ntfy', 'ntfy-ready'), ('telegram', 'telegram-connected')):
             self.run_flow(0, channel=channel, done=(*shared, own))
+            self.assertNotIn('STEP 6/10', self.output, channel)
             self.assertNotIn('STEP 7/10', self.output, channel)
-            self.assertNotIn('STEP 8/10', self.output, channel)
             self.assertIn('STEP 9/10', self.output, channel)
 
     def test_registration_stays_open_without_an_account(self):

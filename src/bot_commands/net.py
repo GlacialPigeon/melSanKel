@@ -15,5 +15,6 @@ def run(bot, chat_id, argument):
         lines.append('Address: ' + esc(facts['ip']))
     if facts.get('domain'):
         lines.append('Domain: ' + esc(facts['domain']))
-    lines.append('Tailscale: ' + esc(STATES.get(facts.get('tailscale'), facts.get('tailscale', 'unknown').lower())) + (' (' + esc(', '.join(facts['tailscale_ips'])) + ')' if facts.get('tailscale_ips') else ''))
+    if facts.get('tailscale'):
+        lines.append('Tailscale: ' + esc(STATES.get(facts.get('tailscale'), facts['tailscale'].lower())) + (' (' + esc(', '.join(facts['tailscale_ips'])) + ')' if facts.get('tailscale_ips') else ''))
     return '\n'.join(lines)

@@ -121,6 +121,9 @@ class Fake(watch.Host):
     def clock(self):
         return self.now
 
+    def uses(self, way):
+        return way == 'tailscale'
+
     def is_root(self):
         return self.root_user
 

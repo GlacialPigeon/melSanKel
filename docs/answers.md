@@ -27,6 +27,7 @@ supported), because PyYAML is installed only after the first questions.
 version: 1
 provider: duckdns
 domain: mylab.duckdns.org
+access: none
 stable_ip: router
 channel: both
 images: verified
@@ -45,6 +46,7 @@ start: yes
 | `gateway` | text | Default gateway IPv4, when it cannot be detected |
 | `provider` | cloudflare, duckdns | Domain provider |
 | `domain` | text | Domain name of the provider |
+| `access` | tailscale, none | How the services are reached from outside |
 | `stable_ip` | router, installer | Who keeps the server address |
 | `static_ip` | text | The address melSanKel sets, with `stable_ip: installer` (default: the current one) |
 | `channel` | ntfy, telegram, both | Notification channel |

@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answers
+import access
 import channels
 import plugins
 from terminal_format import columns, error as show_error, grid, heading, output as print, table
@@ -16,26 +17,28 @@ from terminal_format import columns, error as show_error, grid, heading, output 
 STEP_TEXT = (
     "memory, ports and Docker, nothing is changed",
     "Docker, the packages and the images",
-    "you sign in and approve the route",
     "Pi-hole and Nginx Proxy Manager",
-    "a fixed address, and DNS for your domain",
-    "one certificate for all services",
+    "the server always has the same address",
+    "it leads to this server, with one certificate for all services",
     "all other services",
     "your logins, and where messages go",
+    "only what you choose",
     "where the copies go, and your recovery key",
     "a test of everything",
 )
 
 # What a value of the answers means.
 WORDS = {'ntfy': 'ntfy', 'telegram': 'Telegram', 'both': 'ntfy and Telegram', 'verified': 'Verified versions', 'latest': 'Latest versions',
-         'production': "Let's Encrypt", 'staging': "a test certificate, browsers do not trust it (staging)", 'system': 'the system disk', 'external': 'an external disk'}
+         'production': "Let's Encrypt", 'staging': "a test certificate, browsers do not trust it (staging)", 'system': 'the system disk', 'external': 'an external disk',
+         **{way.ID: way.LABEL for way in plugins.load('access_ways')}, access.NONE: 'not now'}
 
 
 
-def _needed(channel):
+def _needed(channel, outside=None):
     """What the installation cannot do alone. Telegram only when it is chosen, or when that is still asked."""
     connect = [n.MANUAL_STEP for n in channels.chosen(channel) if hasattr(n, "MANUAL_STEP")] if channel else ["Telegram, if you choose it"]
-    return ("the sign-in to Tailscale and the approval of the route", "your account in Vaultwarden", *connect, "saving the recovery key")
+    ways = [way.MANUAL_STEP for way in access.chosen({"access": {"outside": outside}})] if outside else ["access from outside, if you choose it"]
+    return ("the token of your domain", "your account in Vaultwarden", *connect, *ways, "saving the recovery key")
 
 
 def _installed(channel):
@@ -57,10 +60,10 @@ def _settings(given):
     except (OSError, ValueError, RuntimeError):
         saved = None
     if saved:
-        return {'domain': saved['domain']['name'], 'channel': saved.get('notifications', {}).get('channel', 'ntfy'),
+        return {'domain': saved['domain']['name'], 'channel': saved.get('notifications', {}).get('channel', 'ntfy'), 'access': access.saved(saved),
                 'images': saved.get('images', {}).get('mode', 'verified'), 'tls': saved.get('tls', {}).get('mode', 'production'),
                 'storage': 'external' if saved.get('storage') else 'system'}, path
-    return {key: given.get(key) for key in ('domain', 'channel', 'images', 'tls', 'storage')}, None
+    return {key: given.get(key) for key in ('domain', 'access', 'channel', 'images', 'tls', 'storage')}, None
 
 
 def main(argv=None):
@@ -85,7 +88,7 @@ def main(argv=None):
     if secrets:
         rows.append(('Secrets', ', '.join(sorted(secrets)) + ' (never shown)'))
     rows.append(('', ''))
-    for label, key, default in (('Domain', 'domain', None), ('Messages', 'channel', None), ('Services', 'images', None),
+    for label, key, default in (('Domain', 'domain', None), ('From outside', 'access', None), ('Messages', 'channel', None), ('Services', 'images', None),
                                 ('Certificate', 'tls', 'production'), ('Data', 'storage', None)):
         value = settings.get(key) or default
         rows.append((label, WORDS.get(value, str(value)) if value else 'you are asked'))
@@ -116,7 +119,7 @@ def main(argv=None):
             print('  There is no application in this folder.')
     if not installed:
         heading('YOU ARE NEEDED FOR')
-        for text in _needed(settings.get('channel')):
+        for text in _needed(settings.get('channel'), settings.get('access')):
             print('  ' + text)
     return 0
 

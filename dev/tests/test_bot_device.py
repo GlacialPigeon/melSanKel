@@ -53,6 +53,9 @@ class FakeHost:
     def domain(self):
         return 'lab.example.org'
 
+    def uses(self, way):
+        return way == 'tailscale'
+
     def run(self, args, timeout=20):
         return self.code, self.out
 

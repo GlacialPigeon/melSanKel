@@ -79,10 +79,10 @@ phase() {
     # for the owner or when the one line of the phase has shown it already.
     quiet=()
     case "$name" in
-      tailscale-route|stable-ip|split-dns|domain-cert|vault-account|vault-signups-closed|vault-connected) quiet=(--quiet) ;;
+      stable-ip|outside|domain-cert|vault-account|vault-signups-closed|vault-connected) quiet=(--quiet) ;;
       backup-ready|first-backup|backup-timer|watch-timer) quiet=(--quiet) ;;
       telegram-connected|ntfy-ready|wud-connected|kuma-channels) quiet=(--quiet) ;;
-      tailscale|vault-cli|images|generate|dns-core|core|monitoring|ntfy-started|ntfy-initialized|kuma-connected|wud-started|beszel-started|homepage-started) quiet=(--quiet) ;;
+      vault-cli|images|generate|dns-core|core|monitoring|ntfy-started|ntfy-initialized|kuma-connected|wud-started|beszel-started|homepage-started) quiet=(--quiet) ;;
     esac
     [[ -n "${PHASE_QUIET:-}" ]] || python3 "$ROOT/src/steps.py" phase-done --root "$ROOT" --phase "$name" --seconds "$((SECONDS - started))" ${quiet[@]+"${quiet[@]}"}
   fi
@@ -96,9 +96,6 @@ pending_any() {
   local name
   for name in "$@"; do has_completed "$name" || return 0; done
   return 1
-}
-tailscale_running() {
-  tailscale status --json 2>/dev/null | python3 -c 'import json,sys;sys.exit(0 if json.load(sys.stdin).get("BackendState")=="Running" else 1)' >/dev/null 2>&1
 }
 
 # An address of the owner's choice comes first: everything after this uses the address of the server.
@@ -115,6 +112,7 @@ fi
 run_action python3 "$ROOT/src/installer_storage.py" check
 domain="$(cfg domain.name)"
 channel="$(cfg notifications.channel)"
+outside="$(cfg access.outside)"
 
 # --- Step 1: everything that can stop the installation is checked before any change.
 if ! has_completed system; then
@@ -124,9 +122,9 @@ if ! has_completed system; then
   sudo python3 "$ROOT/src/host_guard.py"
 fi
 
-# --- Step 2: packages, Docker, Tailscale package, Bitwarden CLI. Runs without the owner.
+# --- Step 2: packages, Docker, Bitwarden CLI. Runs without the owner.
 step2_ran=0
-if pending_any system tailscale vault-cli images; then
+if pending_any system vault-cli images; then
   step_heading 2 'About 5 to 20 minutes, depending on your internet connection. You do not need to do anything.'
   step2_started=$SECONDS
   package_plan
@@ -135,7 +133,6 @@ if pending_any system tailscale vault-cli images; then
     read_finished
   fi
   sudo python3 "$ROOT/src/host_guard.py"
-  phase tailscale sudo bash "$ROOT/scripts/tailscale.sh" "$ROOT"
   phase vault-cli sudo bash "$ROOT/scripts/vault-cli.sh" "$ROOT"
   phase images sudo bash "$ROOT/scripts/images.sh" "$ROOT"
   step2_ran=1
@@ -155,7 +152,10 @@ if ! id -nG | tr ' ' '\n' | grep -qx docker || ! docker info >/dev/null 2>&1 || 
 fi
 if [[ "$step2_ran" == 1 ]]; then
   msg ''
-  ok 'The automatic part is done. From here on I need you: steps 3, 5, 6, 8 and 9 ask for your input.'
+  needed='5, 7'
+  [[ "$(cfg network.stable_ip)" != router ]] || needed='4, 5, 7'
+  [[ "$outside" == none ]] || needed+=', 8'
+  ok "The automatic part is done. From here on I need you: steps $needed and 9 ask for your input."
 fi
 if [[ -f "$LAB_DIR/_lab/backup-resume.json" ]]; then run_action sudo mlsk internal backup-recover; fi
 # A continued installation: one look at everything that is finished. Right after step 2 there is nothing to look at yet.
@@ -164,52 +164,41 @@ if [[ "$step2_ran" == 0 ]]; then
   verified=1
 fi
 
-# --- Step 3: Tailscale login and the approved route.
-if pending_any tailscale-route; then
-  step_heading 3 'About 3 minutes. You sign in to Tailscale and change two settings in the browser.'
-  if ! tailscale_running; then
-    run_action sudo python3 "$ROOT/src/tailscale_step.py" login
-    tailscale_running
-  fi
-  phase tailscale-route sudo bash "$ROOT/scripts/tailscale-route.sh" "$ROOT"
-fi
-
-# --- Step 4: configuration, Pi-hole and NPM, automatic DNS check.
+# --- Step 3: configuration, Pi-hole and NPM, automatic DNS check.
 if pending_any generate dns-core; then
-  step_heading 4 'About 1 minute. You do not need to do anything.'
+  step_heading 3 'About 1 minute. You do not need to do anything.'
   phase generate sudo bash "$ROOT/scripts/generate.sh" "$ROOT"
   phase dns-core sudo bash "$ROOT/scripts/dns-core.sh" "$ROOT"
 fi
 
-# --- Step 5: a stable address and Split DNS.
-if pending_any stable-ip split-dns; then
-  if pending_any stable-ip && [[ "$(cfg network.stable_ip)" == router ]]; then
-    step_heading 5 'About 5 minutes. You reserve the server address in your router and set up DNS in Tailscale.'
+# --- Step 4: an address that never changes.
+if pending_any stable-ip; then
+  if [[ "$(cfg network.stable_ip)" == router ]]; then
+    step_heading 4 'About 2 minutes. You reserve the server address in your router.'
   else
-    step_heading 5 'About 3 minutes. You set up DNS in Tailscale.'
+    step_heading 4 'About 1 minute. You do not need to do anything.'
   fi
-  phase stable-ip sudo python3 "$ROOT/src/static_ip.py" apply "$ROOT"
-  phase split-dns bash "$ROOT/scripts/access.sh" "$ROOT"
 fi
+phase stable-ip sudo python3 "$ROOT/src/static_ip.py" apply "$ROOT"
 
-# --- Step 6: the HTTPS certificate.
+# --- Step 5: the domain leads to this server, then the HTTPS certificate.
 if pending_any domain-cert; then
-  step_heading 6 "About 5 minutes. You enter your $(cfg domain.token_label)."
+  step_heading 5 "About 5 minutes. You enter your $(cfg domain.token_label)."
 fi
 phase domain-cert bash "$ROOT/scripts/domain-cert.sh" "$ROOT"
 
-# --- Step 7: the core services start without the owner.
-step7_ran=0
-step7=(core monitoring kuma-connected wud-started beszel-started homepage-started)
-if [[ "$channel" != telegram ]]; then step7+=(ntfy-started ntfy-initialized); fi
-if pending_any "${step7[@]}"; then
-  step_heading 7 'About 3 minutes. You do not need to do anything.'
-  msg '  Passwords for the services are created automatically. Step 8 saves them in Vaultwarden.'
+# --- Step 6: the core services start without the owner.
+step6_ran=0
+step6=(core monitoring kuma-connected wud-started beszel-started homepage-started)
+if [[ "$channel" != telegram ]]; then step6+=(ntfy-started ntfy-initialized); fi
+if pending_any "${step6[@]}"; then
+  step_heading 6 'About 3 minutes. You do not need to do anything.'
+  msg '  Passwords for the services are created automatically. Step 7 saves them in Vaultwarden.'
   msg ''
   # One list: every command below adds the name of its service.
   msg '  Starting services ...'
   export MLSK_SERVICE_LIST=1
-  step7_ran=1
+  step6_ran=1
 fi
 phase core sudo bash "$ROOT/scripts/core.sh" "$ROOT"
 phase monitoring bash "$ROOT/scripts/monitoring.sh" "$ROOT"
@@ -217,7 +206,7 @@ if [[ "$channel" != telegram ]]; then
   phase ntfy-started mlsk start ntfy
   phase ntfy-initialized mlsk internal ntfy-init
 fi
-# The Uptime Kuma account is created here, with a random password that goes to Vaultwarden in step 8 (K4).
+# The Uptime Kuma account is created here, with a random password that goes to Vaultwarden in step 7 (K4).
 phase kuma-connected mlsk kuma-setup
 phase wud-started mlsk start wud
 # Beszel: the hub, then the account, the system and the agent, all without a manual step (B2).
@@ -225,17 +214,17 @@ phase beszel-started mlsk internal beszel-setup
 # Homepage last: it lists the services that now exist.
 phase homepage-started mlsk start homepage
 unset MLSK_SERVICE_LIST
-if [[ "$step7_ran" == 1 ]]; then mlsk core-summary; fi
+if [[ "$step6_ran" == 1 ]]; then mlsk core-summary; fi
 
-# --- Step 8: the Vaultwarden account and the logins of the services in it, then the alerts.
-step8=(vault-account vault-signups-closed vault-connected wud-connected kuma-channels)
-if [[ "$channel" != ntfy ]]; then step8+=(telegram-connected); fi
-if [[ "$channel" != telegram ]]; then step8+=(ntfy-ready); fi
-if pending_any "${step8[@]}"; then
+# --- Step 7: the Vaultwarden account and the logins of the services in it, then the alerts.
+step7=(vault-account vault-signups-closed vault-connected wud-connected kuma-channels)
+if [[ "$channel" != ntfy ]]; then step7+=(telegram-connected); fi
+if [[ "$channel" != telegram ]]; then step7+=(ntfy-ready); fi
+if pending_any "${step7[@]}"; then
   if [[ "$channel" == ntfy ]]; then
-    step_heading 8 'About 5 minutes. You create your Vaultwarden account.'
+    step_heading 7 'About 5 minutes. You create your Vaultwarden account.'
   else
-    step_heading 8 'About 10 minutes. You create your Vaultwarden account and connect Telegram.'
+    step_heading 7 'About 10 minutes. You create your Vaultwarden account and connect Telegram.'
   fi
 fi
 phase vault-account sudo python3 "$ROOT/src/vault_account.py" "$LAB_DIR" "$domain"
@@ -246,7 +235,18 @@ if [[ "$channel" != telegram ]]; then phase ntfy-ready mlsk internal ntfy-ready;
 phase wud-connected mlsk internal wud-setup
 phase kuma-channels mlsk kuma-channels
 
-# --- Step 9: backups, right after the accounts.
+# --- Step 8: access from outside. After the accounts: nobody can register any more. Before the backups: a share can be far away.
+if pending_any outside; then
+  if [[ "$outside" == none ]]; then
+    step_heading 8
+    msg '  You chose only this network. You can add access from outside later with: mlsk access'
+  else
+    step_heading 8 "$(python3 "$ROOT/src/access.py")"
+  fi
+fi
+phase outside bash "$ROOT/scripts/access.sh" "$ROOT"
+
+# --- Step 9: backups.
 if pending_any backup-ready first-backup backup-timer watch-timer; then
   step_heading 9 'About 10 minutes. You choose where the backups go and save the recovery key.'
 fi

@@ -6,7 +6,7 @@ import wud_texts
 ID = "telegram"
 LABEL = "Telegram"
 ORDER = 20
-NOTE = ("Messages from your own bot. Your phone needs the Telegram app. Tailscale is not needed.\n"
+NOTE = ("Messages from your own bot. Your phone needs the Telegram app. It works everywhere.\n"
         "The bot can also control the server.")
 PREPARE = "The Telegram app on your phone or computer"
 MANUAL_STEP = "connecting Telegram"

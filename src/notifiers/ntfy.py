@@ -5,7 +5,8 @@ ID = "ntfy"
 LABEL = "ntfy"
 ORDER = 10
 SHOWS_COMMAND = True  # no buttons here: the text names the Telegram command that deals with the message
-NOTE = "Messages from your own server. Your phone needs the ntfy app, and Tailscale must be on."
+NOTE = ("Messages from your own server. Your phone needs the ntfy app.\n"
+        "Outside your network it also needs Cloudflare or Tailscale.")
 
 # WUD sends a rollback notice from EVERY notifier trigger, whatever its EVENTS say (checked in WUD 9.7.0): the fewer
 # the triggers of a channel, the fewer the copies. ntfy has two: the one for lab-info also says "Rolled back" (a copy on the quiet

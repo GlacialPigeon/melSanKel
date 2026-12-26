@@ -2,6 +2,7 @@
 from pathlib import Path
 import json, secrets, re, os, string
 
+import access
 import core_images
 import plugins
 from setup_config import derived_email, load, validate
@@ -11,6 +12,7 @@ USER_UID = USER_GID = 0
 CONFIGURED = False
 PLATFORM = 'linux/arm64'
 CHANNEL = 'ntfy'
+ACCESS = []  # the chosen ways to reach the services from outside (src/access_ways/)
 PROVIDER = 'duckdns'  # the domain provider plugin (src/providers/)
 TLS = 'production'  # 'staging' asks Let's Encrypt for a test certificate (no weekly limit, not trusted by browsers)
 STACKS = '/opt/stacks'
@@ -23,7 +25,7 @@ NTFY_TEMPLATE_MIN = (2, 14, 0)
 
 def configure(cfg):
     """Set all runtime values from a validated, locally stored configuration."""
-    global HOST, ROUTER, DOMAIN, EMAIL, ADMIN_EMAIL, TZ, USER, USER_UID, USER_GID, PROXY_CIDR, CONFIGURED, PLATFORM, CHANNEL, STACKS, PROVIDER, TLS
+    global HOST, ROUTER, DOMAIN, EMAIL, ADMIN_EMAIL, TZ, USER, USER_UID, USER_GID, PROXY_CIDR, CONFIGURED, PLATFORM, CHANNEL, ACCESS, STACKS, PROVIDER, TLS
     validate(cfg)
     HOST = cfg["network"]["host_ip"]
     ROUTER = cfg["network"]["gateway"]
@@ -36,6 +38,7 @@ def configure(cfg):
     USER_GID = cfg["system"]["gid"]
     PROXY_CIDR = os.environ.get("MLSK_DOCKER_CIDR", "172.16.0.0/12")
     PLATFORM='linux/'+{'aarch64':'arm64','arm64':'arm64','x86_64':'amd64','amd64':'amd64'}[cfg['system']['architecture']]
+    ACCESS=access.chosen(cfg)
     CHANNEL=cfg.get('notifications',{}).get('channel','ntfy')
     PROVIDER=cfg['domain']['provider']
     TLS=cfg.get('tls',{}).get('mode','production')

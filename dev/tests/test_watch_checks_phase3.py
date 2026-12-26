@@ -25,6 +25,9 @@ class Host(watch.Host):
     def domain(self):
         return self.domain_name
 
+    def uses(self, way):
+        return way == "tailscale"
+
     def run(self, args, timeout=20):
         args = [str(a) for a in args]
         best = None

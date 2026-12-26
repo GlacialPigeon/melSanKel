@@ -16,6 +16,7 @@ import tarfile
 import time
 from pathlib import Path
 
+import access
 import app_registry
 import backup_archive
 import backup_inventory
@@ -415,6 +416,13 @@ def _notice(host, level, title, body):
         pass
 
 
+def uses_tailscale() -> bool:
+    try:
+        return access.uses(manager.configured(), 'tailscale')
+    except (OSError, RuntimeError, ValueError, KeyError):
+        return False
+
+
 def tailscale_signed_in(run=subprocess.run) -> bool:
     """True while this device is signed in to Tailscale. A restore does not touch Tailscale, so on the same device it stays so."""
     try:
@@ -444,9 +452,10 @@ def finish(host, new_device=False):
     if new_device:
         return  # scripts/restore.sh goes on
     blank_line()
-    print('  Now check everything and make a new backup:' if tailscale_signed_in() else '  Now sign in to Tailscale, check everything and make a new backup:')
+    signed_in = not uses_tailscale() or tailscale_signed_in()
+    print('  Now check everything and make a new backup:' if signed_in else '  Now sign in to Tailscale, check everything and make a new backup:')
     blank_line()
-    command_block(*(() if tailscale_signed_in() else ('sudo tailscale up',)), 'mlsk doctor', 'sudo mlsk backup now')
+    command_block(*(() if signed_in else ('sudo tailscale up',)), 'mlsk doctor', 'sudo mlsk backup now')
 
 
 # --- Key rotation -------------------------------------------------------------------------------

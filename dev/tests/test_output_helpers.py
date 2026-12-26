@@ -365,7 +365,7 @@ print('NOTIFICATIONS OK: levels, ntfy headers, Telegram HTML escaping, 4096 limi
 NOW = 1_800_000_000
 def fake_context(**overrides):
     import setup_config as _setup_config
-    config = {'meta': {'format_version': _setup_config.FORMAT_VERSION}, 'domain': {'name': 'example.org'}, 'network': {'host_ip': '192.0.2.20'}, 'notifications': {'channel': 'ntfy'}}
+    config = {'meta': {'format_version': _setup_config.FORMAT_VERSION}, 'domain': {'name': 'example.org'}, 'network': {'host_ip': '192.0.2.20'}, 'notifications': {'channel': 'ntfy'}, 'access': {'outside': 'tailscale'}}
     stacks = Path(tempfile.mkdtemp())
     (stacks / '_lab').mkdir()
     import backup_settings

@@ -251,15 +251,15 @@ assert selftest.mailpit_webhook_check(ctx).status == selftest.PASS
 # --- the phases and the commands ---------------------------------------------------------------------------------------------
 import install_status
 steps = install_status.step_phases('both')
-assert steps[6] == ['core', 'monitoring', 'ntfy-started', 'ntfy-initialized', 'kuma-connected', 'wud-started', 'beszel-started', 'homepage-started']
-assert steps[7] == ['vault-account', 'vault-signups-closed', 'vault-connected', 'telegram-connected', 'ntfy-ready', 'wud-connected', 'kuma-channels']
-assert 'ntfy-ready' in install_status.step_phases('ntfy')[7] and 'ntfy-ready' not in install_status.step_phases('telegram')[7]
-assert install_status.step_phases('telegram')[6] == ['core', 'monitoring', 'kuma-connected', 'wud-started', 'beszel-started', 'homepage-started']
+assert steps[5] == ['core', 'monitoring', 'ntfy-started', 'ntfy-initialized', 'kuma-connected', 'wud-started', 'beszel-started', 'homepage-started']
+assert steps[6] == ['vault-account', 'vault-signups-closed', 'vault-connected', 'telegram-connected', 'ntfy-ready', 'wud-connected', 'kuma-channels']
+assert 'ntfy-ready' in install_status.step_phases('ntfy')[6] and 'ntfy-ready' not in install_status.step_phases('telegram')[6]
+assert install_status.step_phases('telegram')[5] == ['core', 'monitoring', 'kuma-connected', 'wud-started', 'beszel-started', 'homepage-started']
 cont = (ROOT / 'scripts/continue.sh').read_text()
 assert 'phase kuma-connected mlsk kuma-setup' in cont and 'phase kuma-channels mlsk kuma-channels' in cont and 'kuma-account' not in cont
 assert not (ROOT / 'scripts/kuma-account.sh').exists()
 common = (ROOT / 'scripts/common.sh').read_text()
-assert 'ntfy-initialized|kuma-connected|wud-started|beszel-started|homepage-started) echo 7' in common and 'ntfy-ready|wud-connected|kuma-channels|vault-connected) echo 8' in common
+assert 'ntfy-initialized|kuma-connected|wud-started|beszel-started|homepage-started) echo 6' in common and 'ntfy-ready|wud-connected|kuma-channels|vault-connected) echo 7' in common
 labctl_text = __import__('_sources').labctl_text()
 for row in ("'mlsk kuma-setup'", "'mlsk kuma-channels'", "'mlsk ntfy-test'", "'mlsk autokuma-login'"):
     assert row in labctl_text, row

@@ -48,7 +48,25 @@ INTERFACES: dict[str, dict] = {
             "HOME": str,               # page for the link on the Homepage, default is SITE
             "token_steps": callable,   # () -> list of text lines below SITE: how to make the token
             "token_problem": callable,  # (token, domain) -> why it cannot be used, asked before the certificate, or ''
+            "set_address": callable,   # (domain, address, token) -> '' or why the domain does not lead to this server
+            "removal": callable,       # (domain) -> what a person deletes there after the removal of melSanKel
             "failure_reason": callable,  # (text, domain) -> one sentence when the provider itself refused, or ''
+        },
+    },
+    # Access from outside the own network.
+    "access_ways": {
+        "required": {
+            "ID": str,                 # short key stored in the configuration (access.outside); scripts/access-<ID>.sh sets it up
+            "LABEL": str,              # name shown to the person
+            "NOTE": str,               # what it means, where the person chooses
+            "MANUAL_STEP": str,        # what the installation cannot do alone, for `--plan`
+            "STEP_NOTE": str,          # the line below the heading of step 8
+        },
+        "optional": {
+            "ORDER": int,
+            "PROVIDER": str,           # works only with a domain of this provider
+            "ACCOUNT": str,            # the account to have ready, when it is another one than that of the domain
+            "LINK": tuple,             # (name, icon, address) for the Homepage
         },
     },
     # Network system: how one of them recognises its interface, and the file and the commands that fix the address.

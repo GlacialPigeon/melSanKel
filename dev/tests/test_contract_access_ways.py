@@ -1,0 +1,110 @@
+"""Contract for every way to reach the services from outside (src/access_ways/), the choice of it, and `mlsk access`."""
+import contextlib
+import io
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'src'))
+import access
+import plugins
+import setup_config
+from _sample_config import sample_config
+from _shell_fixture import executable, fixture
+
+WAYS = plugins.load('access_ways')
+
+
+class Contract(unittest.TestCase):
+    def test_each_way(self):
+        for way in WAYS:
+            with self.subTest(way.ID):
+                self.assertRegex(way.ID, r'^[a-z0-9]+$')
+                self.assertTrue(all(len(line) < 74 and line.endswith('.') for line in way.NOTE.split('\n')), way.NOTE)
+                self.assertRegex(way.STEP_NOTE, r'^About \d+ minutes?\. .*\.$')
+                self.assertFalse(way.MANUAL_STEP.endswith('.'))
+                self.assertTrue((ROOT / f'scripts/access-{way.ID}.sh').is_file(), 'the steps of the way')
+                if hasattr(way, 'PROVIDER'):
+                    plugins.get('providers', way.PROVIDER)
+
+    def test_the_choice(self):
+        for value in ('none', *(way.ID for way in WAYS), ','.join(way.ID for way in WAYS)):
+            self.assertTrue(access.valid(value), value)
+        for value in ('', 'nothing', 'none,tailscale', 'tailscale,tailscale', 'tailscale,', None, 5):
+            self.assertFalse(access.valid(value), value)
+        self.assertEqual(access.with_added('none', 'tailscale'), 'tailscale')
+        self.assertEqual(access.with_added('tailscale', 'tailscale'), 'tailscale')
+        self.assertEqual(access.with_added('a', 'b'), 'a,b')
+
+    def test_a_configuration_with_an_unknown_way_is_refused(self):
+        config = sample_config()
+        config['access'] = {'outside': 'carrier-pigeon'}
+        with self.assertRaises(ValueError):
+            setup_config.validate(config)
+        config['access'] = {'outside': 'none'}
+        setup_config.validate(config)
+        self.assertEqual(access.chosen(config), [])
+        self.assertFalse(access.uses(config, 'tailscale'))
+
+    def test_a_way_of_one_provider_is_offered_only_there(self):
+        from types import SimpleNamespace
+        both = [SimpleNamespace(ID='a', PROVIDER='cloudflare'), SimpleNamespace(ID='b')]
+        with patch.object(plugins, 'load', lambda _kind: both):
+            self.assertEqual([way.ID for way in access.offered('cloudflare')], ['a', 'b'])
+            self.assertEqual([way.ID for way in access.offered('duckdns')], ['b'])
+
+
+class Script(unittest.TestCase):
+    def test_every_chosen_way_runs_and_nothing_without_one(self):
+        for outside, wanted in (('none', []), ('tailscale', ['way ', 'way restore'])):
+            with self.subTest(outside), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                env = fixture(root)
+                config = sample_config()
+                config['access'] = {'outside': outside}
+                setup_config.save(Path(env['MLSK_CONFIG']), config, replace=True)
+                with (root / 'scripts/common.sh').open('a') as out:
+                    out.write('\ncheck_host() { :; }\n')
+                (root / 'scripts/access-tailscale.sh').write_text(f'echo "way ${{2:-}}" >>"{root}/trace"\n')
+                executable(root, 'sudo', 'exec "$@"\n')
+                for extra in ([], ['restore']):
+                    done = subprocess.run(['bash', str(ROOT / 'scripts/access.sh'), str(root), *extra], env=env, capture_output=True, text=True)
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                trace = root / 'trace'
+                self.assertEqual(trace.read_text().splitlines() if trace.exists() else [], wanted)
+
+
+class Command(unittest.TestCase):
+    def show(self, outside, typed):
+        from cli import access as command
+        config, ran, out = sample_config(), [], io.StringIO()
+        config['access'] = {'outside': outside}
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'private/config.toml'
+            setup_config.save(path, config)
+            with patch.object(setup_config, 'config_path', lambda: path), patch.object(setup_config, 'load', lambda _p=None, _load=setup_config.load: _load(path)), \
+                    patch.object(command, '_set_up', lambda way: ran.append(way.ID)), patch('builtins.input', lambda _p='': typed.pop(0)), \
+                    patch.dict(os.environ, {'COLUMNS': '80', 'NO_COLOR': '1', 'LC_ALL': 'C.UTF-8'}), contextlib.redirect_stdout(out):
+                command.show()
+                return out.getvalue(), ran, access.saved(setup_config.load())
+
+    def test_adding_a_way_later(self):
+        text, ran, saved = self.show('none', ['1'])
+        self.assertIn('  Your services work only in this network.\n', text)
+        self.assertIn('  [1] Add Tailscale\n      Private, for all services. Every device needs the Tailscale app.\n', text)
+        self.assertEqual((ran, saved), (['tailscale'], 'tailscale'))
+
+    def test_doing_it_again_and_changing_nothing(self):
+        text, ran, saved = self.show('tailscale', ['1'])
+        self.assertIn('[1] Set up Tailscale again', text)
+        self.assertEqual((ran, saved), (['tailscale'], 'tailscale'))
+        self.assertEqual(self.show('none', ['2'])[1:], ([], 'none'))
+
+
+if __name__ == '__main__':
+    unittest.main()
