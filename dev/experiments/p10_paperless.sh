@@ -9,7 +9,7 @@ ok() { echo "OK    $*"; }
 sudo apt-get update -q >/dev/null; sudo apt-get install -yq restic smbclient rclone fonts-dejavu-core imagemagick libreoffice-writer-nogui >/dev/null 2>&1 || sudo apt-get install -yq restic smbclient imagemagick fonts-dejavu-core >/dev/null
 PYTHONPATH="$root/src" python3 -c "
 import json, pin_images
-for service, repository, tag in (('paperless/app','ghcr.io/paperless-ngx/paperless-ngx','latest'),('paperless/db','postgres','18'),('paperless/redis','redis','8'),('paperless/gotenberg','gotenberg/gotenberg','8'),('paperless/tika','apache/tika','latest'),('scanner/app','crazymax/samba','latest')):
+for service, repository, tag in (('paperless/app','ghcr.io/paperless-ngx/paperless-ngx','latest'),('paperless/db','postgres','18'),('paperless/redis','redis','8'),('paperless/gotenberg','gotenberg/gotenberg','8.38'),('paperless/tika','apache/tika','3.3.1.0'),('scanner/app','crazymax/samba','latest')):
     try: print('PIN  ', json.dumps(pin_images.resolve(service, repository, tag)))
     except Exception as error: print('PIN   failed', service, error)"
 mkdir -p paperless/{data,media,consume/accounting,postgres}
@@ -28,19 +28,22 @@ services:
   db: {image: 'postgres:18', environment: {POSTGRES_DB: paperless, POSTGRES_USER: paperless, POSTGRES_PASSWORD: only-for-this-test}, volumes: ['./paperless/postgres:/var/lib/postgresql'],
        healthcheck: {test: [CMD-SHELL, 'pg_isready -U paperless -d paperless'], interval: 10s, start_period: 60s, start_interval: 1s}}
   redis: {image: 'redis:8', command: [redis-server, --save, '', --appendonly, 'no'], healthcheck: {test: [CMD, redis-cli, ping], interval: 10s, start_period: 30s, start_interval: 1s}}
-  gotenberg: {image: 'gotenberg/gotenberg:8', command: [gotenberg, --chromium-disable-javascript=true, '--chromium-allow-list=file:///tmp/.*']}
-  tika: {image: 'apache/tika:latest'}
+  gotenberg: {image: 'gotenberg/gotenberg:8.38', command: [gotenberg, --chromium-disable-javascript=true, '--chromium-allow-list=^file:///tmp/.*']}
+  tika: {image: 'apache/tika:3.3.1.0'}
   app:
     image: ghcr.io/paperless-ngx/paperless-ngx:latest
     depends_on: {db: {condition: service_healthy}, redis: {condition: service_healthy}}
     ports: ['127.0.0.1:8000:8000']
-    environment: {PAPERLESS_REDIS: 'redis://redis:6379', PAPERLESS_DBHOST: db, PAPERLESS_DBPASS: only-for-this-test, PAPERLESS_SECRET_KEY: only-for-this-test-only-for-this-test-only-for-this, PAPERLESS_URL: 'https://documents.example.com',
-      PAPERLESS_ADMIN_USER: owner, PAPERLESS_ADMIN_PASSWORD: only-for-this-test, PAPERLESS_ADMIN_MAIL: owner@example.com, PAPERLESS_OCR_LANGUAGES: 'slv hrv', PAPERLESS_OCR_LANGUAGE: slv+eng, USERMAP_UID: 1000, USERMAP_GID: 1000,
+    environment: {PAPERLESS_REDIS: 'redis://redis:6379', PAPERLESS_DBENGINE: postgresql, PAPERLESS_DBHOST: db, PAPERLESS_DBPASS: only-for-this-test, PAPERLESS_SECRET_KEY: only-for-this-test-only-for-this-test-only-for-this, PAPERLESS_URL: 'https://documents.example.com',
+      PAPERLESS_ADMIN_USER: owner, PAPERLESS_ADMIN_PASSWORD: only-for-this-test, PAPERLESS_ADMIN_MAIL: owner@example.com, PAPERLESS_OCR_LANGUAGE: slv+eng, USERMAP_UID: 1000, USERMAP_GID: 1000,
       PAPERLESS_TIKA_ENABLED: 1, PAPERLESS_TIKA_ENDPOINT: 'http://tika:9998', PAPERLESS_TIKA_GOTENBERG_ENDPOINT: 'http://gotenberg:3000', PAPERLESS_CONSUMER_RECURSIVE: 'true', PAPERLESS_CONSUMER_SUBDIRS_AS_TAGS: 'true', PAPERLESS_TASK_WORKERS: 1}
-    volumes: ['./paperless/data:/usr/src/paperless/data', './paperless/media:/usr/src/paperless/media', './paperless/consume:/usr/src/paperless/consume']
+    volumes: ['./paperless/data:/usr/src/paperless/data', './paperless/media:/usr/src/paperless/media', './paperless/consume:/usr/src/paperless/consume', './languages/slv.traineddata:/usr/share/tesseract-ocr/5/tessdata/slv.traineddata:ro']
   samba: {image: 'crazymax/samba:latest', ports: ['127.0.0.1:1445:445'], environment: {TZ: UTC}, volumes: ['./samba.yml:/data/config.yml:ro', './password:/run/scanner-password:ro', './paperless/consume:/scanner']}
 Y
-docker compose pull -q; start=$SECONDS; docker compose up -d --wait --wait-timeout 420 2>&1 | tail -3; echo "INFO  first start: $((SECONDS-start)) s"
+docker compose pull -q
+# The languages come once from the packages of the image's own system and stay on the server: then it also starts without the internet.
+mkdir languages; docker run --rm --entrypoint sh -v "$work/languages:/out" ghcr.io/paperless-ngx/paperless-ngx:latest -c 'apt-get -qq update >/dev/null && apt-get -qq install -y tesseract-ocr-slv tesseract-ocr-hrv >/dev/null 2>&1 && cp /usr/share/tesseract-ocr/5/tessdata/slv.traineddata /usr/share/tesseract-ocr/5/tessdata/hrv.traineddata /out/'
+ls -l languages; start=$SECONDS; docker compose up -d --wait --wait-timeout 420 2>&1 | tail -3; echo "INFO  first start: $((SECONDS-start)) s"
 docker compose exec -T app sh -c 'tesseract --list-langs | tr "\n" " "; id -u' ; docker image ls --format '{{.Repository}} {{.Size}}' | grep -E 'paperless|postgres|redis|gotenberg|tika|samba'
 docker inspect "$(docker compose ps -q app)" -f '{{json .Config.Healthcheck}}'; docker inspect "$(docker compose ps -q samba)" -f '{{json .Config.Healthcheck}}'
 api() { curl -fsS -u owner:only-for-this-test -H 'Accept: application/json' "http://127.0.0.1:8000/api/$1"; }
@@ -58,6 +61,8 @@ if command -v soffice >/dev/null && soffice --headless --convert-to 'docx:MS Wor
   smb only-for-this-test 'put offer.docx'; if until_documents 2; then ok 'a Word document works'; else echo 'INFO  a Word document does not work'; fi
 else echo 'INFO  no Word document could be made here'; fi
 docker stats --no-stream --format 'INFO  memory {{.Name}} {{.MemUsage}}'
+echo "INFO  documents in PostgreSQL: $(docker compose exec -T db psql -U paperless -d paperless -Atc 'select count(*) from documents_document')"
+docker compose logs app 2>&1 | grep -iE 'tika|offer|error|warn' | grep -v fontTools | tail -8 | cut -c1-300 || true
 
 export RESTIC_PASSWORD=only-for-this-test RESTIC_REPOSITORY="$work/repo" RESTIC_CACHE_DIR="$work/cache"; r() { sudo -E restic -q "$@"; }
 sudo -E restic version; r init
