@@ -15,7 +15,7 @@ EXCLUDES = {}  # core services need no exclusions yet
 CONTROL_FILES = ('apps.json', 'backup-recipient.txt', 'backup-settings.json',
                  'backup-targets.json', 'rclone.conf', 'telegram.json', 'telegram-bot.json', 'watch-settings.json', 'data-mounts.json',
                  # Applications added with the App Manager: the registry, what is wanted running, saved drafts and the journals.
-                 'user-apps.json', 'app-intent.json', 'app-drafts', 'app-transactions', 'devices.json')
+                 'user-apps.json', 'app-intent.json', 'app-drafts', 'app-transactions', 'devices.json', 'people.yaml')
 SYSTEM_BINDS = {'/etc/localtime', '/etc/timezone', '/var/run/docker.sock', '/run/docker.sock', '/run/udev'}
 
 

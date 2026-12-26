@@ -61,7 +61,7 @@ Stopnje pravic skupin in kaj pomenijo:
 | `edit` | branje, pisanje, brisanje | ogled in urejanje | urejanje |
 | `manage` | kot `edit` in deljenje | kot `edit` | upravljanje zbirke |
 
-Datoteka je `~/.config/melsankel/people.yaml` (0600, v varnostni kopiji, nikoli v repozitoriju, brez gesel):
+Datoteka je `_lab/people.yaml` v mapi podatkov (0600, v varnostni kopiji, nikoli v repozitoriju, brez gesel). Eno osebo se doda v meniju, več oseb naenkrat v datoteki z `mlsk people edit`, ki pred shranjevanjem pove vse napake:
 
 ```yaml
 version: 1
@@ -86,6 +86,7 @@ people:
 | Ukaz | Kaj naredi |
 |---|---|
 | `mlsk people` | meni: osebe, skupine, pravice |
+| `mlsk people edit` | ves seznam v urejevalniku besedila, za veliko oseb naenkrat |
 | `mlsk people apply` | pokaže razlike, po potrditvi jih izvede; ponovljivo |
 | `mlsk people check` | samo razlike med datoteko in aplikacijami |
 | `mlsk people confirm` | potrdi člane, ki so sprejeli vabilo |
@@ -189,6 +190,7 @@ Preizkus P6 je uspel na AMD64 in ARM64.
 - Storitve še naprej pošiljajo v Mailpit. Ta kopijo obdrži in posreduje samo sporočila za naslove iz `people.yaml` (`MP_SMTP_RELAY_MATCHING`). Izraz se ustvari iz datoteke, znaki so ubežani.
 - `mlsk mail relay on` vpraša za strežnik, vrata, uporabnika, geslo in naslov pošiljatelja. Pošlje preizkus in šele nato shrani.
 - Ponudnik je poljuben: strežnik podjetja, Microsoft, Google ali Brevo.
+- Mailpit pri samodejnem posredovanju ne spremeni pošiljatelja (`override-from` velja samo za ročno pošiljanje). Naslov pošiljatelja morajo zato uporabljati že storitve, ponudnik pa ga mora dovoliti. Preizkusi se s pravim strežnikom SMTP pred gradnjo.
 - Dohodna pošta ni del programa. Lastnega poštnega strežnika ni.
 - Mailpit nima ločenih predalov, zato je dostop samo za `it`.
 
@@ -309,7 +311,7 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 - [x] G2a Preureditev po 7a, pred novimi storitvami
 - [x] G3 Zapisi DNS, Tailscale kot možnost, novi koraki (pravi zapisi in usmerjevalnik se potrdijo na napravi)
 - [x] G3a Povsem lokalni način z lastnim certifikatom (`src/providers/lan.py`, `src/certificate_ways/own.py`; naprave in usmerjevalnik se potrdijo na napravi)
-- [ ] G3b Seznam oseb (ime, e-naslov, vloga, skupina), neobvezen
+- [x] G3b Seznam oseb (ime, e-naslov, vloga, skupina), neobvezen
 - [ ] G4 Posredovanje pošte (`mlsk mail`)
 - [ ] G5 Kopija samo sprememb, cilj SFTP, obnova ene storitve (B23)
 - [ ] G6 Neobvezne storitve v čarovniku, Paperless, skener
@@ -318,7 +320,7 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 - [ ] G9 Osebe, skupine, pravice, odhod
 - [x] G10 Tunnel za Vaultwarden in ntfy (B18, B19); Nextcloud in Paperless se dodata z njima (G6, G7)
 - [x] G10a Izklop tunela (`mlsk access`)
-- [ ] G10b Lastna aplikacija prek Cloudflare (B25)
+- [x] G10b Lastna aplikacija prek Cloudflare (B25)
 - [ ] G10c Zasebni dostop (B20)
 - [ ] G11 `mlsk handover`, obnova in odstranitev z vsem vklopljenim
 - [ ] G12 Čista namestitev na Debian VM, nato Raspberry Pi; zapis v `dev/device-tests/`

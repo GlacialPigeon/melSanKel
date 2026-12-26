@@ -91,17 +91,26 @@ class Account:
                 self.call(f"{path}/{keep[0]['id']}" if keep else path, refused, 'PUT' if keep else 'POST', body)
 
 
-def publishable(apps):
-    """[(name, address, what the person does first)] of the services on this server that may be opened to the internet."""
+def publishable(apps, domain):
+    """[(name, address, (what the person does first, how important))] of what may be opened to the internet: the services that say so in
+    their own file, and the applications of the user. Nothing that manages the server."""
+    import app_registry
     modules = {module.ID: module for module in plugins.load('services') if hasattr(module, 'FROM_OUTSIDE')}
-    return [(app['name'], app['hostname'], modules[app['slug']].FROM_OUTSIDE) for app in apps if app['slug'] in modules]
+    found = [(app['name'], app['hostname'], (modules[app['slug']].FROM_OUTSIDE, 'info')) for app in apps if app['slug'] in modules]
+    for app in apps:
+        host = app.get('hostname') or ''
+        if app_registry.is_user_app(app) and app['deployment'] == 'deployed' and host.count('.') == domain.count('.') + 1:
+            found.append((app['name'] + ' (your own app)', host, (f"Everybody on the internet can open the login page of {app['name']}.\n"
+                                                                  'Turn off open registration in it and use strong passwords.', 'warning')))
+    return found
 
 
 def choose_services(services, choose):
-    """One, or all of them. `choose` shows the numbered answers."""
-    sets = ([services] if len(services) > 1 else []) + [[service] for service in services]
+    """One or more. `choose` shows the numbered answers."""
     print_text('  Which services do you want to open from outside?')
-    return sets[choose(*(' and '.join(name for name, _, _ in chosen) for chosen in sets)) - 1]
+    if len(services) > 1:
+        print_text('  You can enter more numbers, for example 1 2.')
+    return [services[number - 1] for number in choose(*(name for name, _, _ in services))]
 
 
 def print_text(text):
@@ -131,10 +140,11 @@ def wait_until_open(host, sleep=time.sleep):
 
 
 def turn_off():
-    """The container goes and the token of the tunnel is forgotten, so nothing connects again."""
+    """The container goes and the token of the tunnel is forgotten, so nothing connects again. Returns what the person should know."""
     import cli.base as base
     base.compose(SERVICE, 'down')
     base.env_update(SERVICE, {'TUNNEL_TOKEN': ''})
+    return 'Until then these services open in your network only on devices that use Pi-hole for DNS.'
 
 
 def step():
@@ -145,12 +155,12 @@ def step():
     import cli.services as services
     from interaction import ask
     from terminal_format import Progress, blank_line, status, web_address
-    available = publishable(base.apps())
-    chosen = choose_services(available, proxy.choose)
+    available = publishable(base.apps(), catalogue.DOMAIN)
+    chosen = choose_services(available, proxy.choose_some)
     hosts = [host for _, host, _ in chosen]
-    for _, _, first in chosen:
+    for _, _, (first, kind) in chosen:
         if first:
-            print_text('  ' + first)
+            status('', first, kind) if kind == 'warning' else print_text('  ' + first)
             blank_line()
     print_text('  Create a second token in Cloudflare. It is used now and is not saved.')
     web_address(SITE)

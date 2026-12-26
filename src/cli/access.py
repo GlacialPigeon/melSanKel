@@ -35,12 +35,13 @@ def _add(config,way):
 def _turn_off(config,way):
     """First it stops, then the settings and the list of services follow. What is left at the provider is deleted by the person."""
     generate=_script('generate.sh')
-    way.turn_off()
+    note=way.turn_off()
     _save(config,ways.without(ways.saved(config),way.ID))
     subprocess.run(['sudo','bash',*generate],check=True)
     _status('',f'Your services can no longer be reached through {way.LABEL}','success')
     blank_line()
     print(f"  In {way.LABEL}, {way.removal(config['domain']['name'])}.")
+    if note:print('  '+note)
 
 def show():
     config=setup_config.load()

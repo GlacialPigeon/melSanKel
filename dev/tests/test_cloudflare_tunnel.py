@@ -85,9 +85,9 @@ class Tunnel(unittest.TestCase):
 
     def test_both_services(self):
         cloud = Cloudflare()
-        text, env, started, paused = self.run_step(cloud, ['1'])
+        text, env, started, paused = self.run_step(cloud, ['1 2'])
         self.assertFalse(paused)
-        self.assertIn('  Which services do you want to open from outside?\n\n  [1] Vaultwarden and ntfy\n  [2] Vaultwarden\n  [3] ntfy\n  [4] Pause installation\n', text)
+        self.assertIn('  Which services do you want to open from outside?\n  You can enter more numbers, for example 1 2.\n\n  [1] Vaultwarden\n  [2] ntfy\n  [3] Pause installation\n', text)
         self.assertIn('  Create a second token in Cloudflare. It is used now and is not saved.\n\n    https://dash.cloudflare.com/profile/api-tokens\n\n'
                       '  1. Choose Create Token, then Create Custom Token\n  2. Add the permission Account, Cloudflare Tunnel, Edit\n'
                       '  3. Add the permission Zone, DNS, Edit\n  4. Under Zone Resources choose only example.com\n', text)
@@ -106,11 +106,21 @@ class Tunnel(unittest.TestCase):
         self.assertIn('  [1] Vaultwarden\n  [2] Pause installation\n', text)
         self.assertEqual({m.ID for m in plugins.load('services') if hasattr(m, 'FROM_OUTSIDE')}, {'vaultwarden', 'ntfy'}, 'nothing that manages the server')
 
+    def test_an_application_of_the_user(self):
+        own = [{'slug': 'gitea', 'name': 'Gitea', 'hostname': 'git.example.com', 'deployment': 'deployed'},
+               {'slug': 'draft', 'name': 'Draft', 'hostname': 'draft.example.com', 'deployment': 'prepared'},
+               {'slug': 'deep', 'name': 'Deep', 'hostname': 'a.b.example.com', 'deployment': 'deployed'}]
+        cloud = Cloudflare()
+        text, *_ = self.run_step(cloud, ['3'], opens=(True,), apps=[*APPS, *own])
+        self.assertIn('  [2] ntfy\n  [3] Gitea (your own app)\n  [4] Pause installation\n', text)
+        self.assertIn('  ! Everybody on the internet can open the login page of Gitea.\n    Turn off open registration in it and use strong passwords.\n', text)
+        self.assertEqual([r['name'] for r in cloud.records], ['git.example.com'])
+
     def test_a_second_time_closes_what_is_not_chosen_and_makes_no_second_tunnel(self):
         cloud = Cloudflare()
-        self.run_step(cloud, ['1'])
+        self.run_step(cloud, ['1 2'])
         cloud.changes.clear()
-        self.run_step(cloud, ['2'], opens=(True,))
+        self.run_step(cloud, ['1'], opens=(True,))
         self.assertEqual([r['name'] for r in cloud.records], [VAULT])
         self.assertEqual(len(cloud.tunnels), 1)
         self.assertNotIn(('POST', '/accounts/a1/cfd_tunnel'), cloud.changes)
@@ -118,11 +128,11 @@ class Tunnel(unittest.TestCase):
     def test_a_record_of_somebody_else_stays(self):
         theirs = {'id': 'x', 'name': VAULT, 'type': 'CNAME', 'content': 'shop.example.net', 'comment': None}
         cloud = Cloudflare(records=[theirs])
-        text, *_, paused = self.run_step(cloud, ['1', '2'])
+        text, *_, paused = self.run_step(cloud, ['1 2', '2'])
         self.assertIn('Cloudflare already has a record for vault.example.com.', ' '.join(text.split()))
         self.assertTrue(paused)
         self.assertEqual(cloud.records, [theirs])
-        self.run_step(cloud, ['3'], opens=(True,))  # Vaultwarden is not chosen: its record is not ours, so it is not deleted either
+        self.run_step(cloud, ['2'], opens=(True,))  # Vaultwarden is not chosen: its record is not ours, so it is not deleted either
         self.assertIn(theirs, cloud.records)
 
     def test_a_token_without_the_permission(self):
@@ -137,7 +147,7 @@ class Tunnel(unittest.TestCase):
             way.Account('lab.example.com', 'x', Cloudflare())
 
     def test_it_does_not_open_yet(self):
-        text, *_, paused = self.run_step(Cloudflare(), ['2', '1', '2'], opens=(False, False))
+        text, *_, paused = self.run_step(Cloudflare(), ['1', '1', '2'], opens=(False, False))
         self.assertEqual(text.count('does not open from outside yet'), 2)
         self.assertFalse(paused)
 

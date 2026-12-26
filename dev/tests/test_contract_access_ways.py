@@ -115,7 +115,7 @@ class Command(unittest.TestCase):
         self.assertIn('  [1] Set up Cloudflare again\n  [2] Turn off Cloudflare\n  [3] Set up Tailscale again\n  [4] Change nothing\n', text)
         self.assertEqual(ran, ['cloudflared down', {'TUNNEL_TOKEN': ''}, 'sudo bash generate.sh /clone'], 'it stops first')
         self.assertEqual(saved, 'tailscale')
-        self.assertIn('✓ Your services can no longer be reached through Cloudflare In Cloudflare, delete the tunnel melSanKel example.com and the records that lead to it.', ' '.join(text.split()))
+        self.assertIn('✓ Your services can no longer be reached through Cloudflare In Cloudflare, delete the tunnel melSanKel example.com and the records that lead to it. Until then these services open in your network only on devices that use Pi-hole for DNS.', ' '.join(text.split()))
         self.assertEqual(self.show('cloudflare', ['2'], 'cloudflare')[2], 'none')
 
 

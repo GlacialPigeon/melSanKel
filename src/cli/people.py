@@ -1,0 +1,187 @@
+"""mlsk people: the list of people, one at a time in a menu or all together in a file (src/people.py)."""
+import copy, os, shlex, shutil, subprocess, sys, tempfile
+from pathlib import Path
+from terminal_format import blank_line, columns, display_width, heading as _heading, status as _status
+from terminal_format import output as print
+import interaction
+import people
+import cli.registry as registry
+import cli.base as base
+
+ROLE_TEXT={'user':('User','Uses the services.'),'it':('IT','Takes care of the server and can read every file on it.'),
+           'owner':('Owner','Sees everything that is shared and confirms new people in Vaultwarden.')}
+
+def _menu(*labels):
+    """The position of the choice, from 0."""
+    blank_line()
+    for number,label in enumerate(labels,1):print(f'  [{number}] {label}')
+    blank_line()
+    return int(interaction.choice(tuple(str(n) for n in range(1,len(labels)+1))))-1
+
+def _save(data,done):
+    """Saves and says so, or says why not. True when it was saved."""
+    try:people.save(base.ROOT,data)
+    except people.Problems as problems:
+        for found in problems.found:
+            _status('',found+('. Make somebody else the owner first' if found=='The list needs an owner' else ''),'error')
+        return False
+    _status('',done,'success')
+    return True
+
+def _roles():
+    blank_line();print('  What is this person? You can enter more numbers, for example 1 2.');blank_line()
+    for number,role in enumerate(people.ROLES,1):
+        label,text=ROLE_TEXT[role]
+        print(f'  [{number}] {label}\n      {text}')
+    blank_line()
+    return [people.ROLES[int(n)-1] for n in interaction.choices([str(n) for n in range(1,len(people.ROLES)+1)])]
+
+def _groups(data):
+    names=list(data['groups'])
+    if not names:return []
+    blank_line();print('  Which groups? Enter the numbers, or nothing.');blank_line()
+    for number,name in enumerate(names,1):print(f'  [{number}] {name}')
+    blank_line()
+    return [names[int(n)-1] for n in interaction.choices([str(n) for n in range(1,len(names)+1)],optional=True)]
+
+def _email(data,besides=None):
+    taken={person['email'].casefold() for person in data['people'] if person is not besides}
+    return interaction.ask('Email address',check=lambda v:people.email_problem(v) or (v+' is on the list already' if v.casefold() in taken else None))
+
+def _add(data):
+    person={'id':people.new_id(),'name':interaction.ask('Name')}
+    person['email']=_email(data)
+    person['roles']=_roles()
+    while not data['people'] and 'owner' not in person['roles']:
+        blank_line();_status('','The first person on the list must be an owner','error')
+        person['roles']=_roles()
+    person['groups']=_groups(data)
+    blank_line()
+    data['people'].append(person)
+    _save(data,person['name']+' is on the list')
+
+def _who(data,question):
+    """The chosen person, or None."""
+    print('  '+question)
+    selected=_menu(*(f"{person['name']}, {person['email']}" for person in data['people']),'Go back')
+    return data['people'][selected] if selected<len(data['people']) else None
+
+def _change(data):
+    person=_who(data,'Who do you want to change?')
+    if not person:return
+    blank_line();print('  What do you want to change?')
+    selected=_menu('Name: '+person['name'],'Email address: '+person['email'],'Roles: '+', '.join(person['roles']),'Groups: '+(', '.join(person['groups']) or 'none'),'Go back')
+    blank_line()
+    if selected==0:person['name']=interaction.ask('Name')
+    elif selected==1:person['email']=_email(data,person)
+    elif selected==2:person['roles']=_roles()
+    elif selected==3:
+        if not data['groups']:
+            print('  There is no group yet. Add one first.');return
+        person['groups']=_groups(data)
+    else:return
+    blank_line()
+    _save(data,person['name']+' is changed')
+
+def _remove(data):
+    person=_who(data,'Who do you want to remove from the list?')
+    if not person:return
+    blank_line()
+    data['people'].remove(person)
+    _save(data,person['name']+' is no longer on the list')
+
+def _add_group(data):
+    taken={name.casefold() for name in data['groups']}
+    name=' '.join(interaction.ask('Name of the group',check=lambda v:people.group_problem(' '.join(v.split())) or (v+' is on the list already' if v.casefold() in taken else None)).split())
+    blank_line()
+    data['groups'][name]={}
+    _save(data,f'The group {name} is on the list')
+
+def _remove_group(data):
+    names=list(data['groups'])
+    print('  Which group do you want to remove?')
+    selected=_menu(*names,'Go back')
+    if selected==len(names):return
+    blank_line()
+    del data['groups'][names[selected]]
+    for person in data['people']:person['groups']=[name for name in person['groups'] if name!=names[selected]]
+    _save(data,f'The group {names[selected]} is removed. The people stay on the list')
+
+def _group_menu(data):
+    if data['groups']:
+        columns([(name,f'{n} person' if n==1 else f'{n} people') for name in data['groups'] for n in [sum(name in person['groups'] for person in data['people'])]])
+        actions=(_add_group,_remove_group,None)
+        selected=_menu('Add a group','Remove a group','Go back')
+    else:
+        actions=(_add_group,);selected=0
+    if actions[selected]:
+        blank_line();actions[selected](data)
+
+def _load():
+    try:return people.load(base.ROOT)
+    except people.Problems as problems:
+        for found in problems.found:_status('',found,'error',file=sys.stderr)
+        base.abort('The list of people cannot be used like this. Correct it:','mlsk people edit')
+
+def _list(listed):
+    """Name, roles, address and groups below each other. In a narrow terminal the address and the groups go on below themselves."""
+    def padded(texts):
+        width=max(map(display_width,texts))
+        return [text+' '*(width-display_width(text)) for text in texts]
+    names,roles,addresses=(padded(column) for column in zip(*((p['name'],', '.join(p['roles']),p['email']) for p in listed)))
+    columns([(f'{name}  {role}',f"{address}  {', '.join(person['groups'])}".rstrip()) for name,role,address,person in zip(names,roles,addresses,listed)])
+
+def show():
+    while True:
+        data=_load()
+        _heading('PEOPLE')
+        if data['people']:
+            _list(data['people'])
+            actions=(('Add a person',_add),('Change a person',_change),('Remove a person',_remove),('Groups',_group_menu),('Go back',None))
+        else:
+            print('  Nobody is on the list yet. The list is optional. Mail and the accounts in Nextcloud, Paperless and Vaultwarden need it.')
+            actions=(('Add a person',_add),('Add a group',_add_group),('Go back',None))
+        try:
+            action=actions[_menu(*(label for label,_ in actions))][1]
+            if not action:return
+            blank_line();action(copy.deepcopy(data))
+        except EOFError:return
+
+def _editor():
+    for wanted in (os.environ.get('VISUAL'),os.environ.get('EDITOR'),'nano','vim','vi'):
+        if wanted and shutil.which(shlex.split(wanted)[0]):return shlex.split(wanted)
+    base.abort('There is no text editor on this server. Install one:','sudo apt install nano')
+
+def edit():
+    """The whole list in a text editor. What is wrong is said and can be put right; the list in use changes only when it is right."""
+    file,editor=people.path(base.ROOT),_editor()
+    before=file.read_text(encoding='utf-8') if file.exists() else people.dump(people.empty())
+    fd,name=tempfile.mkstemp(prefix='.people-edit-',suffix='.yaml',dir=file.parent)
+    copy_of=Path(name)
+    try:
+        with os.fdopen(fd,'w',encoding='utf-8') as stream:stream.write(before)
+        while True:
+            subprocess.run([*editor,name],check=True)
+            text=copy_of.read_text(encoding='utf-8')
+            if text==before:
+                print('  Nothing was changed.');return
+            try:data=people.parse(text)
+            except people.Problems as problems:
+                for found in problems.found:_status('',found,'error')
+                if _menu('Correct it','Leave the list as it was')==0:continue
+                return
+            people.save(base.ROOT,data)
+            n=len(data['people'])
+            _status('','1 person is on the list' if n==1 else f'{n} people are on the list','success')
+            return
+    except EOFError:return
+    finally:copy_of.unlink(missing_ok=True)
+
+def _setup(q):
+    q.add_argument('action',nargs='?',choices=['edit'])
+
+@registry.command('people',setup=_setup,rows=[('ACCOUNTS AND SERVICES',375,'mlsk people','The list of people for mail and accounts: add, change, remove'),
+                                              ('ACCOUNTS AND SERVICES',376,'mlsk people edit','The whole list in a text editor, for many people at once')])
+def _run_people(a):
+    if not sys.stdin.isatty():base.abort('Run this in an interactive terminal:','mlsk people')
+    edit() if a.action=='edit' else show()

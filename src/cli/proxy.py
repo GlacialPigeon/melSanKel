@@ -74,6 +74,15 @@ def choose(*choices):
     print()
     return selected
 
+def choose_some(*options):
+    """The numbers of one or more choices; the last answer pauses and stands alone."""
+    options=[*options,'Pause installation'];last=str(len(options))
+    print('\n'+''.join(f'  [{number}] {text}\n' for number,text in enumerate(options,1)))
+    selected=interaction.choices([str(number) for number in range(1,len(options)+1)],alone=(last,))
+    if last in selected:raise interaction.Paused()
+    print()
+    return [int(number) for number in selected]
+
 def domain_cert():
     """Step 5: the domain leads to this server and has a certificate (src/certificate_ways/)."""
     client=Npm();client.authenticate()

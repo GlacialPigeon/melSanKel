@@ -85,7 +85,7 @@ INTERFACES: dict[str, dict] = {
             "ORDER": int,
             "PROVIDER": str,           # works only with a domain of this provider
             "step": callable,          # () -> the part of its script that is written in Python (`mlsk internal access-way ID`)
-            "turn_off": callable,      # () -> stops it on this server; needs `removal` too
+            "turn_off": callable,      # () -> stops it on this server, returns a note or nothing; needs `removal` too
             "removal": callable,       # (domain) -> what a person deletes there when it is not used any more
             "ACCOUNT": str,            # the account to have ready, when it is another one than that of the domain
             "LINK": tuple,             # (name, icon, address) for the Homepage

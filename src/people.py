@@ -1,0 +1,164 @@
+"""The list of people (`mlsk people`): who they are, their roles and groups. Mail and the accounts in the services read it from here.
+
+It is one file, `_lab/people.yaml`, that a person can also write by hand, for example for fifteen people at once. Nothing in it is secret.
+Every person gets an `id` from melSanKel that stays the same when the name or the address changes."""
+from __future__ import annotations
+
+import os
+import re
+import secrets
+import tempfile
+from pathlib import Path
+
+import file_owner
+
+FILE = '_lab/people.yaml'
+ROLES = ('user', 'it', 'owner')
+AREAS, LEVELS = ('files', 'documents', 'passwords'), ('none', 'view', 'edit', 'manage')  # what a group may do in the services
+EMAIL = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}")
+GROUP = re.compile(r'\w[\w -]{0,38}\w|\w')
+HEADER = """\
+# The people of this server. Change this list with: mlsk people edit
+#
+#   groups:
+#     accounting: {}
+#   people:
+#     - name: Ana Example
+#       email: ana@example.com
+#       roles: [user]          user, it or owner, also more of them; without this line: user
+#       groups: [accounting]   only groups from the list above; this line can be left out
+#
+# melSanKel adds the id. Do not copy it to another person.
+"""
+
+
+class Problems(ValueError):
+    """What is wrong with the list, one sentence each."""
+
+    def __init__(self, *found):
+        super().__init__('\n'.join(found))
+        self.found = found
+
+
+def path(root) -> Path:
+    return Path(root) / FILE
+
+
+def empty() -> dict:
+    return {'version': 1, 'groups': {}, 'people': []}
+
+
+def new_id() -> str:
+    return 'p-' + secrets.token_hex(4)
+
+
+def _text(value) -> str:
+    return ' '.join(value.split()) if isinstance(value, str) else ''
+
+
+def _names(value):
+    """A list of names; one name alone is a list too. None when it is neither."""
+    value = [value] if isinstance(value, str) else [] if value is None else value
+    return [_text(item) for item in value] if isinstance(value, list) and all(isinstance(item, str) for item in value) else None
+
+
+def email_problem(value: str) -> str | None:
+    return None if EMAIL.fullmatch(value) and len(value) <= 254 else 'enter an address such as ana@example.com.'
+
+
+def group_problem(value: str) -> str | None:
+    return None if GROUP.fullmatch(value) else 'use letters, numbers, spaces and hyphens, at most 40.'
+
+
+def checked(data) -> dict:
+    """The list in its full form. Raises Problems with everything that is wrong, so a person can put it right in one go."""
+    if data is None:
+        return empty()
+    if not isinstance(data, dict):
+        raise Problems('The file needs the two parts groups and people')
+    found = [f'{key} is not known here' for key in data if key not in ('version', 'groups', 'people')]
+    if data.get('version', 1) != 1:
+        found.append('This version of the list is not known')
+    groups, listed = {}, data.get('groups') or {}
+    if isinstance(listed, list) and all(isinstance(item, str) for item in listed):
+        listed = dict.fromkeys(listed)  # `- accounting` is just as clear
+    if not isinstance(listed, dict):
+        found, listed = [*found, 'groups must be a list of names'], {}
+    for name, rights in listed.items():
+        name, rights = _text(name if isinstance(name, str) else str(name)), rights or {}
+        if group_problem(name):
+            found.append(f'Group {name}: {group_problem(name)[:-1]}')
+        elif name.casefold() in {other.casefold() for other in groups}:
+            found.append(f'The group {name} is on the list twice')
+        elif not isinstance(rights, dict) or any(area not in AREAS or level not in LEVELS for area, level in rights.items()):
+            found.append(f'Group {name}: only {", ".join(AREAS)} with {", ".join(LEVELS)} are known')
+        else:
+            groups[name] = dict(rights)
+    people, seen, identifiers = [], set(), set()
+    entries = data.get('people') or []
+    if not isinstance(entries, list):
+        found, entries = [*found, 'people must be a list'], []
+    for number, entry in enumerate(entries, 1):
+        entry = entry if isinstance(entry, dict) else {}
+        name, email = _text(entry.get('name')), _text(entry.get('email'))
+        who = name or email or f'Person {number}'
+        if not name or len(name) > 80:
+            found.append(f'{who}: the name is missing or too long')
+        if email_problem(email):
+            found.append(f'{who}: the email address is missing or not correct')
+        elif email.casefold() in seen:
+            found.append(f'{email} is on the list already')
+        seen.add(email.casefold())
+        roles, chosen = _names(entry.get('roles')), _names(entry.get('groups'))
+        for role in roles or []:
+            if role not in ROLES:
+                found.append(f'{who}: the role {role} is not known, use {", ".join(ROLES)}')
+        for group in chosen or []:
+            if group not in groups:
+                found.append(f'{who}: the group {group} is not in the list of groups')
+        if roles is None or chosen is None:
+            found.append(f'{who}: write roles and groups as [one, two]')
+        found += [f'{who}: {key} is not known here' for key in entry if key not in ('id', 'name', 'email', 'roles', 'groups')]
+        identifier = entry.get('id') or new_id()
+        if identifier in identifiers:
+            found.append(f'{who}: this id belongs to somebody else, delete the line')
+        identifiers.add(identifier)
+        people.append({'id': identifier, 'name': name, 'email': email, 'roles': [role for role in ROLES if role in (roles or ['user'])], 'groups': sorted(set(chosen or []))})
+    if people and not any('owner' in person['roles'] for person in people):
+        found.append('The list needs an owner')
+    if found:
+        raise Problems(*found)
+    return {'version': 1, 'groups': groups, 'people': people}
+
+
+def parse(text: str) -> dict:
+    import yaml  # installed in step 2, the commands are loaded before it
+    try:
+        return checked(yaml.safe_load(text))
+    except yaml.YAMLError as error:
+        mark = getattr(error, 'problem_mark', None)
+        raise Problems(f'Line {mark.line + 1} is not written correctly. Compare it with the example at the top' if mark else 'The file cannot be read') from None
+
+
+def dump(data: dict) -> str:
+    import yaml
+    return HEADER + '\n' + yaml.safe_dump(data, sort_keys=False, allow_unicode=True, default_flow_style=None, width=1000)
+
+
+def load(root) -> dict:
+    file = path(root)
+    return parse(file.read_text(encoding='utf-8')) if file.exists() else empty()
+
+
+def save(root, data: dict) -> dict:
+    data, file = checked(data), path(root)
+    fd, temporary = tempfile.mkstemp(prefix='.people-', dir=file.parent)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+            stream.write(dump(data))
+        os.chmod(temporary, 0o600)
+        file_owner.as_folder(temporary, file)
+        os.replace(temporary, file)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+    return data

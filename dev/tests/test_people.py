@@ -1,0 +1,162 @@
+"""The list of people (`mlsk people`): the menu for one person, the file for many, and what is refused."""
+import contextlib
+import io
+import os
+import stat
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'src'))
+import interaction
+import people
+from cli import base
+from cli import people as command
+
+ANA = {'id': 'p-1', 'name': 'Ana Example', 'email': 'ana@example.com', 'roles': ['owner', 'it'], 'groups': []}
+BOR = {'id': 'p-2', 'name': 'Bor Example', 'email': 'bor@example.com', 'groups': ['accounting']}
+BOTH = {'groups': {'accounting': {}}, 'people': [ANA, BOR]}
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        (self.root / '_lab').mkdir()
+        for item in (patch.object(base, 'ROOT', self.root), patch.dict(os.environ, {'COLUMNS': '80', 'NO_COLOR': '1', 'LC_ALL': 'C.UTF-8'})):
+            item.start()
+            self.addCleanup(item.stop)
+
+    def menu(self, *typed, run=None):
+        screen, typed = io.StringIO(), [*typed]
+
+        def answer(_prompt=''):
+            if not typed:
+                raise EOFError
+            return typed.pop(0)
+        with patch('builtins.input', answer), contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):
+            (run or command.show)()
+        self.assertEqual(typed, [])
+        self.assertTrue(all(len(line) <= 80 for line in screen.getvalue().splitlines()), screen.getvalue())
+        return screen.getvalue()
+
+    def problems(self, data):
+        with self.assertRaises(people.Problems) as caught:
+            people.checked(data)
+        return list(caught.exception.found)
+
+
+class Menu(Case):
+    def test_the_first_person_and_a_group(self):
+        text = self.menu('2', 'accounting', '1', 'Ana Example', 'ana@example.com', '1', '3 2', '1')
+        self.assertIn('PEOPLE\n──────\n\n  Nobody is on the list yet. The list is optional.', text)
+        self.assertIn('  [1] Add a person\n  [2] Add a group\n  [3] Go back\n', text)
+        self.assertIn('  What is this person? You can enter more numbers, for example 1 2.\n\n  [1] User\n      Uses the services.\n  [2] IT\n'
+                      '      Takes care of the server and can read every file on it.\n  [3] Owner\n', text)
+        self.assertIn('✗ The first person on the list must be an owner', text)
+        self.assertIn('  Which groups? Enter the numbers, or nothing.\n\n  [1] accounting\n', text)
+        self.assertIn('  ✓ Ana Example is on the list\n', text)
+        self.assertIn('  Ana Example  it, owner  ana@example.com  accounting\n\n  [1] Add a person\n  [2] Change a person\n  [3] Remove a person\n  [4] Groups\n  [5] Go back\n', text)
+        saved = people.load(self.root)['people'][0]
+        self.assertEqual((saved['roles'], saved['groups']), (['it', 'owner'], ['accounting']))
+        self.assertRegex(saved['id'], r'^p-[0-9a-f]{8}$')
+        self.assertEqual(stat.S_IMODE(people.path(self.root).stat().st_mode), 0o600)
+
+    def test_an_address_is_there_only_once(self):
+        people.save(self.root, BOTH)
+        text = self.menu('1', 'Cene', 'ANA@example.com', 'wrong', 'cene@example.com', '1', '', '5')
+        self.assertIn('ANA@example.com is on the list already', text)
+        self.assertIn('enter an address such as', text)
+        self.assertEqual(people.load(self.root)['people'][2]['groups'], [])
+
+    def test_change_and_remove(self):
+        people.save(self.root, BOTH)
+        self.menu('2', '2', '2', 'boris@example.com', '2', '2', '3', '2 1', '5')
+        bor = people.load(self.root)['people'][1]
+        self.assertEqual((bor['id'], bor['email'], bor['roles']), ('p-2', 'boris@example.com', ['user', 'it']), 'the id stays')
+        text = self.menu('3', '1', '3', '2', '3', '1')
+        self.assertIn('✗ The list needs an owner. Make somebody else the owner first', text)
+        self.assertIn('✓ Bor Example is no longer on the list', text)
+        self.assertEqual(people.load(self.root)['people'], [], 'the last one can go, the list is optional')
+
+    def test_a_group_goes_and_its_people_stay(self):
+        people.save(self.root, BOTH)
+        text = self.menu('4', '2', '1', '5')
+        self.assertIn('  accounting  1 person\n', text)
+        self.assertEqual([(person['name'], person['groups']) for person in people.load(self.root)['people']], [('Ana Example', []), ('Bor Example', [])])
+
+
+class File(Case):
+    def edit(self, *versions, typed=()):
+        versions = list(versions)
+        with patch.object(command, '_editor', lambda: ['editor']), \
+                patch.object(command.subprocess, 'run', lambda argv, check: Path(argv[1]).write_text(versions.pop(0) if versions[0] is not None else (versions.pop(0), Path(argv[1]).read_text())[1])):
+            text = self.menu(*typed, run=command.edit)
+        self.assertEqual([path.name for path in (self.root / '_lab').iterdir() if path.name != 'people.yaml'], [], 'no copy is left')
+        return text
+
+    def test_fifteen_people_at_once(self):
+        text = 'groups:\n  - accounting\n  - Računovodstvo 2\npeople:\n  - {name: Šefica, email: boss@example.com, roles: owner}\n' + ''.join(
+            f'  - name: Person {n}\n    email: person{n}@example.com\n    groups: [accounting]\n' for n in range(14))
+        self.assertIn('✓ 15 people are on the list', self.edit(text))
+        data = people.load(self.root)
+        self.assertEqual((len({person['id'] for person in data['people']}), data['people'][5]['roles'], data['people'][0]['name']), (15, ['user'], 'Šefica'))
+        self.assertEqual(people.checked(data), data, 'what is saved is read back the same')
+        self.assertIn('Nothing was changed.', self.edit(None))
+
+    def test_mistakes_are_all_named_and_the_list_stays(self):
+        people.save(self.root, BOTH)
+        before = people.path(self.root).read_text()
+        bad = 'people:\n  - name: Ana\n    email: ana@example\n    roles: [boss]\n    groups: [sales]\n    phone: 1\n'
+        text = ' '.join(self.edit(bad, 'people: [\n', typed=('1', '2')).split())
+        for said in ('Ana: the email address is missing or not correct', 'Ana: the role boss is not known, use user, it, owner', 'Ana: the group sales is not in the list of groups',
+                     'Ana: phone is not known here', 'The list needs an owner', 'is not written correctly', '[1] Correct it [2] Leave the list as it was'):
+            self.assertIn(said, text)
+        self.assertEqual(people.path(self.root).read_text(), before)
+
+    def test_what_is_refused(self):
+        twice = {**BOR, 'name': 'Other', 'email': 'BOR@example.com', 'id': 'p-3'}
+        self.assertEqual(self.problems({**BOTH, 'people': [ANA, BOR, twice]}), ['BOR@example.com is on the list already'])
+        self.assertEqual(self.problems({**BOTH, 'people': [ANA, {**BOR, 'id': 'p-1'}]}), ['Bor Example: this id belongs to somebody else, delete the line'])
+        self.assertEqual(self.problems({'version': 2}), ['This version of the list is not known'])
+        self.assertEqual(self.problems([]), ['The file needs the two parts groups and people'])
+        for wrong in ('text', 5, [5], {'a': {'files': 'all'}}, {'a': {'money': 'view'}}, {'a/b': {}}, {'A': {}, 'a': {}}):
+            self.assertTrue(self.problems({'groups': wrong}), wrong)
+        for wrong in ('text', [5], [None], [{'name': 'x', 'email': 5, 'roles': 5, 'groups': {}}]):
+            self.assertTrue(self.problems({'people': wrong}), wrong)
+        for address in ('a b@example.com', 'a@b', '@example.com', 'a@example.com\nx', 'a@-x.com', 'ana@example.com,bor@example.com'):
+            self.assertIsNotNone(people.email_problem(address), address)
+
+    def test_rights_of_a_group_are_kept(self):
+        data = {'groups': {'accounting': {'files': 'edit', 'passwords': 'view'}}, 'people': [ANA]}
+        people.save(self.root, data)
+        self.assertEqual(people.load(self.root)['groups'], data['groups'])
+
+    def test_a_broken_file_is_no_crash(self):
+        people.path(self.root).write_text('people: [')
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()) as said:
+            command.show()
+        self.assertIn('mlsk people edit', said.getvalue())
+
+    def test_it_is_in_the_backup(self):
+        import backup_inventory
+        self.assertIn('people.yaml', backup_inventory.CONTROL_FILES)
+
+
+class Numbers(Case):
+    def test_more_numbers(self):
+        for typed, wanted in (('3 1', ['1', '3']), ('1,3', ['1', '3']), ('2', ['2']), ('4', ['4'])):
+            with patch('builtins.input', return_value=typed):
+                self.assertEqual(interaction.choices(['1', '2', '3', '4'], alone=('4',)), wanted)
+        for refused in ('5', '1 4', 'a', ''):
+            with patch('builtins.input', side_effect=[refused, '1']), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(interaction.choices(['1', '2', '3', '4'], alone=('4',)), ['1'], refused)
+        with patch('builtins.input', return_value=''):
+            self.assertEqual(interaction.choices(['1'], optional=True), [])
+
+
+if __name__ == '__main__':
+    unittest.main()

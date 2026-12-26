@@ -116,6 +116,21 @@ def choice(valid=None, *, label='Choice', yes_no=False):
             print('  Choose a listed number.')
 
 
+def choices(valid, *, optional=False, alone=()):
+    """Ask for one or more of the listed numbers, with spaces or commas between them. The answer is in the order of the list.
+
+    `alone`: numbers that cannot be combined, such as a pause. With `optional` Enter alone means none of them.
+    """
+    while True:
+        typed = set(_read('  Choice: ').replace(',', ' ').split())
+        if not typed and optional:
+            return []
+        if typed and typed <= set(valid) and (len(typed) == 1 or not typed & set(alone)):
+            return [item for item in valid if item in typed]
+        if typed:
+            print('  Choose listed numbers, for example 1 2.')
+
+
 def confirm(question, answer='Settings are ready, continue'):
     """A manual step: `1`, `y` and `yes` continue; `2`, `n` and `no` pause.
 
