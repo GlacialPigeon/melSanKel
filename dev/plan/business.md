@@ -34,6 +34,7 @@ Potrjene 26. 12. 2026:
 | B20 | Zasebni dostop prek aplikacije Cloudflare One je druga možnost poleg Tailscale, če preizkus P5 uspe. |
 | B21 | Strežnik, ki kaj objavlja, dobi celo ločeno domeno, ne poddomene (razlog v 3.4). |
 | B22 | SFTP je dodaten cilj kopij za napravo na drugi lokaciji. Dostop do te naprave uredi njen lastnik na svoji strani. melSanKel potrebuje samo naslov, vrata, uporabnika, mapo in ključ. Samba ostane za lokalno omrežje in VPN. |
+| B24 | Ena stvar je v eni datoteki, skupna koda ne vpraša po imenu (razdelek 7a). |
 
 ## 2. Vloge in pravice
 
@@ -240,6 +241,25 @@ Zahteva lastnika: obnoviti samo eno storitev, da se novejše spremembe drugih ne
 - Vsa nova vprašanja imajo ključ v `--answers`, skrivnosti v `--secrets`.
 - `mlsk handover`: naslovi, vloge, kaj se kopira in kam, kaj se ne kopira, kdo hrani obnovitveni ključ, postopek ob okvari, kdaj poteče domena. Brez gesel.
 
+## 7a. Zgradba kode (B24)
+
+Pravilo lastnika: ena stvar je v eni datoteki. Sprememba storitve, sistema ali cilja ne sme zahtevati popravkov po drugih datotekah. Skupna koda ne vpraša po imenu (`if slug == ...`), ampak pokliče datoteko, ki to zna.
+
+Stanje 26. 12. 2026: ponudniki domen, cilji kopij in ukazi bota so že ločeni. Razlik med Debianom in Ubuntujem v pogojih skoraj ni, ker so v podatkih. Mešano je še:
+
+| Kaj | Zdaj | Predlog |
+|---|---|---|
+| Nastavitev omrežja (NetworkManager, netplan, ifupdown) | vse v `src/static_ip.py`, 746 vrstic | `src/network_systems/`, ena datoteka na način |
+| Paketi in viri paketov | `apt-get` in `dpkg` v 15 datotekah | `src/systems/apt.py`; skripte kličejo samo namestitev, odstranitev in seznam |
+| Raspberry Pi (pomnilnik vsebnikov, napajanje, toplota) | `kernel_memory.py`, del `watch.py` in `host_checks.py` | `src/boards/raspberry_pi.py` |
+| Posebnosti storitev | okoli 10 pogojev po imenu v `catalogue.py`, `vault_sync.py`, `cli/services.py`, `uninstall.py` | neobvezne funkcije v `src/services/IME.py` |
+| Kanal obvestil | 18 pogojev po kanalu | lastnosti v `src/notifiers/IME.py` |
+
+- Debian, Ubuntu in Raspberry Pi OS ostanejo skupaj v `apt.py`, ker se razlikujejo samo v podatkih (`supported_systems.json`). Ločena datoteka na distribucijo bi isto kodo trikrat ponovila.
+- Nova storitev v svoji datoteki pove vse: vsebnike, podatke za kopijo in obnovo, račune in vloge, obvestila, preverbe, ali se sme objaviti.
+- Pogodbeni test zavrne ime storitve, sistema ali kanala v pogoju zunaj njegove datoteke. Tako se pravilo ohrani samo.
+- Preureditev ne spremeni delovanja ali besedil. Naredi se po delih, vsak del je svoj commit z vsemi testi.
+
 ## 8. Preizkusi pred gradnjo
 
 Tečejo na GitHubu s pravimi vsebniki, na AMD64 in ARM64. Če preizkus ne uspe, se najprej popravi ta načrt.
@@ -269,6 +289,7 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 
 - [x] G1 Preizkusi P1 do P3
 - [x] G2 Ponudnik Cloudflare in izbira ponudnika (`src/providers/cloudflare.py`; pravi žeton in certifikat potrdi naprava)
+- [ ] G2a Preureditev po 7a, pred novimi storitvami
 - [ ] G3 Zapisi DNS, Tailscale kot možnost, novi koraki
 - [ ] G4 Posredovanje pošte
 - [ ] G5 Kopija samo sprememb, cilj SFTP, obnova ene storitve (B23)
