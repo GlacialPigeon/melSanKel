@@ -87,10 +87,14 @@ assert len(module._json('groupfolders:list')) == 4
 assert files('ana', 'private.bin', 'PUT', os.urandom(30_000_000))[0] == 201
 private = files('ana', 'private.bin')[1]
 before = files('ana', 'Računovodstvo/račun.txt', 'PUT', b'second')[0]
-print('INFO  warnings of the settings page:', '; '.join(line.strip() for line in subprocess.run(['docker', 'exec', '-u', '33', 'mlsk-nextcloud', 'php', 'occ', 'setupchecks'], capture_output=True, text=True).stdout.splitlines() if '⚠' in line or '✗' in line)[:1500])
 print('INFO  addresses:', [module.occ('config:system:get', name, allow='').strip() for name in ('overwrite.cli.url', 'overwriteprotocol', 'mail_from_address', 'mail_domain')], request('/login', 'x', 'x')[0])
-sh('docker', 'exec', '-u', '33', 'mlsk-nextcloud', 'php', '-f', 'cron.php')
-print('INFO  background jobs:', module.occ('config:app:get', 'core', 'backgroundjobs_mode').strip())
+for _ in range(40):  # every five minutes, in the container of its own
+    ran = module.occ('config:app:get', 'core', 'lastcron', allow='').strip() if 'lastcron' in module.occ('config:list', 'core') else ''
+    if ran:
+        break
+    time.sleep(10)
+print('INFO  background jobs:', module.occ('config:app:get', 'core', 'backgroundjobs_mode').strip(), '| ran by themselves:', bool(ran))
+assert ran
 print(sh('docker', 'stats', '--no-stream', '--format', 'INFO  memory {{.Name}} {{.MemUsage}}').strip())
 print('INFO  image:', sh('docker', 'image', 'ls', '--format', '{{.Repository}}:{{.Tag}} {{.Size}}', 'nextcloud').split())
 
