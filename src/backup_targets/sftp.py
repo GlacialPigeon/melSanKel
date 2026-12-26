@@ -148,13 +148,16 @@ def connect(last, known, key, attempt):
         finally:
             progress.clear()
     print("  The other device shows this fingerprint:" if len(found) == 1 else "  The other device shows these fingerprints:")
+    blank_line()
     command_block(*(finger if len(found) == 1 else f"{finger} ({kind})" for _, finger, kind in found))
+    blank_line()
     print("  Compare it with the one on that device.")
     _wait(("It is the same", "Cancel"))
     known.write_text("".join(line + "\n" for line, _, _ in found))
     known.chmod(0o600)
     private, public = key
     print(f"  Allow this key on the other device, for the user {user}:")
+    blank_line()
     command_block(public)
     section = _section(host, port, user, private, known)
     while True:

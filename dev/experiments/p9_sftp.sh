@@ -4,11 +4,12 @@
 set -Eeuo pipefail
 here="$(cd "$(dirname "$0")/../.." && pwd)"
 if [ "${1:-}" != inside ]; then
+  trap 'code=$?; [ $code = 0 ] || docker logs --tail 25 p9-open' EXIT
   docker rm -f p9-open p9-nas >/dev/null 2>&1 || true
   docker network create p9 >/dev/null 2>&1 || true
   cat >/tmp/p9-sshd <<'D'
 FROM debian:13
-RUN apt-get update -q && apt-get install -yq openssh-server >/dev/null && mkdir -p /run/sshd && useradd -m -s /bin/bash backup1 && useradd -M -s /usr/sbin/nologin nas && mkdir -p /srv/nas/volume1/backups /home/backup1/.ssh /etc/ssh/keys && chown nas /srv/nas/volume1/backups
+RUN apt-get update -q && apt-get install -yq openssh-server >/dev/null && mkdir -p /run/sshd && useradd -m -s /bin/bash backup1 && useradd -M -s /usr/sbin/nologin nas && usermod -p '*' nas && usermod -p '*' backup1 && mkdir -p /srv/nas/volume1/backups /home/backup1/.ssh /etc/ssh/keys && chown nas /srv/nas/volume1/backups
 RUN printf 'Subsystem sftp internal-sftp\nPasswordAuthentication no\nAuthorizedKeysFile /etc/ssh/keys/%%u\nMatch User nas\n  ChrootDirectory /srv/nas\n  ForceCommand internal-sftp\n' > /etc/ssh/sshd_config && touch /etc/ssh/keys/nas /etc/ssh/keys/backup1
 CMD ["/usr/sbin/sshd","-D","-e","-p","2222"]
 D
