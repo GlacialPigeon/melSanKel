@@ -60,7 +60,7 @@ def cert_check(quiet=False):
         return False
 
 def _provider():
-    """The domain provider plugin chosen at setup (DuckDNS today)."""
+    """The domain provider plugin chosen at setup."""
     return plugins.get('providers',catalogue.PROVIDER)
 
 def _certificate_intro():
@@ -69,6 +69,10 @@ def _certificate_intro():
     print()
     print('  '+_provider().token_help())
     web_address(_provider().SITE)
+    steps=getattr(_provider(),'token_steps',None)
+    if steps:
+        blank_line()
+        for line in steps():print(line)
 
 CONTACT_REJECTION_MARKERS=('invalidcontact','invalid contact','contact email','invalid email','unable to register an account',
                            'error creating new account','forbidden domain')
@@ -195,11 +199,14 @@ def domain_cert():
     while True:
         token=ask(_provider().TOKEN_LABEL,secret=True,key=key,check=lambda v:'a token without line breaks is required.' if '\n' in v or '\r' in v else None)
         print()
+        check=getattr(_provider(),'token_problem',None)
+        problem=check(token,catalogue.DOMAIN) if check else ''
         try:
-            if _issue(client,token):return
+            if not problem and _issue(client,token):return
         finally:
             token=''
-        _say_reason()
+        if problem:_status('',problem,'error')
+        else:_say_reason()
         print('\n  [1] Enter the token again\n  [2] Pause installation\n')
         if interaction.choice(('1','2'))=='2':raise interaction.Paused()
         print()

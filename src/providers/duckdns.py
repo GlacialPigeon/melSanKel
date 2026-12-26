@@ -6,6 +6,7 @@ import re
 
 ID = "duckdns"
 LABEL = "DuckDNS"
+NOTE = "A free name such as mylab.duckdns.org."
 DOMAIN_EXAMPLE = "mylab.duckdns.org"
 TOKEN_LABEL = "DuckDNS token"
 SITE = "https://www.duckdns.org"

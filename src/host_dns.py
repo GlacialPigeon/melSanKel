@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Add/update only our managed entries in the host's hosts file.
 
-The host must resolve its configured DuckDNS domain even when its default resolver is the
+The host must resolve its configured domain even when its default resolver is the
 router or an external DNS. This avoids pointing the host's own resolver at
 Pi-hole (which would break DNS whenever Docker/Pi-hole is down).
 """

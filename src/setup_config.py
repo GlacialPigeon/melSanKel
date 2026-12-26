@@ -881,7 +881,8 @@ def _choose_provider(progress):
     if len(providers) == 1:
         return providers[0]
     labels = [p.LABEL for p in providers]
-    choice = progress.menu("provider", labels, "Which service holds your domain name?", values=[p.ID for p in providers])
+    choice = progress.menu("provider", labels, "Which service holds your domain name?",
+                           [getattr(p, "NOTE", "") for p in providers], values=[p.ID for p in providers])
     return providers[int(choice) - 1]
 
 

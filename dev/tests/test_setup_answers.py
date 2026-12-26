@@ -50,7 +50,7 @@ class SetupWithAnswers(unittest.TestCase):
         os.environ.pop(answers.ENV_SAVE, None)
 
     def test_answers_replace_typing_and_staging_is_saved(self):
-        answers.install(answers.Store({"domain": "lab.duckdns.org", "stable_ip": "installer", "channel": "both",
+        answers.install(answers.Store({"provider": "duckdns", "domain": "lab.duckdns.org", "stable_ip": "installer", "channel": "both",
                                        "images": "latest", "tls": "staging"}))
         with tempfile.TemporaryDirectory() as tmp:
             config = run_setup(Path(tmp) / "private/config.toml")  # no input: asking would fail
@@ -61,20 +61,20 @@ class SetupWithAnswers(unittest.TestCase):
             self.assertEqual(s.load(Path(tmp) / "private/config.toml"), config)
 
     def test_a_partial_file_asks_the_rest(self):
-        answers.install(answers.Store({"domain": "lab.duckdns.org", "channel": "ntfy"}))
+        answers.install(answers.Store({"provider": "duckdns", "domain": "lab.duckdns.org", "channel": "ntfy"}))
         with tempfile.TemporaryDirectory() as tmp:
             config = run_setup(Path(tmp) / "private/config.toml", typed=["1", "1"])  # server address, versions
             self.assertEqual((config["network"]["stable_ip"], config["images"]["mode"]), ("router", "verified"))
 
     def test_a_wrong_domain_stops_with_the_key(self):
-        answers.install(answers.Store({"domain": "example.com"}))
+        answers.install(answers.Store({"provider": "duckdns", "domain": "example.com"}))
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(answers.AnswerError) as error:
                 run_setup(Path(tmp) / "private/config.toml")
             self.assertIn("domain:", str(error.exception))
 
     def test_default_tls_is_production(self):
-        answers.install(answers.Store({"domain": "lab.duckdns.org", "stable_ip": "router", "channel": "ntfy", "images": "verified"}))
+        answers.install(answers.Store({"provider": "duckdns", "domain": "lab.duckdns.org", "stable_ip": "router", "channel": "ntfy", "images": "verified"}))
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(run_setup(Path(tmp) / "private/config.toml")["tls"]["mode"], "production")
 
@@ -82,9 +82,9 @@ class SetupWithAnswers(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             saved = Path(tmp) / "used.yaml"
             os.environ[answers.ENV_SAVE] = str(saved)
-            first = run_setup(Path(tmp) / "one/config.toml", typed=["lab.duckdns.org", "2", "", "3", "2"])
+            first = run_setup(Path(tmp) / "one/config.toml", typed=["2", "lab.duckdns.org", "2", "", "3", "2"])
             replay = answers.load_answers(saved)
-            self.assertEqual(replay["domain"], "lab.duckdns.org")
+            self.assertEqual((replay["provider"], replay["domain"]), ("duckdns", "lab.duckdns.org"))
             self.assertEqual((replay["stable_ip"], replay["channel"], replay["images"]), ("installer", "both", "latest"))
             os.environ.pop(answers.ENV_SAVE)
             answers.install(answers.Store(replay))

@@ -78,7 +78,7 @@ class LoaderTests(unittest.TestCase):
             plugins.load("nothing")
 
     def test_get_unknown_id_lists_the_available_ones(self):
-        with self.assertRaisesRegex(plugins.PluginError, "available: duckdns"):
+        with self.assertRaisesRegex(plugins.PluginError, "available: .*duckdns"):
             plugins.get("providers", "nope")
 
     def test_real_provider_is_found(self):

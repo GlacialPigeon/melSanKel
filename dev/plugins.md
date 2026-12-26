@@ -20,7 +20,7 @@ installer copy the folders to the installed `mlsk`.
 
 | Folder | What it is | State |
 |---|---|---|
-| `src/providers/` | Domain provider: how a domain is checked and how the HTTPS certificate is proven | in use (DuckDNS) |
+| `src/providers/` | Domain provider: how a domain is checked and how the HTTPS certificate is proven | in use (Cloudflare, DuckDNS) |
 | `src/services/` | Core service: its Compose project | in use (the 10 core services) |
 | `src/notifiers/` | Notification channel | in use (ntfy, Telegram) |
 | `src/backup_targets/` | Backup destination besides the local folder (rclone) | in use (Samba) |
@@ -165,6 +165,10 @@ Names the file must declare:
 | `token_help()` | function | One sentence that says where the token is. `SITE` is shown on the line below it |
 | `npm_certificate_meta(token)` | function | The `meta` of the Nginx Proxy Manager certificate request. The token appears only in `dns_provider_credentials` |
 | `redact(text)` | function | The text without the token |
+| `NOTE` | text, optional | One sentence below its name where the person chooses the provider |
+| `HOME` | text, optional | The page for the link on the Homepage, default is `SITE` |
+| `token_steps()` | function, optional | Lines below `SITE`: how to make the token |
+| `token_problem(token, domain)` | function, optional | Why the token cannot be used, asked before the certificate is requested; an empty text when it can or when nobody answers. It only reads |
 | `failure_reason(text, domain)` | function, optional | One sentence when the messages of a failed request say that the provider refused, for example a wrong token; otherwise an empty text |
 
 With one provider the wizard does not ask which one. With several it asks once and stores the `ID`.

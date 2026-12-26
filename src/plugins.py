@@ -44,6 +44,10 @@ INTERFACES: dict[str, dict] = {
             "redact": callable,        # (text) -> text without the token
         },
         "optional": {
+            "NOTE": str,               # one sentence below its name, where the person chooses the provider
+            "HOME": str,               # page for the link on the Homepage, default is SITE
+            "token_steps": callable,   # () -> list of text lines below SITE: how to make the token
+            "token_problem": callable,  # (token, domain) -> why it cannot be used, asked before the certificate, or ''
             "failure_reason": callable,  # (text, domain) -> one sentence when the provider itself refused, or ''
         },
     },

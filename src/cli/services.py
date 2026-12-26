@@ -118,7 +118,7 @@ def bootstrap_core():
     global CORE_BOOTSTRAPPING
     base.require_root();base.network()
     client=proxy.Npm();client.authenticate()
-    if not proxy.existing_wildcard(client):raise RuntimeError('Complete DuckDNS certificate setup first.')
+    if not proxy.existing_wildcard(client):raise RuntimeError('Complete the certificate setup first.')
     CORE_BOOTSTRAPPING=True
     try:
         with base.service_list('Starting services'):

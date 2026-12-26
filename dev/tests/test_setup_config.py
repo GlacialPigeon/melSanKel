@@ -139,7 +139,7 @@ print("CONFIG TEST OK: TOML roundtrip, permissions, symlink, validation, sudo")
 from copy import deepcopy
 import dhcp_probe
 dhcp_probe._PRESENT['eth0']=True
-answers=['resume-test.duckdns.org','2','','3','2']  # domain, server address (installer, the current one), notifications (both), versions (latest)
+answers=['2','resume-test.duckdns.org','2','','3','2']  # provider (DuckDNS), domain, server address (installer, the current one), notifications (both), versions (latest)
 found={'system':example()['system'],'network':example()['network'],'diagnostics':{'model':'Raspberry Pi 4'},
        'support':{'status':'supported','family':'debian','codename':'trixie','label':'Debian GNU/Linux 13 (trixie)','found':'Debian 13 on arm64','architecture':'arm64'}}
 for completed in range(1,len(answers)):
@@ -157,7 +157,7 @@ for completed in range(1,len(answers)):
             assert set(json.loads(draft.read_text())['answers'])<=s._InitialSetupProgress.KEYS
             with patch('builtins.input',side_effect=answers[completed:]):cfg=s.setup(target)
             assert disk.call_count==1,'Completed disk selection was repeated'
-        assert cfg['domain']['name']==answers[0] and 'email' not in cfg['domain'] and cfg['network']['stable_ip']=='installer'
+        assert cfg['domain']=={'name':answers[1],'provider':'duckdns'} and 'email' not in cfg['domain'] and cfg['network']['stable_ip']=='installer'
         assert cfg['notifications']['channel']=='both' and cfg['images']['mode']=='latest' and 'installation' not in cfg and 'dashboard' not in cfg
         assert s.load(target)==cfg and not draft.exists()
 

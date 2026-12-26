@@ -56,7 +56,7 @@ help_topic() {
       help_row 'bash install.sh --plan --answers FILE' 'Shows what would change, changes nothing'
       help_row 'bash install.sh --save-answers FILE' 'Writes the answers of this run, no secrets'
       [[ "${2:-}" == all ]] || printf '%s\n' '# EXAMPLE' \
-        '  answers.yaml' '    version: 1' '    domain: mylab.duckdns.org' '    stable_ip: router' '    channel: both' '    images: latest' '' \
+        '  answers.yaml' '    version: 1' '    provider: duckdns' '    domain: mylab.duckdns.org' '    stable_ip: router' '    channel: both' '    images: latest' '' \
         '  secrets.yaml (only you may read it: chmod 600 secrets.yaml)' '    version: 1' '    domain_token: YOUR-TOKEN' '' \
         'What is not in the files is asked in the terminal.' \
         'Everything you can write in them (close with q):' '' '> less docs/answers.md' ;;

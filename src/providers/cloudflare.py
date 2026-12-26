@@ -1,0 +1,113 @@
+"""Cloudflare: an own domain whose DNS is at Cloudflare, certificate proof through the DNS-01 challenge.
+
+This file is everything melSanKel knows about Cloudflare. The token is checked as soon as it is entered, only by reading."""
+import json
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+
+ID = "cloudflare"
+LABEL = "Cloudflare"
+NOTE = "Your own domain. Needed if you want to reach services from outside without a VPN."
+DOMAIN_EXAMPLE = "example.com"
+TOKEN_LABEL = "Cloudflare API token"
+SITE = "https://dash.cloudflare.com/profile/api-tokens"
+HOME = "https://dash.cloudflare.com"
+API = "https://api.cloudflare.com/client/v4"
+_LABEL_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+# Names that never exist in the public DNS, so there is no certificate for them, and names that belong to another provider.
+_NOT_PUBLIC = {"test", "invalid", "example", "localhost", "local", "lan", "home", "internal", "arpa", "onion"}
+_OF_OTHERS = (".duckdns.org",)
+_TOKEN_IN_TEXT = re.compile(r"dns_cloudflare_api_token\s*=\s*\S+")
+_REFUSED = re.compile(r"Invalid access token|Invalid API Token|Invalid request headers|Authentication error|valid Cloudflare API credentials", re.IGNORECASE)
+_NO_ZONE = re.compile(r"Unable to determine zone_id", re.IGNORECASE)
+
+NOT_ACCEPTED = "Cloudflare did not accept this token. Copy it again or create a new one."
+
+
+def domain_ok(name: str) -> bool:
+    parts = name.split(".")
+    return (len(name) <= 200 and len(parts) >= 2 and all(_LABEL_RE.fullmatch(part) for part in parts)
+            and not parts[-1].isdigit() and parts[-1] not in _NOT_PUBLIC and not name.endswith(_OF_OTHERS))
+
+
+def domain_help() -> list[str]:
+    return [f"  Enter the domain that Cloudflare shows as Active, for example {DOMAIN_EXAMPLE}.",
+            "  Use a domain that has no website or mail yet. This server answers for all of its names."]
+
+
+def domain_prompt() -> str:
+    return "  Domain in Cloudflare"
+
+
+def domain_error() -> str:
+    return f"Use a domain of your own that is in Cloudflare, for example {DOMAIN_EXAMPLE}."
+
+
+def token_help() -> str:
+    """Where the token is; the address of the site follows on the next line."""
+    return "Create a token for this domain in Cloudflare:"
+
+
+def token_steps() -> list[str]:
+    return ['  1. Choose Create Token, then the template "Edit zone DNS"',
+            "  2. Under Zone Resources choose only your domain",
+            "  3. Create the token and copy it. Cloudflare shows it only once."]
+
+
+def _ask(path: str, token: str, opener) -> tuple[int, dict]:
+    request = urllib.request.Request(API + path, headers={"Authorization": "Bearer " + token, "Accept": "application/json", "User-Agent": "melSanKel"})
+    try:
+        with opener(request, timeout=20) as answer:
+            return answer.status, json.load(answer)
+    except urllib.error.HTTPError as error:
+        return error.code, {}
+
+
+def token_problem(token: str, domain: str, opener=urllib.request.urlopen) -> str:
+    """Why this token cannot be used for the domain, or ''. Without an answer from Cloudflare nothing is claimed: the request
+    of the certificate decides then."""
+    wrong_domain = f"This token cannot change {domain}. Create one for this domain."
+    try:
+        token.encode("latin-1")
+        if not re.fullmatch(r"\S+", token):
+            return NOT_ACCEPTED
+        parts = domain.split(".")
+        for start in range(len(parts) - 1):  # the server can also have a name below the domain, for example lab.example.com
+            zone = ".".join(parts[start:])
+            status, answer = _ask("/zones?" + urllib.parse.urlencode({"name": zone}), token, opener)
+            if status in (400, 401, 403):
+                return NOT_ACCEPTED
+            if status != 200:
+                return ""
+            found = answer.get("result") or []
+            if not found:
+                continue
+            if found[0].get("status") != "active":
+                return f"{zone} is not active in Cloudflare yet. Check the nameservers at your registrar."
+            status, _ = _ask(f"/zones/{found[0]['id']}/dns_records?per_page=5", token, opener)
+            return wrong_domain if status in (401, 403) else ""
+        return wrong_domain
+    except UnicodeError:
+        return NOT_ACCEPTED
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ""
+
+
+def npm_certificate_meta(token: str) -> dict:
+    """The `meta` part of the NPM certificate request. The token only lives in this value."""
+    return {"dns_challenge": True, "dns_provider": "cloudflare",
+            "dns_provider_credentials": "dns_cloudflare_api_token=" + token + "\n",
+            "propagation_seconds": 30, "key_type": "rsa"}
+
+
+def failure_reason(text: str, domain: str) -> str:
+    """What certbot-dns-cloudflare says when Cloudflare refused the token, or when the token does not reach the domain."""
+    if _REFUSED.search(text):
+        return NOT_ACCEPTED
+    return f"This token cannot change {domain}. Create one for this domain." if _NO_ZONE.search(text) else ""
+
+
+def redact(text: str) -> str:
+    return _TOKEN_IN_TEXT.sub("dns_cloudflare_api_token=***", text)

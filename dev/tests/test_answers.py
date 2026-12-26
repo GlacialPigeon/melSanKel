@@ -113,7 +113,7 @@ class Files(unittest.TestCase):
         text = out.getvalue()
         self.assertIn('domain_token', text)
         self.assertNotIn('topsecret', text)
-        self.assertIn('  You will still be asked:\n    storage    where Docker keeps its data\n    domain     your domain\n', text)
+        self.assertIn('  You will still be asked:\n    storage    where Docker keeps its data\n    provider   which service holds your domain name\n    domain     your domain\n', text)
         self.assertNotIn('channel', text)
         self.assertIn('zzz: there is no such setting', ' '.join(err.getvalue().split()))
 

@@ -427,8 +427,8 @@ def record(key, value):
 # --- `bash install.sh --check` and `--plan` -----------------------------------------------------
 
 # The questions of the first setup that are always asked, in the order they are asked. Others are asked only
-# when needed: interface, host_ip, gateway (not detected), provider (more than one), storage_disk (external disk).
-SETUP_KEYS = {'storage': 'where Docker keeps its data', 'domain': 'your domain', 'stable_ip': 'how the server keeps its address',
+# when needed: interface, host_ip, gateway (not detected), storage_disk (external disk).
+SETUP_KEYS = {'storage': 'where Docker keeps its data', 'provider': 'which service holds your domain name', 'domain': 'your domain', 'stable_ip': 'how the server keeps its address',
               'channel': 'where your messages go', 'images': 'which versions of the services', 'start': 'whether the installation starts at once'}
 
 

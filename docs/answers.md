@@ -25,6 +25,7 @@ supported), because PyYAML is installed only after the first questions.
 
 ```yaml
 version: 1
+provider: duckdns
 domain: mylab.duckdns.org
 stable_ip: router
 channel: both
@@ -42,7 +43,7 @@ start: yes
 | `interface` | text | Network interface, when it cannot be detected |
 | `host_ip` | text | Server IPv4, when it cannot be detected |
 | `gateway` | text | Default gateway IPv4, when it cannot be detected |
-| `provider` | duckdns | Domain provider |
+| `provider` | cloudflare, duckdns | Domain provider |
 | `domain` | text | Domain name of the provider |
 | `stable_ip` | router, installer | Who keeps the server address |
 | `static_ip` | text | The address melSanKel sets, with `stable_ip: installer` (default: the current one) |
@@ -61,8 +62,7 @@ start: yes
 | `backup_limit_<destination>` | number | Maximum space of a destination in GiB, 0 means no limit (destination: samba) |
 
 `storage_disk` names one disk of the list that melSanKel shows (its `/dev/disk/by-id/...`, its device path or its
-UUID). `interface`, `host_ip` and `gateway` are asked only when they cannot be detected, `provider` only when
-there is more than one domain provider.
+UUID). `interface`, `host_ip` and `gateway` are asked only when they cannot be detected.
 
 ## Disks that are formatted
 
