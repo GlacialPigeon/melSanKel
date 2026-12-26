@@ -320,6 +320,22 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 
 Odloženo: spletna stran za pregled in urejanje pravic, SSO, urejanje dokumentov v brskalniku, Cloudflare Access pred objavljenimi storitvami.
 
+## 9a. Več strežnikov (ideja, še ni potrjeno)
+
+Možnost mora obstajati, podrobnosti se še dogovorijo. Na vrsto pride po G9. Do takrat nova koda ne sme predpostavljati, da je na svetu en sam strežnik ali da ima podjetje samo enega.
+
+Predlog:
+- Vsak strežnik je samostojen. Skupni pregled je na strežniku upravljavca; če odpove, strežniki pri strankah delajo naprej.
+- Strežniki stanje pošiljajo sami navzven (`mlsk watch`), brez odprtih vrat. Prikaz in alarm ob tišini: Uptime Kuma (push), brez nove aplikacije.
+- Pošiljajo se samo stanja (storitve, kopije, disk, posodobitve, različica), nikoli gesla, imena ali datoteke. Stranka to ve.
+- Upravljanje po strežnikih prek SSH in zasebnega dostopa. Brez ukazov iz pregleda, ker bi vdor v en strežnik odprl vse.
+- Vsako podjetje ima svojo domeno, račun Cloudflare, gesla in obnovitveni ključ.
+
+Odprto:
+- Dva strežnika v istem podjetju: dve lokaciji, razdelitev dela ali rezerva?
+- Njuna imena: dve domeni ali poddomena. Zapis `*.DOMAIN` in Pi-hole zdaj vodita vsa imena domene na en strežnik, brezplačni certifikat Cloudflare pa globljih imen ne pokrije.
+- Kako je dosegljiv naslov, na katerega se pošilja stanje (objava samo ene poti prek tunela).
+
 ## 10. Kaj lastnik pripravi
 
 1. Domeno in brezplačen račun Cloudflare z vklopljeno 2FA. Domena v Cloudflare je `Active`.
