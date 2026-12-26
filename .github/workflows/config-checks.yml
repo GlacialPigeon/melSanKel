@@ -1,6 +1,6 @@
 name: Installer and recovery checks
-# A push runs one job (`quick`), also on main, so that a private repository does not use up its minutes. Everything runs on
-# pull requests and by hand: gh workflow run config-checks.yml --ref main
+# Everything runs on main, on pull requests and by hand (gh workflow run config-checks.yml --ref main). A push to another
+# branch runs one job (`quick`).
 on:
   pull_request:
   workflow_dispatch:
@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   quick:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -43,7 +43,7 @@ jobs:
   # Both architectures on real runners (10.3, R13). The offline tests use stubs for the host, so they run the same
   # on AMD64 and on ARM64; the installation itself is tested on real computers.
   offline-regression:
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
@@ -70,7 +70,7 @@ jobs:
 
   # The code must run on the Python of the oldest supported system (3.13, Debian 13) and on the newest Python.
   python-versions:
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -92,11 +92,10 @@ jobs:
         run: bash install.sh test
 
   # The supported releases (11.3) in a clean container: the tests and the detection of the system run on them.
-  # Not required: a container has no init system and no hardware, so a failure here is looked at, not blocking.
+  # A container has no init system and no hardware: the installation itself is tested on real devices.
   supported-systems:
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -106,9 +105,21 @@ jobs:
       - name: Install tools
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install --yes git sudo bash python3 python3-yaml gnupg nodejs age rclone iproute2 ca-certificates e2fsprogs
+          DEBIAN_FRONTEND=noninteractive apt-get install --yes git sudo bash python3 python3-yaml gnupg nodejs age rclone iproute2 ca-certificates e2fsprogs curl
       - uses: actions/checkout@v4
       - name: Which system is this
         run: python3 src/os_support.py check && python3 src/os_support.py source repository
+      # The tests let the real `docker compose config` read the files; that needs no Docker service. The source and the key are
+      # the ones of the installation (scripts/system.sh).
+      - name: Install Docker Compose
+        run: |
+          install -d -m 0755 /etc/apt/keyrings
+          . /etc/os-release
+          curl -fsSL --retry 3 "https://download.docker.com/linux/$ID/gpg" -o /etc/apt/keyrings/docker.asc
+          python3 src/os_support.py verify-key docker /etc/apt/keyrings/docker.asc
+          printf 'Types: deb\nURIs: https://download.docker.com/linux/%s\nSuites: %s\nComponents: stable\nSigned-By: /etc/apt/keyrings/docker.asc\n' "$ID" "$VERSION_CODENAME" >/etc/apt/sources.list.d/docker.sources
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends docker-ce-cli docker-compose-plugin
+          docker compose version
       - name: Installer and recovery regression tests
         run: bash install.sh test

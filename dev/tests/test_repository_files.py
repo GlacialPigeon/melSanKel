@@ -47,16 +47,14 @@ class RepositoryFiles(unittest.TestCase):
         bug = yaml.safe_load((ROOT / '.github/ISSUE_TEMPLATE/bug_report.yml').read_text())
         self.assertIn('version', [item.get('id') for item in bug['body']])
 
-    def test_a_push_runs_only_the_quick_job(self):
-        """A private repository has few minutes: the full checks run on pull requests and by hand."""
+    def test_everything_runs_on_main_and_one_job_on_other_branches(self):
         checks, lint = ((ROOT / '.github/workflows' / name).read_text() for name in ('config-checks.yml', 'lint.yml'))
-        self.assertIn("  quick:\n    if: github.event_name == 'push'\n", checks)
-        self.assertEqual(checks.count("if: github.event_name != 'push'\n"), 3)
-        self.assertIn('      - main\n', checks)
-        self.assertNotIn('push:', lint)
+        self.assertIn("  quick:\n    if: github.event_name == 'push' && github.ref != 'refs/heads/main'\n", checks)
+        self.assertEqual(checks.count("if: github.event_name != 'push' || github.ref == 'refs/heads/main'\n"), 3)
+        self.assertNotIn('continue-on-error', checks)
         for text in (checks, lint):
-            self.assertIn('pull_request:', text)
-            self.assertIn('workflow_dispatch:', text)
+            for part in ('      - main\n', 'pull_request:', 'workflow_dispatch:'):
+                self.assertIn(part, text)
 
     def test_the_licence(self):
         self.assertTrue((ROOT / 'LICENSE').read_text().startswith('MIT License'))

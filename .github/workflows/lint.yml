@@ -1,9 +1,18 @@
 name: Static checks
 
-# After a push the job `quick` of config-checks.yml does the same.
+# On other branches the job `quick` of config-checks.yml does the same.
 on:
   pull_request:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'docs/**'
+      - 'dev/device-tests/**'
+      - 'dev/plan/**'
+      - 'dev/*.md'
+      - 'README.md'
 
 permissions:
   contents: read
