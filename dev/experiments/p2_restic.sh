@@ -6,7 +6,7 @@ pass() { echo "PASS  $*"; }
 user="$(id -un)"; secret="$(openssl rand -hex 12)"
 mkdir -p share sftp data; export RCLONE_CONFIG="$work/rclone.conf" RESTIC_PASSWORD; RESTIC_PASSWORD="$(openssl rand -hex 24)"
 export RESTIC_CACHE_DIR="$work/cache"
-trap 'sudo pkill -F "$work/sshd.pid" 2>/dev/null || true; docker rm -f p2-smb >/dev/null 2>&1 || true' EXIT
+trap 'code=$?; [ $code = 0 ] || sudo tail -5 "$work/sshd.log" || true; sudo pkill -F "$work/sshd.pid" 2>/dev/null || true; docker rm -f p2-smb >/dev/null 2>&1 || true; exit $code' EXIT
 restic version; rclone version | head -1
 
 start_smb() { sudo tee /etc/samba/smb.conf >/dev/null <<CONF
@@ -32,11 +32,12 @@ HostKey $work/host
 AuthorizedKeysFile $work/authorized
 PasswordAuthentication no
 StrictModes no
+UsePAM yes
 PidFile $work/sshd.pid
 Subsystem sftp internal-sftp
 ForceCommand internal-sftp
 CONF
-sudo mkdir -p /run/sshd; sudo /usr/sbin/sshd -f "$work/sshd.conf"
+sudo mkdir -p /run/sshd; sudo /usr/sbin/sshd -f "$work/sshd.conf" -E "$work/sshd.log"
 echo "[127.0.0.1]:2222 $(cut -d' ' -f1,2 host.pub)" > known
 rclone config create nas sftp host=127.0.0.1 port=2222 user="$user" key_file="$work/client" known_hosts_file="$work/known" shell_type=none >/dev/null
 
