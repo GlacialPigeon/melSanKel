@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
-        name: [p1_vaultwarden, p2_restic, p3_nextcloud]
+        name: [p1_vaultwarden, p2_restic, p3_nextcloud, p4_cloudflare]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
@@ -29,7 +29,7 @@ jobs:
           python3 -m pip install --disable-pip-version-check --break-system-packages cryptography
           sudo npm install --global --silent @bitwarden/cli
       - name: Tools for the copies
-        if: matrix.name != 'p1_vaultwarden'
+        if: matrix.name == 'p2_restic' || matrix.name == 'p3_nextcloud'
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq restic rclone samba openssh-server
