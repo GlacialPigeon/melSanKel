@@ -63,7 +63,13 @@ python3 "$here/p8_mail.py" write "$work/stacks"
 docker network create mlsk_lab >/dev/null; docker network connect mlsk_lab p8-postfix
 printf 'services:\n  app:\n    volumes: ["%s:/certs:ro"]\n    environment: {SSL_CERT_FILE: /certs/tls.crt}\n' "$work" >stacks/mailpit/compose.override.yaml
 sudo chown -R "$(id -u)" stacks; chmod -R a+rwX stacks/mailpit/data
-(cd stacks/mailpit && docker compose -f compose.yaml -f compose.override.yaml up -d --wait 2>&1 | tail -1)
+docker image inspect axllent/mailpit:latest -f '{{json .Config.Healthcheck}}'
+for round in 1 2 3 4 5 6; do
+  (cd stacks/mailpit && docker compose -f compose.yaml -f compose.override.yaml up -d --wait --force-recreate 2>&1 | tail -1) && state=ok || state=failed
+  echo "INFO  start $round: $state"
+  [ "$state" = ok ] || { docker inspect mlsk-mailpit -f '{{json .State}}' | cut -c1-1500; docker logs mlsk-mailpit 2>&1 | tail -8; ls -la stacks/mailpit stacks/mailpit/data; }
+done
+[ "$state" = ok ]
 port="$(docker port mlsk-mailpit 1025/tcp | head -1 | sed 's/.*://')"
 docker exec mlsk-mailpit printenv MP_SMTP_RELAY_MATCHING
 send2() { python3 -c "
