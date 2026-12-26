@@ -11,7 +11,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 5 -keyout tls.key -out tls.crt -
 chmod 644 tls.key tls.crt
 docker run -d --name p8-sink --network p8 -p 127.0.0.1:8026:8025 axllent/mailpit:latest >/dev/null
 docker run -d --name p8-postfix --network p8 -p 127.0.0.1:5587:587 -v "$work:/certs:ro" -e RELAYHOST='[p8-sink]:1025' -e SMTPD_SASL_USERS='sender@example.com:only-for-this-test' \
-  -e ALLOWED_SENDER_DOMAINS='example.com' -e POSTFIX_smtpd_tls_cert_file=/certs/tls.crt -e POSTFIX_smtpd_tls_key_file=/certs/tls.key -e POSTFIX_smtpd_tls_security_level=may \
+  -e ALLOW_EMPTY_SENDER_DOMAINS=true -e POSTFIX_smtpd_sender_restrictions='check_sender_access inline:{example.com=OK}, reject' -e POSTFIX_smtpd_recipient_restrictions='permit_sasl_authenticated, reject' -e POSTFIX_smtpd_tls_cert_file=/certs/tls.crt -e POSTFIX_smtpd_tls_key_file=/certs/tls.key -e POSTFIX_smtpd_tls_security_level=may \
   -e POSTFIX_smtp_tls_security_level=none -e POSTFIX_mynetworks=127.0.0.0/8 boky/postfix:latest >/dev/null
 settings() { printf '%s\n' "MP_SMTP_RELAY_HOST=$1" MP_SMTP_RELAY_PORT=587 MP_SMTP_RELAY_STARTTLS=true MP_SMTP_RELAY_TLS=false MP_SMTP_RELAY_AUTH=plain MP_SMTP_RELAY_USERNAME=sender@example.com \
   "MP_SMTP_RELAY_PASSWORD=$2" 'MP_SMTP_RELAY_MATCHING=(?i)^(ana@example\.org|bor\+x@example\.org)$' "MP_SMTP_RELAY_FWD_SMTP_ERRORS=$3" SSL_CERT_FILE=/certs/tls.crt MP_SMTP_RELAY_ALL=false; }
