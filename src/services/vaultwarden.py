@@ -10,6 +10,7 @@ HOMEPAGE = ('Passwords & mail', 'vaultwarden', 'Passwords', 6)
 EXPECTED_STATUS = (200,)
 RESTART_ORDER = 4
 STEP = 'core'
+MAIL_SENDER = 'SMTP_FROM'
 FROM_OUTSIDE = 'Turn on two-step login in Vaultwarden first: Settings > Security > Two-step login'
 HOSTNAME='vault'  # first part of the address; the domain follows
 TRASH_DAYS='30'  # what lies in the trash longer is deleted for good, the same as at Bitwarden; without it the trash is never emptied

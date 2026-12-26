@@ -3,7 +3,8 @@
 # Which recipients leave, what the sender looks like, what happens when the mail server is down, refuses the password or the sender, and
 # whether Mailpit starts with empty relay settings (mail not turned on).
 set -Eeuo pipefail
-work="$(mktemp -d)"; cd "$work"
+here="$(cd "$(dirname "$0")" && pwd)"
+work="$(mktemp -d)"; chmod 755 "$work"; cd "$work"
 trap 'code=$?; [ $code = 0 ] || { docker logs --tail 40 p8-postfix; docker logs --tail 30 p8-mailpit; }; docker rm -f p8-postfix p8-mailpit p8-sink p8-empty >/dev/null 2>&1 || true; exit $code' EXIT
 ok() { echo "OK    $*"; }
 docker network create p8 >/dev/null
@@ -54,13 +55,20 @@ for forward in false true; do
   mailpit p8-postfix only-for-this-test "$forward"; echo -n 'INFO  sender refused: '; send noreply@other.example ana@example.org; echo "INFO  kept: $(count 8025)"; docker logs p8-mailpit 2>&1 | tail -2
   mailpit nowhere.invalid only-for-this-test "$forward"; echo -n 'INFO  no server: '; send noreply@example.com ana@example.org stranger@example.org; echo "INFO  kept: $(count 8025)"; docker logs p8-mailpit 2>&1 | tail -2
 done
-SSL_CERT_FILE="$work/tls.crt" python3 - <<'PY'
-import smtplib, ssl
-def attempt(name, password, sender):
-    try:
-        with smtplib.SMTP('localhost', 5587, timeout=20) as s:
-            s.starttls(context=ssl.create_default_context()); s.ehlo(); print('INFO ', name, s.esmtp_features.get('auth'))
-            s.login('sender@example.com', password); print('INFO ', s.sendmail(sender, ['ana@example.org'], 'Subject: x\n\nx'))
-    except (smtplib.SMTPException, OSError) as e: print('INFO ', name, type(e).__name__, str(e)[:200])
-attempt('right', 'only-for-this-test', 'noreply@example.com'); attempt('password', 'wrong', 'noreply@example.com'); attempt('sender', 'only-for-this-test', 'noreply@other.example')
-PY
+echo 'INFO  the same with melSanKel'; clear_all
+SSL_CERT_FILE="$work/tls.crt" python3 "$here/p8_mail.py" try
+arrived 1; [ "$(count 8026)" = 1 ]; ok 'only the right settings send the test message'; clear_all
+docker rm -f p8-mailpit >/dev/null
+python3 "$here/p8_mail.py" write "$work/stacks"
+docker network create mlsk_lab >/dev/null; docker network connect mlsk_lab p8-postfix
+printf 'services:\n  app:\n    volumes: ["%s:/certs:ro"]\n    environment: {SSL_CERT_FILE: /certs/tls.crt}\n' "$work" >stacks/mailpit/compose.override.yaml
+sudo chown -R "$(id -u)" stacks; chmod -R a+rwX stacks/mailpit/data
+(cd stacks/mailpit && docker compose -f compose.yaml -f compose.override.yaml up -d --wait 2>&1 | tail -1)
+port="$(docker port mlsk-mailpit 1025/tcp | head -1 | sed 's/.*://')"
+docker exec mlsk-mailpit printenv MP_SMTP_RELAY_MATCHING
+send2() { python3 -c "
+import smtplib,sys
+with smtplib.SMTP('127.0.0.1', $port) as s: print(s.sendmail('noreply@example.com', sys.argv[1:], 'From: noreply@example.com\r\nSubject: p8\r\n\r\nx'))" "$@"; }
+send2 ana@example.org stranger@example.org; arrived 1; send2 "O'dd\$1@example.org"; arrived 2; send2 stranger@example.org; sleep 4
+[ "$(count 8026)" = 2 ]; ok 'the files that melSanKel writes: the people on the list get their mail, nobody else'
+docker rm -f mlsk-mailpit >/dev/null

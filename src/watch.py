@@ -24,6 +24,7 @@ from pathlib import Path
 
 import certificates
 import channels
+import mail_relay
 import raspberry_pi
 import watch_settings
 from terminal_format import format_age, format_time
@@ -68,6 +69,7 @@ TEXT = {
     'signups': ('Vaultwarden still accepts new accounts', 'Vaultwarden still accepts new accounts', 'Vaultwarden registration is closed'),
     'smart': ('A disk reports first errors', 'A disk is failing', 'The disk reports no errors any more'),
     'wud': ("What's Up Docker was updated", "What's Up Docker was updated", ''),
+    'mail': ('Mail could not be sent', 'Mail could not be sent', 'No new mail errors'),
     'apps': ('An application is not healthy', 'An application is not healthy', 'Applications are healthy again'),
 }
 
@@ -894,8 +896,21 @@ def check_apps(ctx):
     return [Reading('apps', 'apps', 'Applications', 'ok', f'{len(targets)} application{"" if len(targets) == 1 else "s"} without a monitor running normally')]
 
 
+def check_mail(ctx):
+    """A service is not told when the mail provider refuses a message (src/mail_relay.py), so it is read from the log of Mailpit."""
+    if not mail_relay.saved(ctx.host.root):
+        return []
+    code, log = ctx.host.run(['sh', '-c', 'docker logs --since 1h mlsk-mailpit 2>&1'])
+    if code:
+        return [Reading('mail', 'mail', 'Mail', 'skipped', 'Mailpit is not running')]
+    why = mail_relay.last_error(log)
+    if why:
+        return [Reading('mail', 'mail', 'Mail', 'warning', f'The mail server did not take a message, {why}. The message is still in Mailpit.', advice='Try it: sudo mlsk mail test')]
+    return [Reading('mail', 'mail', 'Mail', 'ok', 'no mail was refused in the last hour', lines=('no mail was refused',))]
+
+
 CHECKS = (check_disk_and_inodes, check_temperature, check_memory, check_limits, check_units, check_restarts, check_io_errors,
-          check_backup, check_backup_copies, check_release, check_certificate, check_time, check_reboot, check_tailscale, check_address, check_tailscale_key, check_split_dns, check_sleep, check_ntfy, check_signups, check_smart, check_wud_update, check_apps)
+          check_backup, check_backup_copies, check_release, check_certificate, check_time, check_reboot, check_tailscale, check_address, check_tailscale_key, check_split_dns, check_sleep, check_ntfy, check_signups, check_smart, check_wud_update, check_mail, check_apps)
 
 
 def collect(ctx):

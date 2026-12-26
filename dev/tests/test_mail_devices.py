@@ -1,4 +1,4 @@
-"""`mlsk mail-devices`: a printer or a camera sends its mail to Mailpit, only when the person wants it."""
+"""`mlsk mail devices`: a printer or a camera sends its mail to Mailpit, only when the person wants it."""
 import contextlib
 import sys
 import tempfile
@@ -27,14 +27,14 @@ class MailDevices(unittest.TestCase):
     def address(self):
         return catalogue.read_env(self.root / 'mailpit/.env').get('SMTP_PUBLISH')
 
-    def go(self, action=None):
+    def go(self, value=None):
         def compose(*arguments):
             self.starts.append(self.address())
             if self.refuse and self.address() == LAN:
                 raise RuntimeError('address already in use')
         with patch.object(mail.base, 'ROOT', self.root), patch.object(mail.base, 'HOST', SERVER), patch.object(mail.base, 'require_root'), \
                 patch.object(mail.base, 'compose', side_effect=compose), patch.object(mail.backup_manager, 'operation_lock', contextlib.nullcontext):
-            return shown(mail._run, type('Arguments', (), {'action': action}))
+            return shown(mail._run, type('Arguments', (), {'action': 'devices', 'value': value}))
 
     def test_only_this_server_until_it_is_turned_on(self):
         import yaml
@@ -42,7 +42,7 @@ class MailDevices(unittest.TestCase):
         self.assertEqual((service['ports'], self.address()), (['${SMTP_PUBLISH}'], HERE))
         env = catalogue.read_env(self.root / 'mailpit/.env')
         self.assertEqual((env['MP_SMTP_AUTH_ACCEPT_ANY'], env['MP_SMTP_AUTH_ALLOW_INSECURE'], env['MP_SMTP_RELAY_ALL'], env['MP_TAGS_USERNAME']), ('true', 'true', 'false', 'true'))
-        self.assertEqual(self.go(), '  i Devices in your network cannot send mail to this server. Turn it on:\n\n    sudo mlsk mail-devices on\n')
+        self.assertEqual(self.go(), '  i Devices in your network cannot send mail to this server. Turn it on:\n\n    sudo mlsk mail devices on\n')
 
     def test_on_and_off(self):
         self.assertEqual(self.go('on'), f"""  \u2713 Devices in your network can send mail to this server
@@ -53,7 +53,7 @@ class MailDevices(unittest.TestCase):
   If the device wants a username and a password, write any. The username is
   shown beside its mail.
   The mail never leaves this server. Anyone in your network can send it.
-  Turn it off: sudo mlsk mail-devices off
+  Turn it off: sudo mlsk mail devices off
 """)
         self.assertEqual(self.address(), LAN)
         self.assertIn('can send mail to this server. Turn it off:', self.go())

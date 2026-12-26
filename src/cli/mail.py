@@ -1,43 +1,47 @@
-"""`mlsk mail-devices`: a printer, a camera or another device at home sends its mail to Mailpit. Off until the person turns it on: then everybody in
-the network can send, but nothing ever leaves this server."""
-from terminal_format import blank_line, columns, status as _status
+"""mlsk mail: where the mail of the services goes (src/mail_relay.py), and mail from printers, cameras and other devices to Mailpit."""
+import smtplib, subprocess, sys
+from terminal_format import Progress, blank_line, columns, heading as _heading, status as _status
 from terminal_format import output as print, command_block as _commands
 from catalogue import read_env
 import backup_manager
+import catalogue
+import interaction
+import mail_relay
+import people
 import cli.registry as registry
 import cli.base as base
 
-ON,OFF='sudo mlsk mail-devices on','sudo mlsk mail-devices off'
+ON,OFF='sudo mlsk mail on','sudo mlsk mail off'
+DEVICES_ON,DEVICES_OFF='sudo mlsk mail devices on','sudo mlsk mail devices off'
 ONLY_HERE='127.0.0.1::1025'  # any free port, see services/mailpit.py
+
+# --- devices in the network that send to Mailpit
 
 def _listens():
     return read_env(base.ROOT/'mailpit/.env').get('SMTP_PUBLISH')
+
+def _start(slug):
+    base.compose(slug,'up','-d','--wait','--wait-timeout','180','--pull','never')
 
 def _listen(address):
     """Publish the port for mail on this address. When it cannot be (another program has it), everything is as it was."""
     before=_listens()
     if before is None:base.abort('This installation was made before Mailpit could take mail from devices.')
-    start=lambda:base.compose('mailpit','up','-d','--wait','--wait-timeout','180','--pull','never')
     with base.no_line('Starting Mailpit'),backup_manager.operation_lock():
         base.env_update('mailpit',{'SMTP_PUBLISH':address})
-        try:start()
+        try:_start('mailpit')
         except RuntimeError:
-            base.env_update('mailpit',{'SMTP_PUBLISH':before});start()
+            base.env_update('mailpit',{'SMTP_PUBLISH':before});_start('mailpit')
             raise
 
-def _setup(q):
-    q.add_argument('action',nargs='?',choices=['on','off'])
-
-@registry.command('mail-devices',setup=_setup,docker=True,rows=[('NOTIFICATIONS AND CHECKS',397,ON,'A printer or a camera can send mail to this server'),
-                                                                 ('NOTIFICATIONS AND CHECKS',398,OFF,'Turn that off')])
-def _run(a):
+def _devices(value):
     is_on=_listens() not in (None,ONLY_HERE)
-    if a.action is None:
+    if value is None:
         _status('','Devices in your network '+('can' if is_on else 'cannot')+' send mail to this server. Turn it '+('off:' if is_on else 'on:'),'success' if is_on else 'info')
-        blank_line();_commands(OFF if is_on else ON)
+        blank_line();_commands(DEVICES_OFF if is_on else DEVICES_ON)
         return
     base.require_root()
-    if a.action=='off':
+    if value=='off':
         if not is_on:_status('','It was off already','info');return
         _listen(ONLY_HERE);_status('','Devices in your network can no longer send mail to this server','success')
         return
@@ -45,5 +49,139 @@ def _run(a):
     _status('','Devices in your network can send mail to this server','success')
     blank_line();columns([('Server',base.HOST),('Port','1025, without encryption and password')]);blank_line()
     print('  If the device wants a username and a password, write any. The username is shown beside its mail.')
-    print('  The mail never leaves this server. Anyone in your network can send it.')
-    print('  Turn it off: '+OFF)
+    if mail_relay.saved(base.ROOT):print('  Mail to the people on your list leaves this server, the rest stays. Anyone in your network can send it.')
+    else:print('  The mail never leaves this server. Anyone in your network can send it.')
+    print('  Turn it off: '+DEVICES_OFF)
+
+# --- mail that leaves the server
+
+def _to_the_list(n):
+    return 'Mail goes to the '+('1 person' if n==1 else f'{n} people')+' on your list'
+
+def _people():
+    try:listed=people.load(base.ROOT)['people']
+    except people.Problems:base.abort('The list of people cannot be used like this. Correct it:','mlsk people edit')
+    if not listed:base.abort('Nobody is on the list yet. Add people first:','mlsk people')
+    return listed
+
+def _apply(values,sender):
+    """Mailpit and the services that send mail get the new settings; only those that changed start again. When Mailpit does not start with
+    them, everything is as it was."""
+    slugs={app['slug'] for app in base.apps()}
+    changes={mail_relay.SERVICE:values,**{slug:{key:sender} for slug,key in mail_relay.senders(slugs).items()}}
+    before={slug:{key:read_env(base.ROOT/slug/'.env').get(key,'') for key in new} for slug,new in changes.items()}
+    changed=[slug for slug in changes if before[slug]!=changes[slug]]
+    with base.no_line('Changing the mail settings'),backup_manager.operation_lock():
+        try:
+            for slug in changed:base.env_update(slug,changes[slug]);_start(slug)
+        except RuntimeError:
+            for slug in changed:base.env_update(slug,before[slug]);_start(slug)
+            raise
+
+def _choose(*labels):
+    blank_line()
+    for number,label in enumerate(labels,1):print(f'  [{number}] {label}')
+    blank_line()
+    answer=int(interaction.choice(tuple(str(n) for n in range(1,len(labels)+1))))
+    blank_line()
+    return answer
+
+def _recipient(listed):
+    if len(listed)==1:return listed[0]['email']
+    blank_line();print('  Who gets the test message?')
+    return listed[_choose(*(f"{person['name']}, {person['email']}" for person in listed))-1]['email']
+
+def _port(value):
+    return None if value.isdigit() and 0<int(value)<65536 else 'enter a number, usually 587 or 465.'
+
+def _server(value):
+    return None if not any(sign in value for sign in ' /:@') else 'enter only the name, such as smtp.example.com.'
+
+def turn_on():
+    listed=_people()
+    known={'port':'587','sender':catalogue.EMAIL,**mail_relay.saved(base.ROOT)}
+    _heading('MAIL')
+    print('  Mail goes only to the people on your list. Everything else stays in Mailpit. You need the data of your mail provider for sending (SMTP).')
+    blank_line()
+    while True:
+        known['server']=interaction.ask('Server',default=known.get('server'),check=_server)
+        known['port']=interaction.ask('Port',default=known['port'],check=_port)
+        known['username']=interaction.ask('Username',default=known.get('username'))
+        password=interaction.ask('Password',secret=True,strip=False)
+        known['sender']=interaction.ask('Sender address, your provider must allow it',default=known['sender'],check=people.email_problem)
+        recipient=_recipient(listed)
+        blank_line()
+        try:
+            with Progress('Sending the test message') as progress:
+                try:kind=mail_relay.try_out(known['server'],int(known['port']),known['username'],password,known['sender'],recipient)
+                finally:progress.clear()
+        except mail_relay.Refused as refused:
+            _status('',str(refused),'error')
+            if _choose('Change the settings','Not now')==1:continue
+            return
+        _status('',f'The test message was sent to {recipient}','success')
+        blank_line();print('  Did it arrive? Look in the spam folder too.')
+        answer=_choose('Yes, turn it on','No, change the settings','Not now')
+        if answer==2:continue
+        if answer==3:return
+        break
+    _apply(mail_relay.settings(known['server'],int(known['port']),known['username'],password,kind,known['sender'],[person['email'] for person in listed]),known['sender'])
+    _status('',_to_the_list(len(listed)),'success')
+
+def turn_off():
+    if not mail_relay.saved(base.ROOT):_status('','It was off already','info');return
+    _apply({**mail_relay.OFF,'MAIL_SENDER':''},catalogue.EMAIL)
+    _status('','All mail stays on this server, in Mailpit','success')
+
+def refresh():
+    """The list of people changed: Mailpit gets the new recipients. Nothing happens while mail is off."""
+    key=mail_relay.PREFIX+'MATCHING'
+    if not mail_relay.saved(base.ROOT):return
+    wanted=mail_relay.recipients(mail_relay.addresses(base.ROOT))
+    if read_env(base.ROOT/'mailpit/.env').get(key)==wanted:return
+    with base.no_line('Changing who gets mail'),backup_manager.operation_lock():
+        base.env_update('mailpit',{key:wanted});_start('mailpit')
+
+def test():
+    """Through Mailpit, the way of every service, so the whole path is tried."""
+    if not mail_relay.saved(base.ROOT):base.abort('Mail does not leave this server yet. Turn it on:',ON)
+    sender,recipient=mail_relay.saved(base.ROOT)['sender'],_recipient(_people())
+    port=subprocess.run(['docker','port','mlsk-mailpit','1025/tcp'],capture_output=True,text=True).stdout.split()
+    try:
+        host,_,number=port[0].rpartition(':')
+        with smtplib.SMTP(host,int(number),timeout=mail_relay.TIMEOUT*2) as connection:connection.send_message(mail_relay.message(sender,recipient))
+    except (IndexError,ValueError,OSError,smtplib.SMTPException):base.abort('Mailpit does not take mail. Look at its log:','mlsk logs mailpit')
+    log=subprocess.run(['docker','logs','--since','5s','mlsk-mailpit'],capture_output=True,text=True)
+    why=mail_relay.last_error(log.stdout+log.stderr)
+    if why:base.abort(f'The mail server did not take the message, {why}. Change the settings:',ON)
+    _status('',f'The test message was sent to {recipient}','success')
+
+def show():
+    known=mail_relay.saved(base.ROOT)
+    if known:
+        _status('',_to_the_list(len(mail_relay.addresses(base.ROOT)))+'. Everything else stays in Mailpit','success')
+        blank_line();columns([('Server',known['server']+':'+known['port']),('Sender',known['sender'])])
+    else:
+        _status('','All mail stays on this server, in Mailpit. Send it to the people on your list:','info')
+        blank_line();_commands(ON)
+    blank_line();_devices(None)
+
+def _setup(q):
+    q.add_argument('action',nargs='?',choices=['on','off','test','devices'])
+    q.add_argument('value',nargs='?',choices=['on','off'])
+
+@registry.command('mail',setup=_setup,docker=True,rows=[('MAIL',700,'mlsk mail','Shows where mail goes'),
+                                                         ('MAIL',701,ON,'Sends mail to the people on your list'),
+                                                         ('MAIL',702,OFF,'Keeps all mail on this server'),
+                                                         ('MAIL',703,'sudo mlsk mail test','Sends a test message to one person'),
+                                                         ('MAIL',704,DEVICES_ON,'A printer or a camera can send mail to this server'),
+                                                         ('MAIL',705,DEVICES_OFF,'Turn that off')])
+def _run(a):
+    if a.value and a.action!='devices':base.abort('Write it like this:',f'sudo mlsk mail {a.action}')
+    if a.action=='devices':return _devices(a.value)
+    if a.action is None:return show()
+    base.require_root()
+    if a.action=='off':return turn_off()
+    if not sys.stdin.isatty():base.abort('Run this in an interactive terminal:',f'sudo mlsk mail {a.action}')
+    try:return turn_on() if a.action=='on' else test()
+    except EOFError:return None

@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory(prefix='melsankel-static-') as tmp:
             assert 'image' in service
     for slug in ['vaultwarden','mailpit']:
         cfg=yaml.safe_load((root/slug/'compose.yaml').read_text())
-        # Mailpit has one port that only the server itself reaches, until `mlsk mail-devices on`
+        # Mailpit has one port that only the server itself reaches, until `mlsk mail devices on`
         assert cfg['services']['app'].get('ports',[])==([] if slug=='vaultwarden' else ['${SMTP_PUBLISH}']),slug
     assert read_env(root/'mailpit/.env')['SMTP_PUBLISH'].startswith('127.0.0.1:')
     cfg=yaml.safe_load((root/'nginx-proxy-manager/compose.yaml').read_text())

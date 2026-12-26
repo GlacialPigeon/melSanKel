@@ -18,6 +18,10 @@ def _menu(*labels):
     blank_line()
     return int(interaction.choice(tuple(str(n) for n in range(1,len(labels)+1))))-1
 
+def _refresh_mail():
+    import cli.mail as mail
+    mail.refresh()
+
 def _save(data,done):
     """Saves and says so, or says why not. True when it was saved."""
     try:people.save(base.ROOT,data)
@@ -25,6 +29,7 @@ def _save(data,done):
         for found in problems.found:
             _status('',found+('. Make somebody else the owner first' if found=='The list needs an owner' else ''),'error')
         return False
+    _refresh_mail()
     _status('',done,'success')
     return True
 
@@ -170,7 +175,7 @@ def edit():
                 for found in problems.found:_status('',found,'error')
                 if _menu('Correct it','Leave the list as it was')==0:continue
                 return
-            people.save(base.ROOT,data)
+            people.save(base.ROOT,data);_refresh_mail()
             n=len(data['people'])
             _status('','1 person is on the list' if n==1 else f'{n} people are on the list','success')
             return

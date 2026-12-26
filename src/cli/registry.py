@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional
 
 # The order of the sections of `mlsk help`. A section appears only when a command has a row in it.
-SECTIONS = ('GET STARTED', 'YOUR OWN APPS', 'START AND STOP', 'ACCOUNTS AND SERVICES',
+SECTIONS = ('GET STARTED', 'YOUR OWN APPS', 'START AND STOP', 'ACCOUNTS AND SERVICES', 'MAIL',
             'NOTIFICATIONS AND CHECKS', 'BACKUP AND MAINTENANCE', 'ADVANCED')
 # The commands the installation runs for the owner (7.8). They still run as `mlsk NAME`; `mlsk help advanced` lists them.
 HIDDEN_SECTION = 'ADVANCED'
@@ -12,11 +12,11 @@ HIDDEN_SECTION = 'ADVANCED'
 
 # The short name of each section for `mlsk help TOPIC`.
 TOPICS = {'GET STARTED': 'basics', 'YOUR OWN APPS': 'apps', 'START AND STOP': 'services',
-          'ACCOUNTS AND SERVICES': 'accounts', 'NOTIFICATIONS AND CHECKS': 'notifications',
+          'ACCOUNTS AND SERVICES': 'accounts', 'MAIL': 'sending', 'NOTIFICATIONS AND CHECKS': 'notifications',
           'BACKUP AND MAINTENANCE': 'maintenance', 'ADVANCED': 'advanced'}
 # What a person finds in each topic, for the short `mlsk help`. A section without a line here is shown with its title.
 TOPIC_TEXT = {'basics': 'Checks, list, version, report', 'apps': 'Your own applications', 'services': 'Start, stop, restart, logs',
-              'accounts': 'Vaultwarden, new people, updates', 'notifications': 'ntfy, Telegram, checks of the server',
+              'accounts': 'Vaultwarden, new people, updates', 'sending': 'Mail to people, printers and cameras', 'notifications': 'ntfy, Telegram, checks of the server',
               'maintenance': 'Backups, repair, clean up, uninstall', 'advanced': 'What the installation runs for you'}
 # The commands most people need, in the words of a person who does not know the others.
 EVERY_DAY = (('mlsk list', 'Your services and their addresses'),

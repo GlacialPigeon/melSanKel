@@ -123,6 +123,7 @@ INTERFACES: dict[str, dict] = {
             "RESTART_ORDER": int,      # position when the services start again after a backup
             "STEP": str,               # installation step that starts it (dns-core, core, monitoring, ...)
             "FROM_OUTSIDE": str,       # it may be opened to the internet; the text is what the person does first, or empty
+            "MAIL_SENDER": str,        # it sends mail: the setting in its .env that holds the address of the sender
             "SERVES_DNS": bool,        # names are not resolved while it stands still
             "logins": callable,        # (name, own .env, read .env of a service, stacks folder) -> [(entry name, (user, password))], when CREDENTIALS cannot say it
             "CHANGED_LOGINS": tuple,   # entries whose password melSanKel itself changes, so the one in Vaultwarden follows
