@@ -75,9 +75,7 @@ Odločitve lastnika 26. 12. 2026:
 - Ko se aplikacija ustavi takoj po zagonu, se pred razveljavitvijo izpišejo zadnje vrstice njenega dnevnika. Čarovnik ponudi vrata iz datoteke Compose. Besedili sta najprej pri lastniku.
 - `snapshot` pogleda tudi `/boot/firmware/cmdline.txt`, ker ga namestitev na Raspberry Pi spremeni.
 
-Še odprto:
-
-- `release.REPOSITORY` je zapisan z malimi črkami, repozitorij pa je `GlacialPigeon/melSanKel`. Uredi se z javnim repozitorijem (naloga 9.7).
+Odprtih točk ni. `release.REPOSITORY` je od 26. 12. 2026 zapisan kot javni repozitorij.
 
 ## 4. Ugotovitve o delovanju
 
@@ -143,7 +141,7 @@ Odločitve lastnika 26. 12. 2026:
 - Bot ponovi zadnjo vrstico ukaza. Po novi obliki `vault signups open` bi zato odgovoril z ukazom za zaprtje namesto z izidom. Zdaj vzame vrstico z oznako uspeha ali napake (`03e2845`).
 - Ob nepopolni kopiji je sporočilo ime cilja ponovilo in govorilo o prejšnji kopiji, čeprav je ena od novih dobra. Zdaj pove, kje kopija je (`03e2845`).
 - Konec vnosa pri ukazu, ki ni del namestitve (na primer `mlsk app wizard`), je izpisal `Installation paused`. Zdaj piše `Stopped.` (`26a9d31`).
-- Polna preverba na GitHubu je zelena, čeprav opravili `supported-systems` (Debian 13 in Ubuntu 26.04) padeta: v njunih kontejnerjih ni ukaza `docker compose`, zato se testi ustavijo pri štirinajstem, napako pa skrije `continue-on-error`. Enako je bilo že pred tem krogom. Popravek: v opravilo dodati Docker CLI z Compose in odstraniti `continue-on-error`. Preloženo na januar zaradi omejitve minut (odločitev lastnika 25. 12. 2026).
+- Polna preverba na GitHubu je bila zelena, čeprav sta opravili za Debian 13 in Ubuntu 26.04 padli: v kontejnerjih ni bilo ukaza `docker compose`, napako pa je skril `continue-on-error`. Popravljeno 26. 12. 2026, obe zdaj poženeta vse teste.
 - `mlsk list` in `mlsk doctor` sta za What's Up Docker kazala `ERROR`, čeprav je delal: `sudo mlsk ntfy-rotate` je `wud/notifications.env` zapisal kot root, ukazi brez `sudo` je zato niso mogli prebrati. Enako bi se zgodilo pri `telegram rotate` in pri `telegram.json`. Datoteke zdaj ostanejo last lastnika mape (`dfd8ac0`). Na napravi potrjeno: datoteka je bila last roota, po popravku lastnika so vse storitve `RUNNING`.
 - Pri tem je `mlsk doctor` pošiljal v dnevnik storitve, v katerem razloga ni. Zdaj pove, da nastavitev ni mogoče prebrati brez `sudo`, in svetuje `sudo mlsk repair files`, ki popravi tudi lastnika te datoteke (odločitev lastnika 25. 12. 2026, `306a91e`).
 - Zgodovina sporočil (`/history`) se je izbrisala, ko je sporočilo poslal ukaz brez `sudo`, ker datoteke roota ni mogel prebrati. Tak ukaz tudi ni vedel za `/mute`. Datoteki zdaj ostaneta last lastnika mape, neberljiva zgodovina pa se nikoli ne prepiše (odločitev lastnika 25. 12. 2026, `6132e9f`).

@@ -7,7 +7,7 @@ Pravila dela: slovenski kratki odgovori, brez skrivnosti, avtor commitov Glacial
 ## Izhodišče in veje
 
 - Edina trajna veja je `main`. Manjše spremembe gredo naravnost nanjo, večje na kratko vejo, ki se po združitvi izbriše.
-- Push na `main` požene samo `quick`. Polne preverbe ročno: `gh workflow run config-checks.yml --ref main` in `gh workflow run lint.yml --ref main`.
+- Push na `main` požene vse preverbe, podrobno v fazi 9.
 - Naslednje: dolgotrajna uporaba na Raspberry Pi, `mlsk self-update` (7.10), Armbian, pravi amd64, pini, dokumentacija, 1.0.0.
 - Najprej se prebere ta dokument, naloge se odkljukajo v istem commitu, ki jih konča.
 
@@ -179,7 +179,7 @@ Obstaja: `/help /status /services /alerts /backup /disk /cert /updates` (branje)
 - [ ] 9.6 Označitev 1.0.0.
 - [x] 9.7 Javen repozitorij od 26. 12. 2026, z novim začetkom brez stare zgodovine (ta je imela e-naslov in domene). Pravilo: v repozitorij ne gredo domene, javni naslovi IP, e-naslovi, imena računalnikov, žetoni ali gesla. Minute za GitHub Actions so v javnem repozitoriju brezplačne. `LICENSE`, `SECURITY.md` in `CONTRIBUTING.md` se uredijo pred izdajo, README je lastnikov.
 - Mape: `docs/` je za uporabnika, `dev/` je vse, česar program za delovanje ne potrebuje: `dev/tests`, `dev/device-tests` (ena datoteka na napravo), `dev/plan`, `dev/plugins.md`, `dev/release.md`.
-- Testi na GitHubu: push zažene samo `quick` (okrog 3 minute), sprememba samo v `docs/` ničesar. Polna preverba je ročna, na koncu kroga in pred združitvijo: `gh workflow run config-checks.yml --ref main` in `gh workflow run lint.yml --ref main`. Januarja: `supported-systems` potrebuje Docker CLI z Compose, nato se odstrani `continue-on-error`; do takrat zelena polna preverba ne pomeni, da sta Debian 13 in Ubuntu 26.04 preizkušena.
+- Testi na GitHubu: push na `main` požene vse (AMD64, ARM64, dve različici Pythona, Debian 13, Ubuntu 26.04), sprememba samo v dokumentih ničesar. Na drugi veji teče samo `quick`. Uspeti morajo vse.
 
 ## Odločitve med testom na Raspberry Pi (24. 12. 2026)
 

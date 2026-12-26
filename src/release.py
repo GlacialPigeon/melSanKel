@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 
 VERSION = '0.1.0'
-REPOSITORY = 'https://github.com/GlacialPigeon/melsankel'
+REPOSITORY = 'https://github.com/GlacialPigeon/melSanKel'
 TAG_PREFIX = 'v'
 _PATTERN = re.compile(r'^v?(\d+)\.(\d+)\.(\d+)$')
 
