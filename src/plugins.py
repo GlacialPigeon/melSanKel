@@ -51,6 +51,20 @@ INTERFACES: dict[str, dict] = {
             "failure_reason": callable,  # (text, domain) -> one sentence when the provider itself refused, or ''
         },
     },
+    # Network system: how one of them recognises its interface, and the file and the commands that fix the address.
+    "network_systems": {
+        "required": {
+            "ID": str,                 # e.g. "netplan"
+            "runs": callable,          # (interface, host) -> True (runs it), False (runs it, cannot be set) or None (another system)
+            "plan": callable,          # (new values) -> network_tools.Plan; nothing is written
+        },
+        "optional": {
+            "ORDER": int,              # who is asked first
+            "NEW_FILE": Path,          # the file it adds; none when it changes one that exists
+            "MARKER": str,             # what marks the change in a file that existed
+            "connection": callable,    # (interface) -> name of what is active now, for the way back
+        },
+    },
     # Core service: one Compose project of the core. `build(shared)` creates its catalogue.App.
     "services": {
         "required": {

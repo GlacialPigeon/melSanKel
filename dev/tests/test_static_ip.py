@@ -12,7 +12,10 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'src'))
 import change_journal as journal_module
+import network_tools
+import plugins
 import static_ip as s
+netplan=plugins.get('network_systems','netplan');ifupdown=plugins.get('network_systems','ifupdown')
 
 
 def result(code=0, out='', err=''):
@@ -59,7 +62,7 @@ with tempfile.TemporaryDirectory() as temp:
         'network:\n  version: 2\n  wifis:\n    NM-2222:\n      renderer: NetworkManager\n'
         '      match:\n        name: "wlan0"\n      dhcp4: true\n      networkmanager:\n        name: "netplan-wlan0-Home"\n')
     nm_active = lambda unit: unit == 'NetworkManager'
-    assert s._netplan_files(generated) == []
+    assert netplan.netplan_files(generated) == []
     assert s.detect_system('eth0', active=nm_active, which=tools('netplan', 'nmcli'), netplan_dir=generated,
                            nm_ethernet=True) == 'networkmanager'
     assert s.detect_system('wlan0', active=nm_active, which=tools('netplan', 'nmcli'), netplan_dir=generated,
@@ -73,7 +76,7 @@ with tempfile.TemporaryDirectory() as temp:
         return real_import(name, *a, **k)
     builtins.__import__ = no_yaml
     try:
-        assert s._netplan_files(generated) == []
+        assert netplan.netplan_files(generated) == []
         assert s.detect_system('eth0', active=nm_active, which=tools('netplan', 'nmcli'), netplan_dir=generated,
                                nm_ethernet=True) == 'networkmanager'
     finally:
@@ -86,7 +89,7 @@ with tempfile.TemporaryDirectory() as temp:
         return real_read(self, *a, **k)
     Path.read_text = unreadable
     try:
-        assert s._netplan_files(generated) == []
+        assert netplan.netplan_files(generated) == []
         assert s.detect_system('eth0', active=nm_active, which=tools('netplan', 'nmcli'), netplan_dir=generated,
                                nm_ethernet=True) == 'networkmanager'
         (generated / '50-cloud-init.yaml').write_text('x')  # another file that cannot be read: not guessed
@@ -115,12 +118,12 @@ with _tempfile.TemporaryDirectory() as _name:
         return real_read(self, *a, **k)
     text = secret.read_text()
     with _patch.object(Path, 'read_text', root_only):
-        with _patch.object(s, '_sudo_cat', return_value=text):
+        with _patch.object(netplan, '_sudo_cat', return_value=text):
             assert s.detect_system('eth0', active=nm_active, which=tools('netplan'), netplan_dir=owner) == 'netplan'
             assert s.detect_system('wlan0', active=nm_active, which=tools('netplan'), netplan_dir=owner) == ''
-        with _patch.object(s, '_sudo_cat', return_value=None):  # nobody can read it: not guessed, as before
+        with _patch.object(netplan, '_sudo_cat', return_value=None):  # nobody can read it: not guessed, as before
             assert s.detect_system('eth0', active=nm_active, which=tools('netplan'), netplan_dir=owner) == ''
-        with _patch.object(s, '_sudo_cat', return_value='x'):  # not a netplan file: not guessed either
+        with _patch.object(netplan, '_sudo_cat', return_value='x'):  # not a netplan file: not guessed either
             assert s.detect_system('eth0', active=nm_active, which=tools('netplan'), netplan_dir=owner) == ''
     # sudo: first without a question, then with the prompt only when somebody is at the terminal
     class Done:
@@ -130,12 +133,12 @@ with _tempfile.TemporaryDirectory() as _name:
     def fake_run(command, **kw):
         calls.append(command)
         return Done(0, 'network: {}\n') if command[1] != '-n' else Done(1)
-    with _patch.object(s.subprocess, 'run', side_effect=fake_run), _patch.object(s.sys.stdin, 'isatty', return_value=True):
-        assert s._sudo_cat(secret) == 'network: {}\n'
+    with _patch.object(netplan.subprocess, 'run', side_effect=fake_run), _patch.object(netplan.sys.stdin, 'isatty', return_value=True):
+        assert netplan._sudo_cat(secret) == 'network: {}\n'
     assert calls == [['sudo', '-n', 'cat', str(secret)], ['sudo', 'cat', str(secret)]]
     calls.clear()
-    with _patch.object(s.subprocess, 'run', side_effect=fake_run), _patch.object(s.sys.stdin, 'isatty', return_value=False):
-        assert s._sudo_cat(secret) is None, 'no terminal, no password prompt'
+    with _patch.object(netplan.subprocess, 'run', side_effect=fake_run), _patch.object(netplan.sys.stdin, 'isatty', return_value=False):
+        assert netplan._sudo_cat(secret) is None, 'no terminal, no password prompt'
     assert calls == [['sudo', '-n', 'cat', str(secret)]]
 
 # Subiquity on Hyper-V: the entry is `eth0` with `match: macaddress` and `set-name: eth0` (found on a VM; it was refused)
@@ -144,20 +147,20 @@ with _tempfile.TemporaryDirectory() as _name:
     entry = lambda body: (sub / '00-installer-config.yaml').write_text('network:\n  version: 2\n  ethernets:\n' + body)
     MAC = '00:15:5d:01:09:07'
     entry("    eth0:\n      dhcp4: true\n      dhcp6: true\n      match:\n        macaddress: 00:15:5d:01:09:07\n      set-name: eth0\n")
-    with _patch.object(s, '_interface_mac', return_value=MAC):
+    with _patch.object(netplan, '_interface_mac', return_value=MAC):
         assert s.detect_system('eth0', active=nm_active, which=tools('netplan'), netplan_dir=sub) == 'netplan'
-    with _patch.object(s, '_interface_mac', return_value='aa:bb:cc:dd:ee:ff'):  # the match is another card
+    with _patch.object(netplan, '_interface_mac', return_value='aa:bb:cc:dd:ee:ff'):  # the match is another card
         assert s.detect_system('eth0', active=nm_active, which=tools('netplan'), netplan_dir=sub) == ''
-    with _patch.object(s, '_interface_mac', return_value=''):  # the address of the card is not known: not guessed
+    with _patch.object(netplan, '_interface_mac', return_value=''):  # the address of the card is not known: not guessed
         assert s.detect_system('eth0', active=nm_active, which=tools('netplan'), netplan_dir=sub) == ''
     entry("    eth0:\n      dhcp4: true\n      match:\n        macaddress: 00:15:5D:01:09:07\n      set-name: eth1\n")
-    with _patch.object(s, '_interface_mac', return_value=MAC):  # it renames the card to something else
+    with _patch.object(netplan, '_interface_mac', return_value=MAC):  # it renames the card to something else
         assert s.detect_system('eth0', active=nm_active, which=tools('netplan'), netplan_dir=sub) == ''
     entry("    eth0:\n      dhcp4: true\n      match:\n        macaddress: 00:15:5D:01:09:07\n        driver: hv_netvsc\n")
-    with _patch.object(s, '_interface_mac', return_value=MAC):  # another rule next to the address: not guessed
+    with _patch.object(netplan, '_interface_mac', return_value=MAC):  # another rule next to the address: not guessed
         assert s.detect_system('eth0', active=nm_active, which=tools('netplan'), netplan_dir=sub) == ''
     entry("    eth0:\n      dhcp4: true\n      match:\n        macaddress: 00:15:5D:01:09:07\n    eth9:\n      dhcp4: true\n")
-    with _patch.object(s, '_interface_mac', return_value=MAC):  # a second card in the file: not supported
+    with _patch.object(netplan, '_interface_mac', return_value=MAC):  # a second card in the file: not supported
         assert s.detect_system('eth0', active=nm_active, which=tools('netplan'), netplan_dir=sub) == ''
 
 # --- 2. The one file for each system ------------------------------------------------------------------------------------------
@@ -386,10 +389,10 @@ with tempfile.TemporaryDirectory() as temp:
         (sbin / name).write_text('#!/bin/sh\n')
         (sbin / name).chmod(0o755)
     with patch.dict('os.environ', {'PATH': '/nonexistent'}):
-        with patch.object(s, 'SBIN', str(Path(temp) / 'missing-sbin')):
-            assert s._which('ifup') is None
-        with patch.object(s, 'SBIN', str(sbin)):
-            assert s._which('ifup') == str(sbin / 'ifup') and s._which('nothing-like-this') is None
+        with patch.object(network_tools, 'SBIN', str(Path(temp) / 'missing-sbin')):
+            assert network_tools.which('ifup') is None
+        with patch.object(network_tools, 'SBIN', str(sbin)):
+            assert network_tools.which('ifup') == str(sbin / 'ifup') and network_tools.which('nothing-like-this') is None
             (Path(temp) / 'interfaces').write_text('iface eth0 inet dhcp\n')
             assert s.detect_system('eth0', active=lambda u: False, netplan_dir=Path(temp) / 'none',
                                    interfaces=Path(temp) / 'interfaces') == 'ifupdown'
@@ -441,7 +444,7 @@ with tempfile.TemporaryDirectory() as temp:
     # the plan changes one line and nothing else
     resolv = base / 'resolv.conf'
     resolv.write_text('nameserver 192.0.2.1\n')
-    patcher = patch.object(s, 'RESOLV_CONF', resolv)
+    patcher = patch.object(ifupdown, 'RESOLV_CONF', resolv)
     patcher.start()
     main.write_text(DEBIAN.replace('/etc/network/interfaces.d', str(base / 'interfaces.d')))
     original = main.read_text()

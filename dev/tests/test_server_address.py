@@ -20,6 +20,7 @@ import dhcp_probe  # noqa: E402
 import phase_state  # noqa: E402
 import server_address as a  # noqa: E402
 import setup_config  # noqa: E402
+import plugins  # noqa: E402
 import static_ip  # noqa: E402
 from _sample_config import sample_config  # noqa: E402
 from _shell_fixture import executable, fixture, terminal  # noqa: E402
@@ -218,7 +219,8 @@ class RealChange(unittest.TestCase):
             with patch.dict(os.environ, {'MLSK_CONFIG': str(base / 'config/config.toml'), 'PATH': f"{base / 'bin'}:{os.environ['PATH']}"}), \
                  patch.object(change_journal, '_root'), patch.object(change_journal, 'STATE', state), \
                  patch.object(change_journal, 'JOURNAL', state / 'changes.jsonl'), patch.object(change_journal, 'SNAPSHOTS', state / 'original'), \
-                 patch.object(static_ip, 'NEW_FILES', (base / 'a', target, base / 'b')), patch.object(a, 'problem', lambda *_: ''), \
+                 patch.object(static_ip, 'NEW_FILES', (base / 'a', target, base / 'b')), patch.object(plugins.get('network_systems', 'networkmanager'), 'NEW_FILE', target), \
+                 patch.object(a, 'problem', lambda *_: ''), \
                  patch.object(static_ip, 'detect_system', lambda _i: 'networkmanager'), patch.object(phase_state, 'STATUS', base / 'none'), \
                  patch('builtins.input', lambda _p='': ''), contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):
                 self.assertEqual(a.main(['move', str(ROOT), '']), 0, screen.getvalue())

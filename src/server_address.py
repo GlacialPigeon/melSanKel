@@ -21,6 +21,7 @@ import sys
 import time
 from pathlib import Path
 
+import network_tools
 import static_ip
 
 SESSION_OVER = 7
@@ -158,7 +159,7 @@ def _save(config: dict, **network) -> None:
 def _wait_for_the_timer(sleep=time.sleep) -> None:
     """An attempt of a lost session may still run: it ends when its safety timer is gone."""
     for _ in range(static_ip.ROLLBACK_SECONDS + 15):
-        if not static_ip._active(static_ip.ROLLBACK_UNIT + '.timer'):
+        if not network_tools.active(static_ip.ROLLBACK_UNIT + '.timer'):
             return
         sleep(1)
 

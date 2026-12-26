@@ -10,7 +10,8 @@ it. The owner chooses one of two ways in the wizard:
   installer  melSanKel writes a static configuration for the address the server
              has now, or moves it to another one first (server_address.py). Only for a wired interface on NetworkManager, netplan,
              systemd-networkd or ifupdown (Debian without a desktop); on
-             anything else the wizard offers `router` only.
+             anything else the wizard offers `router` only. Each of them is one file in
+             src/network_systems/.
 
 The change is one new file (ifupdown: the one `iface ... inet dhcp` line of the
 interface is replaced, the old file is kept in the journal), recorded in the
@@ -23,295 +24,50 @@ SSH connection repairs itself.
 from __future__ import annotations
 
 import contextlib
-import glob
 import ipaddress
 import json
 import os
-import re
-import shutil
 import signal
 import socket
-import subprocess
 import sys
 import time
-from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 
-NETPLAN_DIR = Path('/etc/netplan')
-NM_DIR = Path('/etc/NetworkManager/system-connections')
-NETWORKD_DIR = Path('/etc/systemd/network')
-INTERFACES = Path('/etc/network/interfaces')
+import network_tools
+import plugins
+from network_tools import Plan, run
+
 BACKUP = Path('/run/melsankel-interfaces.orig')
-MARKER = '# melSanKel fixed the address of this server'  # in a file that existed before (ifupdown)
-RESOLV_CONF = Path('/etc/resolv.conf')
-PROFILE = 'melsankel-static'
-NEW_FILES = (NETPLAN_DIR / '90-melsankel-static.yaml', NM_DIR / f'{PROFILE}.nmconnection', NETWORKD_DIR / '10-melsankel-static.network')
+SYSTEMS = plugins.load('network_systems')
+NEW_FILES = tuple(system.NEW_FILE for system in SYSTEMS if hasattr(system, 'NEW_FILE'))
+MARKERS = tuple(system.MARKER for system in SYSTEMS if hasattr(system, 'MARKER'))  # in a file that existed before
 ROLLBACK_UNIT = 'melsankel-ip-rollback'
 ROLLBACK_SECONDS = 120
 
 
-def run(args, **kw):
-    kw.setdefault('capture_output', True)
-    kw.setdefault('text', True)
-    kw.setdefault('check', False)
-    kw.setdefault('stdin', subprocess.DEVNULL)
-    if 'env' not in kw:
-        kw['env'] = {**os.environ, 'PATH': os.environ.get('PATH', '') + ':' + SBIN}
-    return subprocess.run([str(a) for a in args], **kw)
-
-
 # --- what the server uses ----------------------------------------------------------------
 
-SBIN = '/usr/local/sbin:/usr/sbin:/sbin'
+# Interfaces that never get an address from here: wireless, mobile, and the ones of other programs.
+_NOT_WIRED = ('wl', 'ww', 'tailscale', 'docker', 'br-', 'veth')
 
 
-def _which(name: str):
-    """Where a program is. The settings run as the owner, and on Debian /usr/sbin (ifup, ifdown, netplan) is not in
-    the PATH of a normal user, but the same programs are found and run by root in step 5."""
-    return shutil.which(name) or shutil.which(name, path=SBIN)
-
-
-def _active(unit: str) -> bool:
-    return run(['systemctl', 'is-active', '--quiet', unit]).returncode == 0
-
-
-_NETPLAN_SECTIONS = ('ethernets', 'wifis', 'bridges', 'bonds', 'vlans', 'tunnels', 'modems')
-
-
-def _networkmanager_generated(data) -> bool:
-    """True for a netplan file that NetworkManager wrote for its own connections (Raspberry Pi OS: `90-NM-*.yaml`).
-
-    Such a file only passes a NetworkManager connection through netplan (`renderer: NetworkManager`, `match`
-    rules). It does not configure the device, so it must not hide that NetworkManager manages the interface."""
-    network = (data or {}).get('network') or {}
-    top = network.get('renderer')
-    found = False
-    for section in _NETPLAN_SECTIONS:
-        group = network.get(section)
-        if not isinstance(group, dict):
-            continue
-        for body in group.values():
-            found = True
-            if ((body or {}).get('renderer') or top) != 'NetworkManager':
-                return False
-    return found
-
-
-def _sudo_cat(path: Path) -> str | None:
-    """The text of a file that only root can read, or None. `sudo -n` first (works when sudo is remembered),
-    then with the password prompt when somebody is at the terminal; sudo asks once and remembers."""
-    for command in (['sudo', '-n', 'cat', str(path)], ['sudo', 'cat', str(path)]):
-        if command[1] != '-n':
-            if not sys.stdin.isatty():
-                return None
-            print('  Reading the network settings needs the administrator password.')
-        try:
-            result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=60)
-        except (OSError, subprocess.TimeoutExpired):
-            continue
-        if result.returncode == 0 and result.stdout:
-            return result.stdout
-    return None
-
-
-def _read_netplan(path: Path) -> str:
-    """Netplan files are mode 0600 and the settings run as the user (found on Ubuntu Server: the address was
-    never offered). When the file cannot be read, root reads it for us; if that fails the error stays."""
-    try:
-        return path.read_text()
-    except PermissionError:
-        text = _sudo_cat(path)
-        if text is None:
-            raise
-        return text
-
-
-def _netplan_files(directory: Path = NETPLAN_DIR) -> list:
-    """The netplan files that configure devices themselves; the ones NetworkManager generated are left out.
-
-    Works without PyYAML (it is installed only in step 2, after the settings are asked): a file named `90-NM-*`
-    that says `renderer: NetworkManager` is the generated kind. Netplan files are readable only by root and the
-    settings run as the user, so an unreadable `90-NM-*` file is taken as generated. Any other file that cannot
-    be read stays in the list, so that the caller sees it and does not guess."""
-    try:
-        import yaml
-    except ImportError:
-        yaml = None
-    files = []
-    for path in sorted(directory.glob('*.yaml')):
-        try:
-            text = _read_netplan(path)
-            if yaml is None:
-                generated = path.name.startswith('90-NM-') and 'renderer: NetworkManager' in text
-            else:
-                generated = _networkmanager_generated(yaml.safe_load(text))
-            if generated:
-                continue
-        except Exception:  # unreadable (netplan files are mode 0600, the settings run as the user) or invalid
-            if path.name.startswith('90-NM-'):  # the name netplan gives to the files it generates for NetworkManager
-                continue
-        files.append(path)
-    return files
-
-
-def _interface_mac(interface: str) -> str:
-    try:
-        return Path(f'/sys/class/net/{interface}/address').read_text().strip().lower()
-    except OSError:
+def detect_system(interface: str, *, active=network_tools.active, which=network_tools.which, netplan_dir: Path = Path('/etc/netplan'),
+                  nm_ethernet=None, interfaces: Path = Path('/etc/network/interfaces')) -> str:
+    """The ID of the network system (src/network_systems/) that runs this interface, or '' (not supported: the owner reserves the
+    address in the router). The first system that knows the interface decides, also when it says that it cannot be set."""
+    if not interface or interface.startswith(_NOT_WIRED):
         return ''
-
-
-def _same_device(interface: str, name: str, body: dict, mac: str) -> bool:
-    """One netplan entry describes exactly this interface. The id must be the interface name, because our file is
-    merged into it by id (another id would describe the same device twice). Subiquity (Hyper-V, many VMs) writes
-    `match: {macaddress: ...}` and `set-name`: that is the same device when the address is the one of this
-    interface and the name it sets is the interface name. Any other `match` rule is not guessed."""
-    if name != interface:
-        return False
-    match = (body or {}).get('match')
-    if match is not None:
-        address = str((match or {}).get('macaddress', '')).lower()
-        if set(match or {}) != {'macaddress'} or not mac or address != mac:
-            return False
-    return (body or {}).get('set-name', interface) == interface
-
-
-def _netplan_defines(interface: str, directory: Path = NETPLAN_DIR, mac: str | None = None) -> bool | None:
-    """True when every Ethernet entry in the netplan files describes the interface; None when unreadable.
-
-    An entry with another id or an unknown `match` rule could describe the same device twice, so it is not supported
-    (see `_same_device`). Files that NetworkManager generated are not counted (see `_networkmanager_generated`).
-    """
-    files = _netplan_files(directory)
-    if not files:
-        return True
-    try:
-        import yaml
-    except ImportError:
-        return None
-    for path in files:
-        try:
-            data = yaml.safe_load(_read_netplan(path)) or {}
-        except (OSError, yaml.YAMLError):
-            return None
-        if not isinstance(data, dict):
-            return None
-        for name, body in ((data.get('network') or {}).get('ethernets') or {}).items():
-            if not _same_device(interface, name, body, _interface_mac(interface) if mac is None else mac):
-                return False
-    return True
-
-
-_IFUPDOWN_KEYWORDS = ('auto', 'iface', 'mapping', 'source', 'source-directory', 'no-auto-down', 'no-scripts')
-
-
-def _ifupdown_files(main: Path) -> list:
-    """The main file and the files it includes with `source` / `source-directory` (relative paths are
-    relative to the folder of the main file, as in ifupdown)."""
-    files, seen = [], set()
-
-    def add(path: Path):
-        if path in seen or not path.is_file():
-            return
-        seen.add(path)
-        files.append(path)
-        try:
-            lines = path.read_text().splitlines()
-        except (OSError, UnicodeDecodeError):
-            return
-        for line in lines:
-            words = line.split()
-            if len(words) >= 2 and words[0] in ('source', 'source-directory'):
-                for pattern in words[1:]:
-                    base = Path(pattern) if os.path.isabs(pattern) else main.parent / pattern
-                    if words[0] == 'source-directory':
-                        found = [base / name for name in sorted(os.listdir(base))
-                                 if re.fullmatch(r'[A-Za-z0-9_-]+', name)] if base.is_dir() else []
-                    else:
-                        found = [Path(name) for name in sorted(glob.glob(str(base)))]
-                    for name in found:
-                        add(name)
-
-    add(main)
-    return files
-
-
-def _ifupdown_stanza(interface: str, main: Path = INTERFACES):
-    """(file, text, line number) of the only `iface <interface> inet dhcp` stanza, or None.
-
-    None when the interface has no such stanza, has more than one IPv4 stanza, the stanza has any option of
-    its own (a hardware address, pre-up commands, ... are not guessed), or the file is written by cloud-init
-    (it would write it again at the next boot)."""
-    found = []
-    for path in _ifupdown_files(main):
-        try:
-            text = path.read_text()
-        except (OSError, UnicodeDecodeError):
-            return None
-        lines = text.splitlines()
-        for number, line in enumerate(lines):
-            words = line.split()
-            if len(words) >= 4 and words[0] == 'iface' and words[1] == interface and words[2] == 'inet':
-                options = []
-                for following in lines[number + 1:]:
-                    first = (following.split() or [''])[0]
-                    if first in _IFUPDOWN_KEYWORDS or first.startswith('allow-'):
-                        break
-                    if first and not first.startswith('#'):
-                        options.append(following)
-                found.append((path, text, number, words[3], bool(options)))
-    if len(found) != 1:
-        return None
-    path, text, number, method, options = found[0]
-    if method != 'dhcp' or options or 'cloud-init' in text:
-        return None
-    return path, text, number
-
-
-def detect_system(interface: str, *, active=_active, which=None, netplan_dir: Path = NETPLAN_DIR,
-                  nm_ethernet=None, interfaces: Path = INTERFACES) -> str:
-    """'netplan', 'networkmanager', 'networkd', 'ifupdown' or '' (not supported: the owner reserves the address in the router)."""
-    which = which or _which
-    if not interface or interface.startswith(('wl', 'ww', 'tailscale', 'docker', 'br-', 'veth')):
-        return ''
-    if interface.startswith('wl'):
-        return ''
-    if which('netplan') and _netplan_files(netplan_dir):
-        return 'netplan' if _netplan_defines(interface, netplan_dir) else ''
-    if which('nmcli') and active('NetworkManager'):
-        if nm_ethernet is None:
-            result = run(['nmcli', '-t', '-f', 'DEVICE,TYPE', 'device'])
-            nm_ethernet = f'{interface}:ethernet' in result.stdout.split()
-        return 'networkmanager' if nm_ethernet else ''
-    if active('systemd-networkd') and which('networkctl'):
-        return 'networkd'
-    if which('ifup') and which('ifdown') and _ifupdown_stanza(interface, interfaces) is not None:
-        return 'ifupdown'
+    host = SimpleNamespace(active=active, which=which, netplan_dir=netplan_dir, nm_ethernet=nm_ethernet, interfaces=interfaces)
+    for system in SYSTEMS:
+        answer = system.runs(interface, host)
+        if answer is not None:
+            return system.ID if answer else ''
     return ''
 
 
-# --- the file that melSanKel writes -----------------------------------------------------------
-
-@dataclass
-class Plan:
-    system: str
-    interface: str
-    address: str
-    prefix: int
-    gateway: str
-    dns: list
-    path: Path
-    content: str
-    mode: int
-    apply: list = field(default_factory=list)   # commands that make the file take effect
-    undo: list = field(default_factory=list)    # commands that make the removal of the file take effect
-    original: str | None = None                  # ifupdown: the text of the existing file that is changed (None: new file)
-    pre: list = field(default_factory=list)      # commands that must run before the file is changed
-    resolv: Path | None = None                   # ifupdown: resolv.conf, which the DHCP client empties when it stops
-
-
 def build_plan(system: str, interface: str, address: str, prefix: int, gateway: str, dns: list,
-               previous_connection: str = '', interfaces: Path = INTERFACES) -> Plan:
+               previous_connection: str = '', interfaces: Path = Path('/etc/network/interfaces')) -> Plan:
     """The one file for the chosen network system. Nothing is written here."""
     ipaddress.IPv4Address(address)
     ipaddress.IPv4Address(gateway)
@@ -319,52 +75,11 @@ def build_plan(system: str, interface: str, address: str, prefix: int, gateway: 
         raise ValueError('The network prefix is not suitable for a static address.')
     for server in dns:
         ipaddress.IPv4Address(server)
-    if system == 'netplan':
-        content = (
-            'network:\n  version: 2\n  ethernets:\n'
-            f'    {interface}:\n      dhcp4: false\n'
-            f'      addresses: [{address}/{prefix}]\n'
-            f'      routes:\n        - to: default\n          via: {gateway}\n'
-            f'      nameservers:\n        addresses: [{", ".join(dns)}]\n')
-        return Plan(system, interface, address, prefix, gateway, dns,
-                    NEW_FILES[0], content, 0o600,
-                    apply=[['netplan', 'generate'], ['netplan', 'apply']], undo=[['netplan', 'apply']])
-    if system == 'networkmanager':
-        content = (
-            f'[connection]\nid={PROFILE}\ntype=ethernet\ninterface-name={interface}\n'
-            'autoconnect=true\nautoconnect-priority=100\n\n'
-            f'[ipv4]\nmethod=manual\naddress1={address}/{prefix},{gateway}\ndns={";".join(dns)};\n\n'
-            '[ipv6]\nmethod=auto\n')
-        back = [['nmcli', 'connection', 'up', previous_connection]] if previous_connection else []
-        return Plan(system, interface, address, prefix, gateway, dns,
-                    NEW_FILES[1], content, 0o600,
-                    apply=[['nmcli', 'connection', 'reload'], ['nmcli', 'connection', 'up', PROFILE]],
-                    undo=[['nmcli', 'connection', 'reload'], *back])
-    if system == 'networkd':
-        content = (
-            f'[Match]\nName={interface}\n\n[Network]\nAddress={address}/{prefix}\nGateway={gateway}\n'
-            + ''.join(f'DNS={server}\n' for server in dns))
-        return Plan(system, interface, address, prefix, gateway, dns,
-                    NEW_FILES[2], content, 0o644,
-                    apply=[['networkctl', 'reload'], ['networkctl', 'reconfigure', interface]],
-                    undo=[['networkctl', 'reload'], ['networkctl', 'reconfigure', interface]])
-    if system == 'ifupdown':
-        found = _ifupdown_stanza(interface, interfaces)
-        if found is None:
-            raise ValueError('The network setup of this interface is not a plain DHCP stanza of ifupdown.')
-        path, text, number = found
-        lines = text.split('\n')
-        lines[number:number + 1] = [
-            f'{MARKER} (this was: iface {interface} inet dhcp)',
-            f'iface {interface} inet static',
-            f'    address {address}/{prefix}',
-            f'    gateway {gateway}',
-            f'    dns-nameservers {" ".join(dns)}']
-        return Plan(system, interface, address, prefix, gateway, dns, path, '\n'.join(lines), 0o644,
-                    apply=[['ifup', interface]],
-                    undo=[['ifdown', '--force', interface], ['ip', 'addr', 'flush', 'dev', interface], ['ifup', interface]],
-                    original=text, pre=[['ifdown', interface]], resolv=RESOLV_CONF)
-    raise ValueError('This network system is not supported.')
+    chosen = next((found for found in SYSTEMS if found.ID == system), None)
+    if chosen is None:
+        raise ValueError('This network system is not supported.')
+    return chosen.plan(SimpleNamespace(interface=interface, address=address, prefix=prefix, gateway=gateway, dns=dns,
+                                       previous_connection=previous_connection, interfaces=interfaces))
 
 
 def current_values(interface: str):
@@ -389,8 +104,7 @@ def current_values(interface: str):
                     pass
     except OSError:
         pass
-    connection = run(['nmcli', '-g', 'GENERAL.CONNECTION', 'device', 'show', interface]).stdout.strip() \
-        if shutil.which('nmcli') else ''
+    connection = next((name for system in SYSTEMS if hasattr(system, 'connection') and (name := system.connection(interface))), '')
     return infos[0]['local'], int(infos[0]['prefixlen']), gateways[0], servers or [gateways[0]], connection
 
 
@@ -631,7 +345,7 @@ def _finished_before(address: str) -> Path | None:
         if path is None or not path.is_file():
             continue
         content = path.read_bytes()  # the journal also holds files that are not text, such as the keys of the package sources
-        if address.encode() in content and (path in NEW_FILES or MARKER.encode() in content):
+        if address.encode() in content and (path in NEW_FILES or any(marker.encode() in content for marker in MARKERS)):
             return path
     return None
 

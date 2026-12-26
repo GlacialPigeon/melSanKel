@@ -34,6 +34,7 @@ Potrjene 26. 12. 2026:
 | B20 | Zasebni dostop prek aplikacije Cloudflare One je druga možnost poleg Tailscale, če preizkus P5 uspe. |
 | B21 | Strežnik, ki kaj objavlja, dobi celo ločeno domeno, ne poddomene (razlog v 3.4). |
 | B22 | SFTP je dodaten cilj kopij za napravo na drugi lokaciji. Dostop do te naprave uredi njen lastnik na svoji strani. melSanKel potrebuje samo naslov, vrata, uporabnika, mapo in ključ. Samba ostane za lokalno omrežje in VPN. |
+| B23 | Obnova in kopija ene storitve: kopija je vedno popolna, del (vse, podatki, nastavitve) se izbere pri obnovi (razdelek 6). |
 | B24 | Ena stvar je v eni datoteki, skupna koda ne vpraša po imenu (razdelek 7a). |
 
 ## 2. Vloge in pravice
@@ -219,7 +220,7 @@ Omejitve, ki jih program pove pred vklopom:
 - Obnova na čistem sistemu: najprej arhiv jedra, nato `restic`. Obnova ene aplikacije: `mlsk backup restore APP`.
 - `mlsk backup rotate-key` mora zamenjati tudi geslo shrambe.
 
-### Obnova in kopija ene storitve (B23, predlog, čaka potrditev)
+### Obnova in kopija ene storitve (B23)
 
 Zahteva lastnika: obnoviti samo eno storitev, da se novejše spremembe drugih ne prepišejo, in ločiti podatke od nastavitev.
 

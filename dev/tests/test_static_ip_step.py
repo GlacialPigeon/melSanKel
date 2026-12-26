@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / 'dev/tests'))
 import change_journal  # noqa: E402
 import phase_state  # noqa: E402
 import setup_config  # noqa: E402
+import plugins  # noqa: E402
 import static_ip  # noqa: E402
 from _sample_config import sample_config  # noqa: E402
 
@@ -171,7 +172,7 @@ class LostSession(unittest.TestCase):
         self.assertEqual(self.finished('melsankel-static.nmconnection', text), self.base / 'melsankel-static.nmconnection')
 
     def test_an_existing_file_of_ifupdown(self):
-        text = f'{static_ip.MARKER} (this was: iface eth0 inet dhcp)\n    address {ADDRESS}/24\n'
+        text = f'{static_ip.MARKERS[0]} (this was: iface eth0 inet dhcp)\n    address {ADDRESS}/24\n'
         self.assertEqual(self.finished('interfaces', text, new=False), self.base / 'interfaces')
 
     def test_other_files_of_the_journal_are_not_text(self):
@@ -220,7 +221,8 @@ class WholeStep(unittest.TestCase):
                                          'PATH': f"{base / 'bin'}:{os.environ['PATH']}"}), \
                  patch.object(change_journal, '_root'), patch.object(change_journal, 'STATE', state), \
                  patch.object(change_journal, 'JOURNAL', state / 'changes.jsonl'), patch.object(change_journal, 'SNAPSHOTS', state / 'original'), \
-                 patch.object(static_ip, 'NEW_FILES', files), patch.object(static_ip, 'detect_system', lambda _i: 'networkmanager'):
+                 patch.object(static_ip, 'NEW_FILES', files), patch.object(plugins.get('network_systems', 'networkmanager'), 'NEW_FILE', target), \
+                 patch.object(static_ip, 'detect_system', lambda _i: 'networkmanager'):
                 change_journal.before_file(str(key))
                 key.write_bytes(b'\x99\x02\x0d\x04')
                 change_journal.after_file(str(key))
