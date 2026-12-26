@@ -139,11 +139,8 @@ def table(items):
 
 def expected_triggers(channel):
     """The trigger ids that WUD has to show for the selected channel (names are lower case)."""
-    import notifications
-    ids=['dockercompose.mel']
-    for kind in (('ntfy',) if channel=='ntfy' else ('telegram',) if channel=='telegram' else ('ntfy','telegram')):
-        ids+=[kind+'.'+name.lower() for name in notifications.WUD_TRIGGERS[kind]]
-    return ids
+    import channels
+    return ['dockercompose.mel']+[notifier.ID+'.'+name.lower() for notifier in channels.chosen(channel) for name in notifier.WUD_TRIGGERS]
 
 
 def state(stacks):

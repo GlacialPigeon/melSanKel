@@ -1,5 +1,6 @@
 """Core service: Mailpit. One file describes the Compose project of this service."""
 import catalogue as c
+import channels
 
 ID='mailpit'
 LABEL='Mailpit'
@@ -18,7 +19,7 @@ def build(shared):
           # Some programs and devices cannot send without a username and a password: any will do, and none too.
           # The username becomes a tag of the message, so its sender can be found.
           'MP_SMTP_AUTH_ACCEPT_ANY':'true','MP_SMTP_AUTH_ALLOW_INSECURE':'true','MP_TAGS_USERNAME':'true','MP_SMTP_RELAY_ALL':'false','MP_UI_AUTH':'__MLSK_USER__:'+c.password(),'MAILPIT_LOGIN_USER':'__MLSK_USER__'}
-    if c.CHANNEL!='telegram' and c.ntfy_templates():mail['MP_WEBHOOK_URL']=c.mail_webhook(shared['ntfy_publisher_password'])
+    if channels.uses(c.CHANNEL,'ntfy') and c.ntfy_templates():mail['MP_WEBHOOK_URL']=c.mail_webhook(shared['ntfy_publisher_password'])
     a=c.App('mailpit','Mailpit','Local mail','axllent/mailpit',8025,['./data:/data'],mail,login='Web interface uses HTTP Basic Auth: __MLSK_USER__ / password from MP_UI_AUTH in .env. SMTP remains local; mail never leaves this server. A new message sends sender and subject (not the text) to ntfy, topic lab-info. Messages older than 30 days are deleted.',host='mail',source='https://mailpit.axllent.org/docs/configuration/http/')
     # `mlsk mail-devices on` puts port 1025 on the address of the server. Until then only the server itself reaches it, on any free port: a fixed
     # one could belong to another program, and Mailpit would not start.

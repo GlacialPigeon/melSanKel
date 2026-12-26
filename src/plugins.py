@@ -92,9 +92,16 @@ INTERFACES: dict[str, dict] = {
             "LABEL": str,              # name shown to the person
             "NOTE": str,               # one sentence about the channel, shown when the person chooses
             "send": callable,          # (level, title, body, url, topic, silent) -> None; raises when it fails
+            "WUD_TRIGGERS": dict,      # {trigger: EVENTS, THRESHOLD, ONDIGEST, texts, values}: the notices What's Up Docker sends itself
+            "WUD_OBSOLETE": tuple,     # triggers of earlier versions, removed from the settings
+            "wud_connection": callable,  # (domain) -> the settings every trigger needs; raises RuntimeError when it is not connected
+            "kuma_notification": callable,  # (alone) -> the notification for Uptime Kuma, or None when another channel is enough
         },
         "optional": {
             "ORDER": int,
+            "PREPARE": str,            # what the person has to have ready, for the checklist
+            "MANUAL_STEP": str,        # what the installation cannot do alone, for `--plan`
+            "FAILED_HINT": str,        # what `mlsk selftest --notify` adds when the message was not delivered
             "SHOWS_COMMAND": bool,     # True: the text names the Telegram command that deals with the message (a channel without buttons)
         },
     },

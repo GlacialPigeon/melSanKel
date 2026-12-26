@@ -15,6 +15,7 @@ from typing import Callable
 
 import yaml
 
+import channels
 import wud_api
 from app_manifest import validate_manifest
 from setup_config import load as load_setup
@@ -160,7 +161,7 @@ def wud_draft_ready(
         if not isinstance(paths, dict) or not isinstance(settings, dict):
             return False
         channel = settings.get("channel")
-        if channel not in ("ntfy", "telegram", "both"):
+        if not channels.known(channel):
             return False
         if (not isinstance(paths.get("stacks_dir"), str) or
                 Path(paths["stacks_dir"]) != root or not root.is_absolute() or

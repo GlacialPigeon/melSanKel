@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+import channels
 import notifications
 import plugins
 import setup_config
@@ -30,9 +31,19 @@ class NotifierContract(unittest.TestCase):
 
     def test_selected(self):
         for m in NOTIFIERS:
-            self.assertTrue(notifications.selected(m.ID, m.ID))
-            self.assertTrue(notifications.selected("both", m.ID))
-            self.assertFalse(notifications.selected("nothing", m.ID))
+            self.assertTrue(channels.uses(m.ID, m.ID))
+            self.assertTrue(channels.uses("both", m.ID))
+            self.assertFalse(channels.uses("nothing", m.ID))
+            self.assertEqual([c.ID for c in channels.chosen(m.ID)], [m.ID])
+            self.assertEqual(channels.with_added(m.ID, m.ID), m.ID)
+        self.assertEqual(channels.chosen(channels.ALL), NOTIFIERS)
+        self.assertEqual(channels.with_added(NOTIFIERS[0].ID, NOTIFIERS[1].ID), channels.ALL)
+
+    def test_the_notices_of_wud_are_complete(self):
+        for m in NOTIFIERS:
+            events = [event for spec in m.WUD_TRIGGERS.values() for event in spec['EVENTS'].split(',')]
+            self.assertEqual(sorted(events), ['available', 'failure', 'rollback', 'success'], m.ID)
+            self.assertFalse(set(m.WUD_TRIGGERS) & set(m.WUD_OBSOLETE), m.ID)
 
     def test_notify_sends_only_to_the_chosen_channel(self):
         for chosen in NOTIFIERS:

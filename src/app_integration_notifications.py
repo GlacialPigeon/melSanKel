@@ -14,6 +14,7 @@ import stat
 from pathlib import Path
 from typing import Callable
 
+import channels
 import notifications
 from app_manifest import validate_manifest
 from setup_config import load as load_setup
@@ -132,7 +133,7 @@ def notifications_draft_ready(
         if not isinstance(settings, dict) or not isinstance(paths, dict):
             return False
         selected = settings.get("channel")
-        if selected not in ("ntfy", "telegram", "both"):
+        if not channels.known(selected):
             return False
         configured_root = paths.get("stacks_dir")
         if (not isinstance(configured_root, str) or not root.is_absolute() or
@@ -140,8 +141,8 @@ def notifications_draft_ready(
                 not root.is_dir()):
             return False
 
-        required_ntfy = selected in ("ntfy", "both")
-        required_telegram = selected in ("telegram", "both")
+        required_ntfy = channels.uses(selected, "ntfy")
+        required_telegram = channels.uses(selected, "telegram")
         telegram = None
         if required_ntfy:
             directory = root / "ntfy"

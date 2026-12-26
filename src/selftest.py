@@ -24,6 +24,7 @@ import urllib.error
 from dataclasses import dataclass
 from pathlib import Path
 
+import channels
 import pinned_https
 
 PASS, FAIL, SKIPPED, WARNING = 'PASS', 'FAIL', 'SKIPPED', 'WARNING'
@@ -509,7 +510,7 @@ def images_check(ctx):
 
 @check('ntfy')
 def ntfy_check(ctx):
-    if ctx.channel == 'telegram':
+    if not channels.uses(ctx.channel, 'ntfy'):
         return Result('ntfy', 'health', SKIPPED, 'ntfy is not a selected channel')
     url = f'https://ntfy.{ctx.domain}/v1/health'
     try:
@@ -619,7 +620,7 @@ def vault_check(ctx):
 def mailpit_webhook_check(ctx):
     """New mail is announced on lab-info (23.2); only with an ntfy that can leave the mail text out."""
     from catalogue import read_env
-    if ctx.channel == 'telegram':
+    if not channels.uses(ctx.channel, 'ntfy'):
         return Result('Mailpit', 'new mail notice', SKIPPED, 'ntfy is not a selected channel')
     try:
         values = read_env(ctx.stacks / 'mailpit/.env')
@@ -739,9 +740,8 @@ def notification_check(ctx):
     if ctx.send is None:
         return Result('Notifications', 'test message', SKIPPED, 'no sender is available')
     results = []
-    for channel in ('ntfy', 'telegram'):
-        if ctx.channel not in (channel, 'both'):
-            continue
+    for notifier in channels.chosen(ctx.channel):
+        channel = notifier.ID
         for level in TEST_LEVELS:
             name = f'{channel} {level}'
             title, body = f'melSanKel selftest: {level}', f'Test message of level {level}. No action needed.'
@@ -759,9 +759,7 @@ def notification_check(ctx):
             elif sent == 'MUTED':
                 results.append(Result('Notifications', name, SKIPPED, 'held back by /mute in the Telegram bot (send /mute_off)'))
             else:
-                hint = (' Telegram sometimes answers slowly: look in the chat, the message may still arrive, then run the selftest again.'
-                        if channel == 'telegram' else '')
-                results.append(Result('Notifications', name, FAIL, 'the message was not delivered after two tries.' + hint))
+                results.append(Result('Notifications', name, FAIL, 'the message was not delivered after two tries.' + getattr(notifier, 'FAILED_HINT', '')))
                 break  # the other levels would fail the same way; do not send more into a broken channel
     return results or Result('Notifications', 'test message', SKIPPED, 'no channel is selected')
 

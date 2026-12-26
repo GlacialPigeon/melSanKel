@@ -3,6 +3,7 @@ import os, subprocess, sys, time
 from terminal_format import after_input, blank_line, columns, command_block as _commands, heading as _heading, status as _status, web_address
 from terminal_format import output as print
 import catalogue
+import channels
 import compose_files
 from catalogue import read_env
 import notifications
@@ -44,7 +45,7 @@ def ntfy_ready():
     """Step 8: what ntfy is and how to sign in. The topics are on the account already, and one message is waiting there."""
     user=read_env(base.ROOT/'ntfy/.env')['NTFY_ADMIN_USER']
     _heading('NTFY')
-    also='also ' if notifications.channel()=='both' else ''
+    also='also ' if len(channels.chosen(notifications.channel()))>1 else ''
     print('  melSanKel '+also+'sends your alerts to ntfy, which runs on this server.')
     print('  You can read them in the browser:')
     web_address('https://ntfy.'+catalogue.DOMAIN)

@@ -3,6 +3,7 @@ import datetime, os, shutil, subprocess, sys, time
 from terminal_format import check_rows, color, columns, command_block as _commands, format_time, heading as _heading, status as _status, symbol
 from terminal_format import output as print
 import catalogue
+import channels
 from catalogue import read_env
 import notifications
 import telegram_bot
@@ -158,7 +159,7 @@ def _checks_part():
 def _messages_part(docker=True):
     rows,good=[],[]
     if not docker:pass
-    elif notifications.channel() in ('ntfy','both'):
+    elif channels.uses(notifications.channel(),'ntfy'):
         try:valid=notifications.ntfy_token_valid(base.ROOT)
         except (OSError,KeyError):valid=False
         rows.append(('OK','ntfy','accepts messages from melSanKel') if valid else ('ERROR','ntfy token','not accepted by ntfy; run: mlsk internal ntfy-init'))

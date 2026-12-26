@@ -3,6 +3,7 @@ import contextlib, json, os, subprocess, sys, time
 from terminal_format import blank_line, status as _status
 from terminal_format import output as print
 import catalogue
+import channels
 from catalogue import read_env
 import kuma_api
 from interaction import ask
@@ -284,17 +285,8 @@ def kuma_channels(replace=(),announce=True):
     values=read_env(base.ROOT/'autokuma/.env')
     if not values.get('AUTOKUMA__KUMA__USERNAME') or not values.get('AUTOKUMA__KUMA__PASSWORD'):
         raise RuntimeError('Uptime Kuma has no account for melSanKel yet. Run: mlsk kuma-setup')
-    channel,wanted=catalogue.CHANNEL,[]
-    if channel in ('ntfy','both'):
-        token=read_env(base.ROOT/'ntfy/.env').get('NTFY_PUBLISHER_TOKEN','')
-        if not token:raise RuntimeError('ntfy has no publisher token yet. Run: mlsk internal ntfy-init')
-        wanted.append(kuma_api.ntfy_notification(token))
-    if channel in ('telegram','both'):
-        path=base.ROOT/'_lab/telegram.json'
-        if path.exists():
-            saved=json.loads(path.read_text());wanted.append(kuma_api.telegram_notification(saved['token'],saved['chat_id']))
-        elif channel=='telegram':
-            raise RuntimeError('Telegram is not set up yet. Run: mlsk telegram setup')
+    chosen=channels.chosen(catalogue.CHANNEL)
+    wanted=[found for notifier in chosen if (found:=notifier.kuma_notification(len(chosen)==1))]
     try:
         with base.no_line('Connecting the alerts'):
             result=kuma_api.configure(_kuma_runner,values['AUTOKUMA__KUMA__USERNAME'],values['AUTOKUMA__KUMA__PASSWORD'],catalogue.TZ,wanted,replace=replace)

@@ -22,6 +22,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+import channels
 import watch_settings
 from terminal_format import format_age, format_time
 
@@ -202,7 +203,7 @@ class Host:
         return notifications.notify(level, title, body, url=url, strict=False, only=channel, command=command).get(channel, 'FAILED')
 
     def channels(self):
-        return ['ntfy', 'telegram'] if self.channel == 'both' else [self.channel]
+        return [notifier.ID for notifier in channels.chosen(self.channel)]
 
     def ntfy_token_valid(self):
         import notifications

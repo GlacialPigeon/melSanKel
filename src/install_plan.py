@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answers
+import channels
 import plugins
 from terminal_format import columns, error as show_error, grid, heading, output as print, table
 
@@ -33,8 +34,8 @@ WORDS = {'ntfy': 'ntfy', 'telegram': 'Telegram', 'both': 'ntfy and Telegram', 'v
 
 def _needed(channel):
     """What the installation cannot do alone. Telegram only when it is chosen, or when that is still asked."""
-    telegram = {None: ("Telegram, if you choose it",), "ntfy": ()}.get(channel, ("connecting Telegram",))
-    return ("the sign-in to Tailscale and the approval of the route", "your account in Vaultwarden", *telegram, "saving the recovery key")
+    connect = [n.MANUAL_STEP for n in channels.chosen(channel) if hasattr(n, "MANUAL_STEP")] if channel else ["Telegram, if you choose it"]
+    return ("the sign-in to Tailscale and the approval of the route", "your account in Vaultwarden", *connect, "saving the recovery key")
 
 
 def _installed(channel):

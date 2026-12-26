@@ -12,6 +12,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import channels  # noqa: E402
+
 STEP_NAMES = (
     "Check this server", "Install the system", "Connect Tailscale", "Start DNS and the proxy",
     "Set up network access", "Get the HTTPS certificate", "Start the core services",
@@ -20,8 +22,8 @@ STEP_NAMES = (
 
 def step_phases(channel: str) -> list[list[str]]:
     """The phases of every step, for the chosen notification channel."""
-    ntfy = channel != "telegram"
-    telegram = channel != "ntfy"
+    ntfy = channels.uses(channel, "ntfy")
+    telegram = channels.uses(channel, "telegram")
     return [
         ["preflight"],
         ["system", "tailscale", "vault-cli", "images"],

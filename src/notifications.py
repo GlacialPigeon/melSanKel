@@ -21,19 +21,16 @@ import urllib.request
 from pathlib import Path
 
 import catalogue
+import channels
 import file_owner
 import pinned_https
+import wud_texts
 from setup_config import load
 from catalogue import NTFY_TOPICS, read_env, write_env
 
 
 def root():
     return Path(load()['paths']['stacks_dir'])
-
-
-def selected(setting,name):
-    """True when the saved channel setting ('ntfy', 'telegram', 'both') includes this channel."""
-    return setting==name or setting=='both'
 
 
 def channel():
@@ -87,10 +84,12 @@ def enable_telegram_channel():
     """Telegram was set up after the installation chose ntfy only: both channels are used from now on."""
     from setup_config import config_path, load as load_config, save
     config=load_config()
-    if config.get('notifications',{}).get('channel','ntfy')=='ntfy':
-        config['notifications']['channel']='both'
+    before=config.get('notifications',{}).get('channel','ntfy')
+    after=channels.with_added(before,'telegram')
+    if after!=before:
+        config['notifications']['channel']=after
         save(config_path(),config,replace=True)
-        catalogue.CHANNEL='both'  # read when the command started; Uptime Kuma is set up from it later in the same command
+        catalogue.CHANNEL=after  # read when the command started; Uptime Kuma is set up from it later in the same command
 
 
 def telegram_record():
@@ -347,9 +346,9 @@ def notify(level,title,body,url=None,topic=None,strict=True,only=None,command=No
     try:folder=root()
     except (OSError,KeyError,RuntimeError,ValueError):folder=None  # no saved setup (a test, a half-installed system): nothing to mute or record
     muted=bool(folder) and notify_mute.blocks(folder,level)
-    for notifier in plugins.load('notifiers'):
+    for notifier in channels.chosen(channel()):
         name=notifier.ID
-        if not selected(channel(),name) or (only is not None and name!=only):continue
+        if only is not None and name!=only:continue
         if muted:
             results[name]='MUTED'
             notify_history.record(folder,level,name,'MUTED',title)
@@ -378,90 +377,31 @@ def _log_failure(name,exc):
         pass
 
 
-# Texts of the WUD notices (45.2). They are JavaScript template literals that WUD fills in; they stay
-# in `wud/notifications.env` (single quotes), so Compose does not change them.
-_WUD_CHANGE=('container.updateKind.localValue + " → " + container.updateKind.remoteValue'
-             ' + " (" + (container.updateKind.semverDiff || container.updateKind.kind) + ")"')
-# With the tag `latest` the tag says nothing: the two versions are what the images say about themselves, the same as in wud_api.
-_WUD_DIGEST=('!container.image?.version || !container.result?.version ? "A new build, without a version number"'
-             ' : container.image.version === container.result.version ? container.image.version + ", rebuilt"'
-             ' : container.image.version + " → " + container.result.version'
-             ' + (["major", "minor", "patch"].includes(container.updateKind.semverDiff) ? " (" + container.updateKind.semverDiff + ")" : "")')
-_WUD_NAME='${container.displayName}'
-_WUD_ROLLBACK={
-    'ROLLBACKTITLE':'${status === "failed" ? "Rollback failed: " : "Rolled back: "}${name}',
-    'ROLLBACKBODY':'${status === "failed" ? "The rollback failed at step " + (error_step || "unknown") + ": " + (error_message || "") : "Back on " + (oldImageRef || "the previous image") + ". Reason: " + (reason || "unknown") + "."}'}
-_WUD_AVAILABLE={'SIMPLETITLE':'${container.updateKind.semverDiff === "major" ? "Major update available: " : "Update available: "}'+_WUD_NAME}
-
-
 def _image_mode():
     return load().get('images',{}).get('mode','verified')
 
 
-def wud_available_body(domain,telegram):
-    """An update that is available, one thing per line: the versions, what a major one can need, and where to start it. `telegram`:
-    the bot can start it too, and a tap on its command shows the buttons (5.7). WUD fills it in as a JavaScript template literal, so
-    `\\n` is a new line; a real one is not possible in the file."""
-    address='https://wud.'+domain
-    change=_WUD_CHANGE if _image_mode()=='verified' else 'container.updateKind.kind !== "digest" ? '+_WUD_CHANGE+' : '+_WUD_DIGEST
-    return ('${'+change+'}'
-            '${container.updateKind.semverDiff === "major" ? "\\nIt can need something done by hand."'
-            ' + (container.changelogUrl ? " Read first: " + container.changelogUrl : "") : ""}'
-            +('\\nUpdate it in Telegram: /update\\nOr in the browser: ' if telegram else '\\nUpdate it in the browser: ')+address)
+def wud_available_body(domain,bot):
+    return wud_texts.available_body(domain,bot,_image_mode()=='verified')
 
 
-_WUD_UPDATED={'SUCCESSTITLE':'Updated: '+_WUD_NAME,'SUCCESSBODY':_WUD_NAME+' was updated and is running.'}
-_WUD_FAILED={'FAILURETITLE':'Update failed: '+_WUD_NAME,'FAILUREBODY':'${error}'}
-# WUD sends a rollback notice from EVERY notifier trigger, whatever its EVENTS say (checked in WUD 9.7.0): the fewer
-# the triggers of a channel, the fewer the copies. Telegram has one trigger. ntfy has two: the one for lab-info also
-# says "Rolled back" (a copy on the quiet topic), the one for lab-alerts is the notice that matters.
-WUD_TEXTS={
-    'ntfy':{'MEL':{**_WUD_AVAILABLE,**_WUD_UPDATED,**_WUD_ROLLBACK},
-            'MELFAIL':{**_WUD_FAILED,**_WUD_ROLLBACK}},
-    'telegram':{'MEL':{**_WUD_AVAILABLE,**_WUD_UPDATED,**_WUD_FAILED,**_WUD_ROLLBACK}},
-}
-# Which notices go where. Updates are information (lab-info); a failure needs attention (lab-alerts).
-# THRESHOLD "all" lets minor, patch and major updates pass (for a notice of an available update WUD's "minor" would
-# stop the major ones); a changed digest always passes a threshold. With pinned versions ONDIGEST=false keeps digests out of the
-# notices (they are listed by `mlsk updates`). With the newest versions every update is a changed digest, so there it is `true`.
-WUD_TRIGGERS={
-    'ntfy':{
-        'MEL':{'EVENTS':'available,success','THRESHOLD':'all','ONDIGEST':'false','topic':'lab-info','priority':2,'tags':'information_source'},
-        'MELFAIL':{'EVENTS':'failure,rollback','topic':'lab-alerts','priority':4,'tags':'warning'},
-    },
-    'telegram':{
-        'MEL':{'EVENTS':'available,success,failure,rollback','THRESHOLD':'all','ONDIGEST':'false'},
-    },
-}
-# Triggers of earlier versions of this file; they would send the same notice a second time.
-WUD_OBSOLETE={'ntfy':('MELMAJOR','MELOK'),'telegram':('MELMAJOR','MELOK','MELFAIL')}
+def _wud_prefix(notifier,trigger=''):
+    return 'WUD_TRIGGER_'+notifier.ID.upper()+'_'+(trigger+'_' if trigger else '')
 
 
-def wud_trigger_values(kind):
-    """Every setting of the notices for one channel (`ntfy` or `telegram`), keyed by the WUD variable name."""
-    name=kind.upper();values={};domain=load()['domain']['name']
-    if kind=='ntfy':
-        token=read_env(root()/'ntfy/.env').get('NTFY_PUBLISHER_TOKEN','')
-        if not token:raise RuntimeError('ntfy has no publisher token yet. Run: mlsk internal ntfy-init')
-        click='https://wud.'+domain
-    else:
-        path=root()/'_lab/telegram.json'
-        if not path.exists():raise RuntimeError('Telegram is not set up yet. Run: mlsk telegram setup')
-        saved=json.loads(path.read_text())
-    for trigger,spec in WUD_TRIGGERS[kind].items():
-        prefix='WUD_TRIGGER_'+name+'_'+trigger+'_'
+def wud_trigger_values(notifier):
+    """Every setting of the notices for one channel (src/notifiers/), keyed by the WUD variable name."""
+    values={};domain=load()['domain']['name']
+    connection=notifier.wud_connection(domain)
+    for trigger,spec in notifier.WUD_TRIGGERS.items():
+        prefix=_wud_prefix(notifier,trigger)
         values[prefix+'MODE']='simple'
         values[prefix+'ONCE']='true'
         for key in ('EVENTS','THRESHOLD','ONDIGEST'):
             if key in spec:values[prefix+key]='true' if key=='ONDIGEST' and _image_mode()=='latest' else spec[key]
-        for key,text in WUD_TEXTS[kind][trigger].items():values[prefix+key]=text
-        if 'available' in spec['EVENTS']:values[prefix+'SIMPLEBODY']=wud_available_body(domain,channel() in ('telegram','both'))
-        if kind=='ntfy':
-            # N8: over the Docker network, not through DNS and the proxy; the publisher token (N3).
-            values.update({prefix+'URL':'http://ntfy',prefix+'TOPIC':spec['topic'],prefix+'AUTH_TOKEN':token,
-                           prefix+'PRIORITY':str(spec['priority']),prefix+'TAGS':spec['tags'],prefix+'CLICK':click})
-        else:
-            values.update({prefix+'BOTTOKEN':saved['token'],prefix+'CHATID':str(saved['chat_id'])})
+        for key,text in spec['texts'].items():values[prefix+key]=text
+        if 'available' in spec['EVENTS']:values[prefix+'SIMPLEBODY']=wud_available_body(domain,channels.uses(channel(),'telegram'))
+        values.update({prefix+key:value for key,value in {**connection,**spec.get('values',{})}.items()})
     return values
 
 
@@ -470,19 +410,19 @@ def configure_wud():
     longer selected loses its settings."""
     path=root()/'wud/notifications.env'
     values=read_env(path) if path.exists() else {}
-    for kind in ('ntfy','telegram'):
-        if channel() not in (kind,'both'):
-            prefix='WUD_TRIGGER_'+kind.upper()+'_'
-            values={key:value for key,value in values.items() if not key.startswith(prefix)}
-        else:
-            for trigger in WUD_OBSOLETE[kind]:
-                prefix='WUD_TRIGGER_'+kind.upper()+'_'+trigger+'_'
-                values={key:value for key,value in values.items() if not key.startswith(prefix)}
-            # Telegram may have been connected, or left out, since the text was written: then it is ours to change.
-            ours=[wud_available_body(load()['domain']['name'],telegram) for telegram in (True,False)]
-            for key,value in wud_trigger_values(kind).items():
-                if key.endswith('_SIMPLEBODY') and values.get(key) in ours:values[key]=value
-                values.setdefault(key,value)
+    for notifier in plugins.load('notifiers'):
+        ours=_wud_prefix(notifier)
+        if not channels.uses(channel(),notifier.ID):
+            values={key:value for key,value in values.items() if not key.startswith(ours)}
+            continue
+        for trigger in notifier.WUD_OBSOLETE:
+            old=_wud_prefix(notifier,trigger)
+            values={key:value for key,value in values.items() if not key.startswith(old)}
+        # Telegram may have been connected, or left out, since the text was written: then it is ours to change.
+        texts=[wud_available_body(load()['domain']['name'],bot) for bot in (True,False)]
+        for key,value in wud_trigger_values(notifier).items():
+            if key.endswith('_SIMPLEBODY') and values.get(key) in texts:values[key]=value
+            values.setdefault(key,value)
     if path.exists() and read_env(path)==values:return
     with tempfile.TemporaryDirectory(prefix='.wud-notifications-',dir=path.parent) as temporary:
         candidate=Path(temporary)/'notifications.env'

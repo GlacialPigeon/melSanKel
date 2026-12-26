@@ -4,6 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 import plugins
+import channels
 from setup_config import load
 from phase_state import is_done
 from terminal_format import Progress, blank_line, color as _color, columns, command_block, heading as _heading, status as _status, web_address
@@ -158,7 +159,7 @@ def next_steps(cfg,start_page,bot):
     print('  Your logins are in Vaultwarden, in the folder melSanKel.')
     print('  Turn on two-step login there: Settings > Security > Two-step login')
     _heading('PHONES')
-    print('  A phone needs Tailscale to reach your services'+('.' if channel=='telegram' else ', and ntfy for the alerts.'))
+    print('  A phone needs Tailscale to reach your services'+('.' if not channels.uses(channel,'ntfy') else ', and ntfy for the alerts.'))
     _commands('bash install.sh phones')
     _heading('YOUR OWN APPS')
     print('  melSanKel starts the app and gives it an address and monitoring.')
@@ -177,7 +178,7 @@ def next_steps(cfg,start_page,bot):
           ('sudo mlsk telegram bot actions enable','stop, restart or update a service','actions'),
           ('sudo mlsk telegram bot danger enable','reboot the server, update everything','danger')]
     rows=[(_color(command,'cyan'),text) for command,text,name in rows if not bot[name]]
-    if channel!='ntfy' and rows:
+    if channels.uses(channel,'telegram') and rows:
         _heading('TELEGRAM BOT')
         print('  Your bot can also answer and do things.')
         print('  Turn on only what you need, from the top down:')

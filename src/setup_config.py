@@ -22,6 +22,7 @@ import tempfile
 import tomllib
 from pathlib import Path
 import answers
+import channels
 import config_home
 import os_support
 import plugins
@@ -37,7 +38,7 @@ FORMAT_VERSION = 3
 _NOTIFIERS = plugins.load("notifiers")
 # One choice per channel, and "both" for all of them (the channels are the files of src/notifiers/).
 NOTIFICATION_LABELS = tuple(m.LABEL for m in _NOTIFIERS) + (" and ".join(m.LABEL for m in _NOTIFIERS),)
-NOTIFICATION_VALUES = tuple(m.ID for m in _NOTIFIERS) + ("both",)
+NOTIFICATION_VALUES = tuple(m.ID for m in _NOTIFIERS) + (channels.ALL,)
 NOTIFICATION_NOTES = tuple(m.NOTE for m in _NOTIFIERS) + ("",)  # the notes of the single channels say it all
 NOTIFICATION_RECOMMENDED = len(NOTIFICATION_VALUES)  # the last choice: a message still arrives when Tailscale is off
 NOTIFICATION_QUESTION = "Where do you want to receive alerts and other messages?"
@@ -278,7 +279,7 @@ def validate(config: dict) -> None:
                 raise ValueError('Invalid external disk preparation plan.')
         elif storage.get('fstype')!='ext4' or not storage.get('uuid'):
             raise ValueError('Invalid external storage configuration.')
-    if config.get("notifications", {}).get("channel", "ntfy") not in ("ntfy", "telegram", "both"):
+    if config.get("notifications", {}).get("channel", "ntfy") not in NOTIFICATION_VALUES:
         raise ValueError("Unknown notification channel.")
 
 
@@ -608,8 +609,7 @@ def prepare_list(config: dict) -> list[str]:
     items = [f"Your {provider_of(config).LABEL} and Tailscale accounts"]
     if config["network"].get("stable_ip") == "router" or config["network"].get("reserve"):
         items.append("Access to the settings of your router")
-    if config.get("notifications", {}).get("channel", "ntfy") in ("telegram", "both"):
-        items.append("The Telegram app on your phone or computer")
+    items += [notifier.PREPARE for notifier in channels.chosen(config.get("notifications", {}).get("channel", "ntfy")) if hasattr(notifier, "PREPARE")]
     items.append("A safe place for two secrets: your Vaultwarden master password and the recovery key of the backups")
     ready = " or ".join(m.PREPARE for m in plugins.load("backup_targets"))
     items.append(f"{ready[:1].upper()}{ready[1:]}, if you want backups on another device")
