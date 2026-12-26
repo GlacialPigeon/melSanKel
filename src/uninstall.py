@@ -317,6 +317,15 @@ def _provider_removal(config: dict) -> str:
         return f"delete the domain {domain} in your account"
 
 
+def _ways_removal(config: dict) -> list:
+    """What is left at the services for the access from outside, in their own words."""
+    import access
+    try:
+        return [(way.LABEL,way.removal(config.get('domain',{}).get('name',''))) for way in access.chosen(config) if hasattr(way,'removal')]
+    except plugins.PluginError:
+        return []
+
+
 def _target_action(remote: dict):
     """The own line of a backup destination for the uninstall summary, if its plugin has one."""
     try:
@@ -348,6 +357,7 @@ def manual_actions(config: dict, events: list[dict], details: dict) -> list[str]
     actions.append("Phones: remove the topics in the ntfy app."+(" Sign out of the Tailscale app if you do not need it any more." if tailscale else ""))
     if domain:
         actions.append(f"Computers: restart them, or clear their DNS cache. They remember the names of {domain} for a while.")
+        actions+=[f"{label}: {removal}, if you do not need it any more." for label,removal in _ways_removal(config)]
         if _provider_removal(config):actions.append(f"{_provider_label(config)}: {_provider_removal(config)}, if you do not need it any more.")
     if any(e.get('kind')=='group_change' and e.get('status')=='applied' and not e.get('previously_member') for e in events):
         actions.append("SSH: log out and log in again, this session still belongs to the docker group.")
@@ -397,7 +407,7 @@ def _closing(config: dict, events: list[dict], details: dict, applications: str 
             'apps':{item['slug']:item['name'] for item in details.get('user_app_list',[])},
             'tailscale':ours or any(e.get('kind')=='tailscale_prefs' for e in events),
             'domain':config.get('domain',{}).get('name',''),'provider':_provider_label(config),'removal':_provider_removal(config),'applications':applications,
-            'outside':_outside_alarm(config),
+            'outside':_outside_alarm(config),'ways':_ways_removal(config),
             'group':any(e.get('kind')=='group_change' and e.get('status')=='applied' and not e.get('previously_member') for e in events)}
 
 
@@ -438,6 +448,7 @@ def _still_to_do(closing: dict, docker_removed: bool) -> None:
         entry=f"the Split DNS entry for {domain}" if domain else ''
         if route or entry:rows.append(('Tailscale','delete '+' and '.join(filter(None,(route,entry)))))
     if address and closing.get('reserved'):rows.append(('Router',f"remove the DHCP reservation for {address}"))
+    rows+=closing.get('ways',[])
     if domain and closing['removal']:rows.append((closing['provider'],closing['removal']))
     if closing.get('outside'):rows.append(('Outside alarm','delete the check there, or it writes to you'))
     rows.append(('Phones','remove the topics in the ntfy app'+(', sign out of Tailscale' if closing.get('tailscale') else '')))

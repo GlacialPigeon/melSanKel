@@ -89,6 +89,7 @@ SPECS = {
     'samba_user': Spec(doc='Samba user name; with a Windows domain: DOMAIN\\user'),
     # Secrets: only in secrets.yaml or in the environment.
     'domain_token': Spec(secret=True, doc='Token of the domain provider'),
+    'tunnel_token': Spec(secret=True, doc='Second Cloudflare token, for the access from outside'),
     'telegram_token': Spec(secret=True, doc='Token of the Telegram bot'),
     'samba_password': Spec(secret=True, doc='Samba password'),
 }

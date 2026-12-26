@@ -28,7 +28,7 @@ refuses a new comparison; the few that are not about a plugin are listed there w
 |---|---|---|
 | `src/providers/` | Domain provider: how a domain is checked and how the HTTPS certificate is proven | in use (Cloudflare, DuckDNS, a name only for this network) |
 | `src/certificate_ways/` | Where the certificate comes from: step 5 of the installation and the renewal | in use (Let's Encrypt, own authority) |
-| `src/access_ways/` | How the services are reached from outside, with `scripts/access-<ID>.sh` for its steps | in use (Tailscale) |
+| `src/access_ways/` | How the services are reached from outside, with `scripts/access-<ID>.sh` for its steps | in use (Cloudflare, Tailscale) |
 | `src/services/` | Core service: its Compose project | in use (the 10 core services) |
 | `src/notifiers/` | Notification channel | in use (ntfy, Telegram) |
 | `src/network_systems/` | Who configures the network interface, and how the address is fixed there | in use (netplan, NetworkManager, systemd-networkd, ifupdown) |
@@ -213,6 +213,8 @@ for each of them; that script skips what is finished and gets `restore` as its s
 | `STEP_NOTE` | text | The line below the heading of step 8: how long it takes and what the person does |
 | `MANUAL_STEP` | text | What nobody can do for the person, for `--answers` |
 | `PROVIDER` | text, optional | The only domain provider it works with |
+| `step()` | function, optional | The part of the script that is written in Python: `mlsk internal access-way ID` |
+| `removal(domain)` | function, optional | What the person deletes there after an uninstall |
 | `ACCOUNT` | text, optional | The account the person needs before the installation |
 | `LINK` | tuple, optional | Name, icon and address of the link on the Homepage |
 

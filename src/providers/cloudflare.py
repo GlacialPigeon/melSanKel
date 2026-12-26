@@ -24,6 +24,7 @@ _TOKEN_IN_TEXT = re.compile(r"dns_cloudflare_api_token\s*=\s*\S+")
 _REFUSED = re.compile(r"Invalid access token|Invalid API Token|Invalid request headers|Authentication error|valid Cloudflare API credentials", re.IGNORECASE)
 _NO_ZONE = re.compile(r"Unable to determine zone_id", re.IGNORECASE)
 
+SILENT = "Cloudflare does not answer. Try again in a few minutes."
 NOT_ACCEPTED = "Cloudflare did not accept this token. Copy it again or create a new one."
 
 
@@ -57,11 +58,11 @@ def token_steps() -> list[str]:
             "  3. Create the token and copy it. Cloudflare shows it only once."]
 
 
-class _Problem(Exception):
+class Problem(Exception):
     """One sentence for the person."""
 
 
-def _ask(path: str, token: str, opener, method: str = "GET", body: dict | None = None) -> tuple[int, dict]:
+def ask(path: str, token: str, opener, method: str = "GET", body: dict | None = None) -> tuple[int, dict]:
     headers = {"Authorization": "Bearer " + token, "Accept": "application/json", "User-Agent": "melSanKel", "Content-Type": "application/json"}
     request = urllib.request.Request(API + path, headers=headers, method=method, data=json.dumps(body).encode() if body is not None else None)
     try:
@@ -71,28 +72,33 @@ def _ask(path: str, token: str, opener, method: str = "GET", body: dict | None =
         return error.code, {}
 
 
-def _wrong_domain(domain: str) -> str:
+def wrong_domain(domain: str) -> str:
     return f"This token cannot change {domain}. Create one for this domain."
 
 
-def _zone(domain: str, token: str, opener) -> str | None:
-    """The ID of the domain in Cloudflare; None when Cloudflare gives no clear answer. Raises _Problem."""
+def zone(domain: str, token: str, opener=urllib.request.urlopen) -> dict | None:
+    """What Cloudflare knows about the domain; None when Cloudflare gives no clear answer. Raises Problem."""
     if not re.fullmatch(r"[!-~]+", token):
-        raise _Problem(NOT_ACCEPTED)
+        raise Problem(NOT_ACCEPTED)
     parts = domain.split(".")
     for start in range(len(parts) - 1):  # the server can also have a name below the domain, for example lab.example.com
         name = ".".join(parts[start:])
-        status, answer = _ask("/zones?" + urllib.parse.urlencode({"name": name}), token, opener)
+        status, answer = ask("/zones?" + urllib.parse.urlencode({"name": name}), token, opener)
         if status in (400, 401, 403):
-            raise _Problem(NOT_ACCEPTED)
+            raise Problem(NOT_ACCEPTED)
         if status != 200:
             return None
         found = answer.get("result") or []
         if found and found[0].get("status") != "active":
-            raise _Problem(f"{name} is not active in Cloudflare yet. Check the nameservers at your registrar.")
+            raise Problem(f"{name} is not active in Cloudflare yet. Check the nameservers at your registrar.")
         if found:
-            return found[0]["id"]
-    raise _Problem(_wrong_domain(domain))
+            return found[0]
+    raise Problem(wrong_domain(domain))
+
+
+def _zone(domain: str, token: str, opener) -> str | None:
+    found = zone(domain, token, opener)
+    return found and found["id"]
 
 
 def token_problem(token: str, domain: str, opener=urllib.request.urlopen) -> str:
@@ -102,52 +108,55 @@ def token_problem(token: str, domain: str, opener=urllib.request.urlopen) -> str
         zone = _zone(domain, token, opener)
         if zone is None:
             return ""
-        status, _ = _ask(f"/zones/{zone}/dns_records?per_page=5", token, opener)
-        return _wrong_domain(domain) if status in (401, 403) else ""
-    except _Problem as problem:
+        status, _ = ask(f"/zones/{zone}/dns_records?per_page=5", token, opener)
+        return wrong_domain(domain) if status in (401, 403) else ""
+    except Problem as problem:
         return str(problem)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return ""
 
 
+def foreign_record(name: str) -> str:
+    return f"Cloudflare already has a record for {name}. If you do not need it, delete it there: DNS, Records."
+
+
 OURS = "melSanKel"  # the comment of our records: no other record is ever changed
-_ADDRESS_TYPES = ("A", "AAAA", "CNAME")
+ADDRESS_TYPES = ("A", "AAAA", "CNAME")
 
 
 def set_address(domain: str, address: str, token: str, opener=urllib.request.urlopen) -> str:
     """The domain and every name below it that has no record of its own lead to this address. Not through the proxy of Cloudflare:
     the address is one of the own network."""
-    silent = "Cloudflare does not answer. Try again in a few minutes."
     try:
         zone = _zone(domain, token, opener)
         if zone is None:
-            return silent
+            return SILENT
         plan = []
         for name in (domain, "*." + domain):  # look at everything first, then change
-            status, answer = _ask(f"/zones/{zone}/dns_records?" + urllib.parse.urlencode({"name": name, "per_page": 100}), token, opener)
+            status, answer = ask(f"/zones/{zone}/dns_records?" + urllib.parse.urlencode({"name": name, "per_page": 100}), token, opener)
             if status in (401, 403):
-                return _wrong_domain(domain)
+                return wrong_domain(domain)
             if status != 200:
-                return silent
-            records = [record for record in answer.get("result") or [] if record.get("type") in _ADDRESS_TYPES]
+                return SILENT
+            records = [record for record in answer.get("result") or [] if record.get("type") in ADDRESS_TYPES]
             if any(record["type"] == "A" and record.get("content") == address and not record.get("proxied") for record in records) and len(records) == 1:
                 continue
             if any(record.get("comment") != OURS for record in records):
-                return f"Cloudflare already has a record for {name}. If you do not need it, delete it there: DNS, Records."
+                return foreign_record(name)
             plan.append((name, records))
         for name, records in plan:
             body = {"type": "A", "name": name, "content": address, "ttl": 1, "proxied": False, "comment": OURS}
             path, method = (f"/zones/{zone}/dns_records/{records[0]['id']}", "PUT") if records else (f"/zones/{zone}/dns_records", "POST")
-            status, _ = _ask(path, token, opener, method, body)
+            status, _ = ask(path, token, opener, method, body)
             if status in (401, 403):
-                return _wrong_domain(domain)
+                return wrong_domain(domain)
             if status != 200:
                 return f"Cloudflare did not save the record for {name}."
         return ""
-    except _Problem as problem:
+    except Problem as problem:
         return str(problem)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return silent
+        return SILENT
 
 
 def removal(domain: str) -> str:
@@ -165,7 +174,7 @@ def failure_reason(text: str, domain: str) -> str:
     """What certbot-dns-cloudflare says when Cloudflare refused the token, or when the token does not reach the domain."""
     if _REFUSED.search(text):
         return NOT_ACCEPTED
-    return _wrong_domain(domain) if _NO_ZONE.search(text) else ""
+    return wrong_domain(domain) if _NO_ZONE.search(text) else ""
 
 
 def redact(text: str) -> str:

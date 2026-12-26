@@ -90,7 +90,7 @@ ALWAYS={m.ID for m in _SERVICES}
 FALLBACK_DNS='9.9.9.9'
 BESZEL_SOCKET='/beszel_socket/beszel.sock'
 def core_slugs():
-    return {m.ID for m in _SERVICES if getattr(m,'enabled',lambda channel:True)(CHANNEL)}
+    return {m.ID for m in _SERVICES if getattr(m,'enabled',lambda channel,outside:True)(CHANNEL,[way.ID for way in ACCESS])}
 def category_id(group):
     return 'category-'+re.sub(r'[^a-z0-9]+','-',group.lower()).strip('-')
 APPS=[]

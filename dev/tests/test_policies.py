@@ -17,8 +17,8 @@ from _sample_config import sample_config
 with tempfile.TemporaryDirectory(prefix='melsankel-policies-') as d:
     base=Path(d);apps=render(base,permissions=False,config=sample_config())
     assert len(apps)==10
-    assert len(ALWAYS)==10 and 'autokuma' in ALWAYS
-    assert {a['slug'] for a in apps}==ALWAYS
+    assert len(ALWAYS)==11 and 'autokuma' in ALWAYS
+    assert {a['slug'] for a in apps}==ALWAYS-{'cloudflared'}  # only with the access from outside through Cloudflare
     for app in apps:
         env=read_env(base/app['slug']/'.env')
         c=yaml.safe_load((base/app['slug']/'compose.yaml').read_text())

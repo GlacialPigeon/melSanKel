@@ -120,7 +120,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     entries = load()
     if args.command == 'list':
+        import catalogue
+        wanted = catalogue.core_slugs() if catalogue.CONFIGURED else {service.partition('/')[0] for service, _ in references(args.platform, entries)}
         for service, value in references(args.platform, entries, args.mode):
+            if service.partition('/')[0] not in wanted:
+                continue
             print(f'{service}\t{value}\t{display_name(service)}')
         return 0
     found = problems(entries)

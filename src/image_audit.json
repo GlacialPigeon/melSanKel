@@ -130,5 +130,17 @@
     ],
     "verified": true,
     "note": "Read from the registry on 2026-11-03."
+  },
+  {
+    "service": "cloudflared/app",
+    "repository": "cloudflare/cloudflared",
+    "tag": "2026.12.2",
+    "digest": "sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-12-26."
   }
 ]

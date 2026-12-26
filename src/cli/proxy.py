@@ -4,6 +4,7 @@ import urllib.error, urllib.request
 from datetime import timezone
 from terminal_format import blank_line, columns, format_time, status as _status
 from terminal_format import output as print, command_block as _commands
+import catalogue
 import certificates
 from catalogue import read_env
 import default_site
@@ -64,9 +65,9 @@ def certificate_ready(client):
     _status('',f'Certificate for {base.WILDCARD} is ready','success')
     return True
 
-def choose(first,second=None):
-    """1 for the first choice, 2 for the second one; the last choice pauses."""
-    options=[first,*([second] if second else []),'Pause installation']
+def choose(*choices):
+    """The number of the choice. One more answer is added at the end, which pauses."""
+    options=[*choices,'Pause installation']
     print('\n'+''.join(f'  [{number}] {text}\n' for number,text in enumerate(options,1)))
     selected=int(interaction.choice(tuple(str(number) for number in range(1,len(options)+1))))
     if selected==len(options):raise interaction.Paused()
@@ -236,7 +237,9 @@ def proxy_sync(announce=False):
         found=next((p for p in proxies if host in p.get('domain_names',[])),None)
         if found:continue  # Don't overwrite custom user overrides.
         # N9: without these nginx limits an upload to 1 MB (Vaultwarden attachments) and ends a connection after 60 s.
-        extra='client_max_body_size 0;\nproxy_read_timeout 600s;\nproxy_send_timeout 600s;'
+        # A visitor through the tunnel comes from the container of it; Cloudflare says who it really is, and nobody else may (P7).
+        extra=f'set_real_ip_from {catalogue.PROXY_CIDR};\nreal_ip_header CF-Connecting-IP;\n'
+        extra+='client_max_body_size 0;\nproxy_read_timeout 600s;\nproxy_send_timeout 600s;'
         data={'domain_names':[host],'forward_scheme':scheme,'forward_host':target,
               'forward_port':int(port),'certificate_id':cid,'ssl_forced':True,
               'hsts_enabled':False,'hsts_subdomains':False,'http2_support':True,

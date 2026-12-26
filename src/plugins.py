@@ -84,6 +84,8 @@ INTERFACES: dict[str, dict] = {
         "optional": {
             "ORDER": int,
             "PROVIDER": str,           # works only with a domain of this provider
+            "step": callable,          # () -> the part of its script that is written in Python (`mlsk internal access-way ID`)
+            "removal": callable,       # (domain) -> what a person deletes there after the removal of melSanKel
             "ACCOUNT": str,            # the account to have ready, when it is another one than that of the domain
             "LINK": tuple,             # (name, icon, address) for the Homepage
         },
@@ -113,12 +115,13 @@ INTERFACES: dict[str, dict] = {
         "optional": {
             "ORDER": int,              # position; the order also gives the local port numbers
             "HOSTNAME": str,           # first part of the address, default is ID
-            "enabled": callable,       # (channel) -> bool; False when the service is not part of the core
+            "enabled": callable,       # (channel, IDs of the chosen ways from outside) -> bool; False when the service is not part of the core
             "HOMEPAGE": tuple,         # (group, icon, description, position) of its entry on the Homepage; none = no entry
             "CREDENTIALS": tuple,      # (user key, password key, fixed user) in its .env, for the copy in Vaultwarden
             "EXPECTED_STATUS": tuple,  # HTTP statuses that mean it is healthy (default: the usual ones)
             "RESTART_ORDER": int,      # position when the services start again after a backup
             "STEP": str,               # installation step that starts it (dns-core, core, monitoring, ...)
+            "FROM_OUTSIDE": str,       # it may be opened to the internet; the text is what the person does first, or empty
             "SERVES_DNS": bool,        # names are not resolved while it stands still
             "logins": callable,        # (name, own .env, read .env of a service, stacks folder) -> [(entry name, (user, password))], when CREDENTIALS cannot say it
             "CHANGED_LOGINS": tuple,   # entries whose password melSanKel itself changes, so the one in Vaultwarden follows

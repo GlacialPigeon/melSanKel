@@ -140,7 +140,7 @@ Kako deluje: vsebnik `cloudflared` sam odpre odhodno povezavo do Cloudflare. Vho
 | ntfy | da, na izbiro | obvestila zunaj hiše ali pisarne; prijava je obvezna, teme niso javne |
 | NPM, Pi-hole, Kuma, WUD, Beszel, Mailpit, Homepage, UrBackup, SSH | nikoli | upravljanje ali brez prijave |
 
-Ukazi: `mlsk tunnel on`, `off`, `publish NAME`, `unpublish NAME`, `status`.
+Narejeno 26. 12. 2026: korak 8 in `mlsk access` (`src/access_ways/cloudflare.py`, `src/services/cloudflared.py`). Storitev, ki se sme objaviti, ima v svoji datoteki `FROM_OUTSIDE`. Izbira v `mlsk access` se lahko ponovi, kar ni več izbrano, se zapre. Popoln izklop še manjka. Preizkus P7 (hitri tunel brez računa) je potrdil pot do NPM, pravi naslov obiskovalca in stanje zdravja; pravi račun, žeton in zapise potrdi naprava.
 
 Zasnova:
 - `cloudflared` kaže na NPM prek HTTPS z imenom storitve kot `originServerName`. Preverjanje certifikata ostane vklopljeno, NPM ostane edini vhod.
@@ -313,7 +313,8 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 - [ ] G7 Nextcloud
 - [ ] G8 UrBackup
 - [ ] G9 Osebe, skupine, pravice, odhod
-- [ ] G10 Tunnel (B18, B19), nato zasebni dostop (B20)
+- [x] G10 Tunnel za Vaultwarden in ntfy (B18, B19); Nextcloud in Paperless se dodata z njima (G6, G7)
+- [ ] G10a Izklop tunela, nato zasebni dostop (B20)
 - [ ] G11 `mlsk handover`, obnova in odstranitev z vsem vklopljenim
 - [ ] G12 Čista namestitev na Debian VM, nato Raspberry Pi; zapis v `dev/device-tests/`
 

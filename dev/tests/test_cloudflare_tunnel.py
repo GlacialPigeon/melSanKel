@@ -1,0 +1,180 @@
+"""Access from outside through Cloudflare (src/access_ways/cloudflare.py): what is asked, what Cloudflare is told, and what the person sees."""
+import contextlib
+import io
+import json
+import os
+import sys
+import unittest
+import urllib.error
+import urllib.parse
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'src'))
+import catalogue
+import plugins
+from _sample_config import sample_config
+from cli import base, proxy, services
+
+way = plugins.get('access_ways', 'cloudflare')
+provider = plugins.get('providers', 'cloudflare')
+DOMAIN, VAULT, NTFY = 'example.com', 'vault.example.com', 'ntfy.example.com'
+APPS = [{'slug': 'vaultwarden', 'name': 'Vaultwarden', 'hostname': VAULT}, {'slug': 'pihole', 'name': 'Pi-hole', 'hostname': 'pihole.example.com'},
+        {'slug': 'ntfy', 'name': 'ntfy', 'hostname': NTFY}]
+
+
+class Reply(io.BytesIO):
+    status = 200
+
+
+class Cloudflare:
+    """Answers like the API and remembers what was changed."""
+    def __init__(self, records=(), tunnels=(), refuse=''):
+        self.records, self.tunnels, self.refuse, self.config, self.changes, self.tokens = [dict(r) for r in records], list(tunnels), refuse, None, [], set()
+
+    def __call__(self, request, timeout=20):
+        url = urllib.parse.urlsplit(request.full_url)
+        path, query = url.path.split('/client/v4', 1)[1], urllib.parse.parse_qs(url.query)
+        body, method = json.loads(request.data) if request.data else None, request.method
+        self.tokens.add(request.headers['Authorization'])
+        if self.refuse and self.refuse in path:
+            raise urllib.error.HTTPError(request.full_url, 403, '', None, None)
+        if method != 'GET':
+            self.changes.append((method, path))
+        return Reply(json.dumps({'success': True, 'result': self.answer(method, path, query, body)}).encode())
+
+    def answer(self, method, path, query, body):
+        if path == '/zones':
+            return [{'id': 'z1', 'name': DOMAIN, 'status': 'active', 'account': {'id': 'a1'}}] if query['name'] == [DOMAIN] else []
+        if path == '/accounts/a1/cfd_tunnel':
+            if method == 'POST':
+                self.tunnels.append({'id': 't1', **body})
+                return self.tunnels[-1]
+            return [t for t in self.tunnels if t['name'] == query['name'][0]]
+        if path.endswith('/configurations'):
+            self.config = body
+            return {}
+        if path.endswith('/token'):
+            return 'TUNNEL-SECRET'
+        name = path.rsplit('/', 1)[1]
+        if method == 'GET':
+            return [r for r in self.records if r['name'] == query['name'][0]]
+        self.records = [r for r in self.records if r['id'] != name]
+        if method != 'DELETE':
+            self.records.append({'id': name if method == 'PUT' else f'new{len(self.records)}', **body})
+        return {}
+
+
+class Tunnel(unittest.TestCase):
+    def run_step(self, cloud, typed, tokens=('PERSON-SECRET',), opens=(True, True), apps=APPS):
+        """(screen, .env of the tunnel, started services, paused)"""
+        screen, typed, tokens, opens, env, started = io.StringIO(), list(typed), list(tokens), list(opens), {}, []
+        real = way.Account
+        with patch.object(base, 'apps', lambda: apps), patch.object(catalogue, 'DOMAIN', DOMAIN), patch.object(way, 'Account', lambda d, t: real(d, t, cloud)), \
+                patch.object(base, 'env_update', lambda slug, values: env.update({slug: values})), patch.object(services, 'start', started.append), \
+                patch.object(way, 'wait_until_open', lambda _h: opens.pop(0)), patch('builtins.input', lambda _p='': typed.pop(0)), patch('getpass.getpass', lambda _p: tokens.pop(0)), \
+                patch.dict(os.environ, {'COLUMNS': '80', 'NO_COLOR': '1', 'LC_ALL': 'C.UTF-8'}), contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):
+            try:
+                way.step()
+                paused = False
+            except proxy.interaction.Paused:
+                paused = True
+        self.assertEqual((typed, tokens), ([], []))
+        self.assertNotIn('SECRET', screen.getvalue())
+        return screen.getvalue(), env, started, paused
+
+    def test_both_services(self):
+        cloud = Cloudflare()
+        text, env, started, paused = self.run_step(cloud, ['1'])
+        self.assertFalse(paused)
+        self.assertIn('  Which services do you want to open from outside?\n\n  [1] Vaultwarden and ntfy\n  [2] Vaultwarden\n  [3] ntfy\n  [4] Pause installation\n', text)
+        self.assertIn('  Create a second token in Cloudflare. It is used now and is not saved.\n\n    https://dash.cloudflare.com/profile/api-tokens\n\n'
+                      '  1. Choose Create Token, then Create Custom Token\n  2. Add the permission Account, Cloudflare Tunnel, Edit\n'
+                      '  3. Add the permission Zone, DNS, Edit\n  4. Under Zone Resources choose only example.com\n', text)
+        self.assertIn('Turn on two-step login in Vaultwarden first: Settings > Security > Two-step login', ' '.join(text.split()))
+        self.assertIn('  ✓ The tunnel to Cloudflare is connected\n  ✓ vault.example.com opens from outside\n  ✓ ntfy.example.com opens from outside\n', text)
+        self.assertEqual((env, started), ({'cloudflared': {'TUNNEL_TOKEN': 'TUNNEL-SECRET'}}, ['cloudflared']))
+        rules = cloud.config['config']['ingress']
+        self.assertEqual([rule.get('hostname') for rule in rules], [VAULT, NTFY, None])
+        self.assertEqual(rules[0], {'hostname': VAULT, 'service': 'https://nginx-proxy-manager:443', 'originRequest': {'originServerName': VAULT}})
+        self.assertEqual(rules[-1], {'service': 'http_status:404'}, 'every other name ends here')
+        self.assertEqual({(r['name'], r['type'], r['content'], r['proxied'], r['comment']) for r in cloud.records},
+                         {(host, 'CNAME', 't1.cfargotunnel.com', True, 'melSanKel') for host in (VAULT, NTFY)})
+
+    def test_only_what_may_be_open_is_offered(self):
+        text, *_ = self.run_step(Cloudflare(), ['1'], opens=(True,), apps=APPS[:2])
+        self.assertIn('  [1] Vaultwarden\n  [2] Pause installation\n', text)
+        self.assertEqual({m.ID for m in plugins.load('services') if hasattr(m, 'FROM_OUTSIDE')}, {'vaultwarden', 'ntfy'}, 'nothing that manages the server')
+
+    def test_a_second_time_closes_what_is_not_chosen_and_makes_no_second_tunnel(self):
+        cloud = Cloudflare()
+        self.run_step(cloud, ['1'])
+        cloud.changes.clear()
+        self.run_step(cloud, ['2'], opens=(True,))
+        self.assertEqual([r['name'] for r in cloud.records], [VAULT])
+        self.assertEqual(len(cloud.tunnels), 1)
+        self.assertNotIn(('POST', '/accounts/a1/cfd_tunnel'), cloud.changes)
+
+    def test_a_record_of_somebody_else_stays(self):
+        theirs = {'id': 'x', 'name': VAULT, 'type': 'CNAME', 'content': 'shop.example.net', 'comment': None}
+        cloud = Cloudflare(records=[theirs])
+        text, *_, paused = self.run_step(cloud, ['1', '2'])
+        self.assertIn('Cloudflare already has a record for vault.example.com.', ' '.join(text.split()))
+        self.assertTrue(paused)
+        self.assertEqual(cloud.records, [theirs])
+        self.run_step(cloud, ['3'], opens=(True,))  # Vaultwarden is not chosen: its record is not ours, so it is not deleted either
+        self.assertIn(theirs, cloud.records)
+
+    def test_a_token_without_the_permission(self):
+        text, env, started, paused = self.run_step(Cloudflare(refuse='cfd_tunnel'), ['1', '2'])
+        self.assertIn('✗ This token cannot create a tunnel. Add the permission Account, Cloudflare Tunnel, Edit.', ' '.join(text.split()))
+        self.assertIn('  [1] Enter the token again\n  [2] Pause installation\n', text)
+        self.assertEqual((env, started, paused), ({}, [], True))
+        self.assertIn('This token cannot change example.com', self.run_step(Cloudflare(refuse='dns_records'), ['1', '2'])[0])
+
+    def test_a_name_that_the_certificate_does_not_cover(self):
+        with self.assertRaisesRegex(provider.Problem, 'does not cover vault.lab.example.com, only names such as vault.example.com'):
+            way.Account('lab.example.com', 'x', Cloudflare())
+
+    def test_it_does_not_open_yet(self):
+        text, *_, paused = self.run_step(Cloudflare(), ['2', '1', '2'], opens=(False, False))
+        self.assertEqual(text.count('does not open from outside yet'), 2)
+        self.assertFalse(paused)
+
+    def test_the_look_from_outside_does_not_ask_this_server(self):
+        import domain_address
+        import pinned_https
+        asked = []
+        with patch.object(domain_address, 'ask', lambda server, host: {'192.0.2.200'}), \
+                patch.object(pinned_https, 'request', lambda url, address: asked.append((url, address)) or (200, '')):
+            self.assertTrue(way.opens(VAULT))
+        self.assertEqual(asked, [('https://vault.example.com/', '192.0.2.200')])
+        with patch.object(domain_address, 'ask', lambda *_: None):
+            self.assertFalse(way.opens(VAULT))
+
+    def test_the_container_is_there_only_when_it_is_chosen(self):
+        config = sample_config()
+        config['domain'] = {'name': DOMAIN, 'provider': 'cloudflare'}
+        self.addCleanup(catalogue.configure, sample_config())
+        for outside, there in (('none', False), ('tailscale', False), ('cloudflare', True), ('cloudflare,tailscale', True)):
+            config['access'] = {'outside': outside}
+            catalogue.configure(config)
+            app = next((a for a in catalogue.selected_apps() if a.slug == 'cloudflared'), None)
+            self.assertEqual(app is not None, there, outside)
+        service = app.compose['services']['app']
+        self.assertNotIn('ports', service)
+        self.assertEqual(service['environment']['TUNNEL_TOKEN'], '${TUNNEL_TOKEN}')
+        self.assertNotIn('TOKEN', ' '.join(service['command']), 'the token is not in the list of processes')
+        self.assertIn('ready', service['healthcheck']['test'])
+        module = plugins.get('services', 'cloudflared')
+        self.assertIsNone(module.not_ready({'TUNNEL_TOKEN': 'x'}))
+        self.assertEqual(module.not_ready({'TUNNEL_TOKEN': ''})[1], 'mlsk access')
+
+    def test_what_stays_after_an_uninstall(self):
+        import uninstall
+        self.assertEqual(uninstall._ways_removal({'access': {'outside': 'cloudflare'}, 'domain': {'name': DOMAIN}}),
+                         [('Cloudflare', 'delete the tunnel melSanKel example.com and the records that lead to it')])
+
+
+if __name__ == '__main__':
+    unittest.main()

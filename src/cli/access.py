@@ -44,6 +44,11 @@ def show():
     blank_line()
     _set_up(way)
 
+@registry.command('access-way', internal=True, setup=lambda q: q.add_argument('name'))
+def _run_access_way(a):
+    """The part of scripts/access-NAME.sh that is written in Python."""
+    next(way for way in ways.chosen(setup_config.load()) if way.ID==a.name).step()
+
 @registry.command('access', rows=[('GET STARTED', 45, 'mlsk access', 'Reach your services from outside: what is on, and adding Cloudflare or Tailscale')])
 def _run_access(a):
     if not sys.stdin.isatty():base.abort('Run this in an interactive terminal:','mlsk access')

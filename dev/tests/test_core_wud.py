@@ -56,7 +56,7 @@ assert env['WUD_WATCHER_LOCAL_CRON'] == '0 9 * * 1'
 # 44.3: WUD stays on its own major version; Compose turns $$ into $ so WUD sees the regular expression
 assert wud['labels']['wud.tag.include'] == r'^9\.\d+\.\d+$$'
 # 45.2: every core service has a display name and a fixed release notes page
-for slug in catalogue.CHANGELOGS:
+for slug in catalogue.core_slugs():
     service = yaml.safe_load((root / slug / 'compose.yaml').read_text())['services']['app']
     assert service['labels']['wud.display.name'] and service['labels']['wud.link.changelog'].startswith('https://github.com/'), slug
     assert '$' not in service['labels']['wud.link.changelog']

@@ -46,7 +46,7 @@ start: yes
 | `gateway` | text | Default gateway IPv4, when it cannot be detected |
 | `provider` | cloudflare, duckdns, lan | Domain provider |
 | `domain` | text | Domain name of the provider |
-| `access` | tailscale, none | How the services are reached from outside |
+| `access` | cloudflare, tailscale, none | How the services are reached from outside |
 | `stable_ip` | router, installer | Who keeps the server address |
 | `static_ip` | text | The address melSanKel sets, with `stable_ip: installer` (default: the current one) |
 | `channel` | ntfy, telegram, both | Notification channel |
@@ -79,6 +79,7 @@ into environment variables named `MLSK_SECRET_<KEY>` (the variable wins).
 | Key | Meaning |
 |---|---|
 | `domain_token` | Token of the domain provider |
+| `tunnel_token` | Second Cloudflare token, for the access from outside |
 | `telegram_token` | Token of the Telegram bot |
 | `samba_password` | Samba password |
 
@@ -93,7 +94,7 @@ started with `LE_STAGING=true`; check on the first device test that the certific
 
 ## What stays manual
 
-Signing in to Tailscale and approving the route and the key, your Vaultwarden and Uptime Kuma accounts, Telegram
+Choosing the services that Cloudflare opens to the internet, signing in to Tailscale and approving the route and the key, your Vaultwarden and Uptime Kuma accounts, Telegram
 `/start`, the display of the recovery key, and the confirmations of the type "did you
 approve the route". They need you or a device of yours, so they are never answered by a file. The installation
 needs an interactive SSH terminal for them.

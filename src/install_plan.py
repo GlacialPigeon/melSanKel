@@ -101,7 +101,7 @@ def main(argv=None):
         from install_status import STEP_NAMES
         columns([(f'{number:2}. {name}', text) for number, (name, text) in enumerate(zip(STEP_NAMES, STEP_TEXT), 1)])
     channel = settings.get('channel') or 'both'
-    services = [m for m in plugins.load('services') if getattr(m, 'enabled', lambda c: True)(channel)]
+    services = [m for m in plugins.load('services') if getattr(m, 'enabled', lambda c, o: True)(channel, (settings.get('access') or '').split(','))]
     heading('SERVICES')
     grid(sorted((m.LABEL for m in services), key=str.casefold), indent='  ')
     if apps_dir:

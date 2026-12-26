@@ -61,5 +61,5 @@ print('IMAGE PIN TEST OK: all prepared services have immutable image digests on 
 cfg=sample_config();catalogue.configure(cfg)
 assert len(catalogue.selected_apps())==10
 cfg['notifications']={'channel':'telegram'};catalogue.configure(cfg)
-assert {app.slug for app in catalogue.selected_apps()}==catalogue.ALWAYS-{'ntfy'}
+assert {app.slug for app in catalogue.selected_apps()}==catalogue.ALWAYS-{'ntfy','cloudflared'}
 print('SCOPE TEST OK: eight core services, Telegram channel skips ntfy')
