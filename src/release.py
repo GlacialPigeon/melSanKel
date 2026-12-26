@@ -2,7 +2,7 @@
 
 Until 1.0.0 the numbers are 0.x test releases and nothing is compatible with an earlier one (D18). From 1.0.0 on
 they are semantic: MAJOR.MINOR.PATCH, and every stored format has a number of its own (see formats.py). The git tag of a
-release is `v` plus this number. Change it only in the commit that makes a release (docs/release.md)."""
+release is `v` plus this number. Change it only in the commit that makes a release (dev/release.md)."""
 from __future__ import annotations
 
 import re

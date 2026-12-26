@@ -1,4 +1,4 @@
-"""The address of a computer that is given by its Windows name, for example \\\\SERVISPC\\Backup.
+"""The address of a computer that is given by its Windows name, for example \\\\OFFICEPC\\Backup.
 
 Windows finds such names by asking the home network. Linux does not, and rclone knows only DNS, so the name is looked up here
 in three ways: the resolver of the system, the same with `.local` (mDNS), and the question Windows itself asks (NetBIOS).

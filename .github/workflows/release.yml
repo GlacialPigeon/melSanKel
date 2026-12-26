@@ -31,7 +31,7 @@ jobs:
               raise SystemExit(f'The tag {tag} is not the version of the code ({release.tag()}).')
           PY
       - name: Tests
-        run: python3 -m unittest discover -s tests
+        run: python3 -m unittest discover -s dev/tests
       - name: Notes of the release
         run: python3 src/release_notes.py notes "${GITHUB_REF_NAME}" > notes.md
       - name: Create the release

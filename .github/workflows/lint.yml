@@ -21,7 +21,7 @@ jobs:
       - name: Install ruff
         run: python -m pip install --disable-pip-version-check ruff
       - name: ruff (F rules)
-        run: ruff check --select F src tests
+        run: ruff check --select F src dev/tests
 
   # Errors only: a warning about style does not stop the build.
   shell-errors:

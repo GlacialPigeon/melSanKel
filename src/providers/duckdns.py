@@ -1,7 +1,7 @@
 """DuckDNS: free names of the form <name>.duckdns.org, certificate proof through the DNS-01 challenge.
 
 This file is everything melSanKel knows about DuckDNS. Another provider is another file in this
-folder with the same names (see docs/plugins.md)."""
+folder with the same names (see dev/plugins.md)."""
 import re
 
 ID = "duckdns"

@@ -12,6 +12,10 @@ on:
       - 'feature/**'
     paths-ignore:
       - 'docs/**'
+      - 'dev/device-tests/**'
+      - 'dev/plan/**'
+      - 'dev/*.md'
+      - 'README.md'
 
 permissions:
   contents: read
@@ -30,9 +34,9 @@ jobs:
           python3 -m pip install --disable-pip-version-check PyYAML ruff
       - name: Static checks
         run: |
-          ruff check --select F src tests
+          ruff check --select F src dev/tests
           shellcheck --severity=error install.sh scripts/*.sh
-          python3 -m compileall -q src tests
+          python3 -m compileall -q src dev/tests
       - name: Installer and recovery regression tests
         run: bash install.sh test
 
@@ -53,7 +57,7 @@ jobs:
           sudo apt-get install --yes age rclone
           python3 -m pip install --disable-pip-version-check PyYAML
       - name: Python syntax
-        run: python3 -m compileall -q src tests
+        run: python3 -m compileall -q src dev/tests
       - name: Installer and recovery regression tests
         run: bash install.sh test
       - name: Verify entry point fails safely without saved config
@@ -83,7 +87,7 @@ jobs:
           sudo apt-get install --yes age rclone
           python -m pip install --disable-pip-version-check PyYAML
       - name: Python syntax
-        run: python -m compileall -q src tests
+        run: python -m compileall -q src dev/tests
       - name: Installer and recovery regression tests
         run: bash install.sh test
 

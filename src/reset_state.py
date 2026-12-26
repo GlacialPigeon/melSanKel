@@ -221,7 +221,7 @@ def remove_diagnostics(root=None) -> list:
                 status("",path.name+" may contain a recovery key in plain text. It is deleted now.","warning")
             path.unlink();removed.append(path)
     # Python leaves compiled files in the clone when it runs through sudo (U7).
-    for name in ("src","tests"):
+    for name in ("src","dev/tests"):
         cache=Path(root)/name/"__pycache__"
         if cache.is_dir() and not cache.is_symlink():
             shutil.rmtree(cache);removed.append(cache)

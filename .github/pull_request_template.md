@@ -2,7 +2,7 @@
 
 ## How it was tested
 
-- [ ] `python3 -m unittest discover -s tests`
+- [ ] `python3 -m unittest discover -s dev/tests`
 - [ ] `bash install.sh test`
 - [ ] Tried on a device (which one):
 

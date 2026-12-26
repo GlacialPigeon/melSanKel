@@ -183,13 +183,13 @@ case "${1:-setup}" in
       echo 'NOTE: Backup integration checks need age and rclone; affected tests will report SKIPPED.'
     fi
     printf '%s\n' 'Checking Python syntax...'
-    python3 -m compileall -q "$ROOT/src" "$ROOT/tests"
+    python3 -m compileall -q "$ROOT/src" "$ROOT/dev/tests"
     printf '%s\n' 'Checking shell syntax...'
     for script in "$ROOT/install.sh" "$ROOT"/scripts/*.sh; do
       bash -n "$script"
     done
     total=0
-    for test in "$ROOT"/tests/test_*.py; do
+    for test in "$ROOT"/dev/tests/test_*.py; do
       [[ -f "$test" ]] || continue
       total=$((total + 1))
     done
@@ -202,7 +202,7 @@ case "${1:-setup}" in
     skipped=()
     test_log="$(mktemp)"
     trap 'rm -f "$test_log"' EXIT
-    for test in "$ROOT"/tests/test_*.py; do
+    for test in "$ROOT"/dev/tests/test_*.py; do
       [[ -f "$test" ]] || continue
       printf '\n===== %s =====\n' "${test#"$ROOT"/}"
       if python3 - "$test" 2>&1 <<'PY' | tee "$test_log"

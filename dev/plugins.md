@@ -1,0 +1,176 @@
+# Plugins
+
+melSanKel finds some of its parts as files in a folder. Adding one is one new `.py` file in the
+matching folder of `src/`. No other file has to be edited. `bash install.sh refresh-cli` and the
+installer copy the folders to the installed `mlsk`.
+
+## How it works
+
+- `src/plugins.py` loads every `*.py` file of a folder (files that start with `_` are helpers, not plugins).
+- Each plugin declares its parts as plain names at the top of the module. The loader checks every
+  name against the interface of its kind.
+- A broken plugin stops the program at the start and says which file and why. It is never skipped.
+  Only `mlsk uninstall` and `mlsk clean` run with a broken plugin, so a mistake can always be removed.
+- `ORDER` (optional number, default 100) sets the order; equal numbers sort by file name.
+- `ID` must be unique inside a kind.
+- Tests: `dev/tests/test_contract_<kind>.py` runs the same checks on every plugin of a kind, so a new
+  file is tested without writing a test.
+
+## Kinds
+
+| Folder | What it is | State |
+|---|---|---|
+| `src/providers/` | Domain provider: how a domain is checked and how the HTTPS certificate is proven | in use (DuckDNS) |
+| `src/services/` | Core service: its Compose project | in use (the 10 core services) |
+| `src/notifiers/` | Notification channel | in use (ntfy, Telegram) |
+| `src/backup_targets/` | Backup destination besides the local folder (rclone) | in use (Samba) |
+| `src/bot_commands/` | Telegram bot command | in use (every `/command` of the bot) |
+| `src/cli/` | `mlsk` commands, one file per area | in use (see below) |
+
+## `mlsk` command (`src/cli/<area>.py`)
+
+`src/labctl.py` only starts `cli/main.py`. Every file in `src/cli/` (except `base.py`, `main.py` and
+`registry.py`) is an area. It registers its commands with a decorator; the parser, the hidden
+`mlsk internal NAME` list and `mlsk help` are built from the registrations.
+
+```python
+import cli.registry as registry
+
+def _setup_hello(q):                      # arguments of the command (optional)
+    q.add_argument('name')
+
+@registry.command('hello', setup=_setup_hello,
+                  rows=[('GET STARTED', 55, 'mlsk hello NAME', 'Say hello')])   # row of `mlsk help`: section, number, usage, text
+def _run_hello(a):                        # a = the parsed arguments
+    print('Hello ' + a.name)
+```
+
+`internal=True` hides the command from the help and runs it as `mlsk internal NAME`. `runtime=False`
+A row in the section `'ADVANCED'` keeps the command as `mlsk NAME` and lists it in
+`mlsk help advanced`. `mlsk help` alone shows only the commands for every day and the topics, `mlsk help all` shows everything. `mlsk help NAME` explains one command, and the tab completion reads the same registrations.
+`runtime=False` skips loading the saved settings first (for diagnostics that must work on a half-installed system).
+`cli/base.py` holds the shared state (`ROOT`, `HOST`, `DOMAIN`, `run`, `compose`, ...). Code of another
+area is reached with `import cli.<area> as <area>` and used as `<area>.name` (so a test can patch it in one place).
+`dev/tests/test_contract_commands.py` checks every registration.
+
+## Core service (`src/services/<name>.py`)
+
+One file is the whole Compose project of a service. The catalogue calls `build(shared)` of every
+file in the order of `ORDER`; the order also gives the local port numbers, so a new service goes at
+the end (a higher number) unless there is a reason.
+
+| Name | Type | Meaning |
+|---|---|---|
+| `ID` | text | The service name, also its folder name under the stacks folder |
+| `LABEL` | text | Name shown to the person |
+| `CHANGELOG` | text | Fixed page with the release notes (never a guessed address) |
+| `build(shared)` | function | Creates the `catalogue.App`. A value a later service needs goes into `shared` |
+| `ORDER` | number, optional | Position (default 100). Must be unique |
+| `HOSTNAME` | text, optional | First part of the address (default is `ID`) |
+| `enabled(channel)` | function, optional | False when the service is not part of the core for this notification channel |
+| `HOMEPAGE` | tuple, optional | `(group, icon, description, position)` of the tile on the Homepage |
+| `CREDENTIALS` | tuple, optional | `(user key, password key, fixed user)` for the vault entry |
+| `EXPECTED_STATUS` | number, optional | HTTP status `mlsk selftest` expects from the service |
+| `RESTART_ORDER` | number, optional | Position when `mlsk restart` starts the services in order |
+| `STEP` | text, optional | Installer step name of the service (for the progress and the resume) |
+| `STOP_FIRST` | true, optional | The service is stopped while its data is copied or restored |
+
+Still outside the file: the one-time setup of Kuma, ntfy and Beszel (`mlsk internal ...`), the
+special checks of `mlsk watch` for ntfy and WUD, and the Uptime Kuma monitors. They stay in `src/cli/`
+and the monitors in `src/kuma_api.py`; moving them needs hooks that no second service uses yet.
+
+## Notification channel (`src/notifiers/<name>.py`)
+
+One file is one way to receive alerts and backup notices. The setup menu (including the "both" choice),
+the notes under it and `notifications.notify()` follow the files. The saved choice
+(`notifications.channel`) is the `ID` of a file, or `both`.
+
+| Name | Type | Meaning |
+|---|---|---|
+| `ID` | text | Short key saved in the configuration |
+| `LABEL` | text | Name shown in the menu |
+| `NOTE` | text | The explanation under the name in the menu; `\n` starts a new line |
+| `send(level, title, body, url, topic, silent)` | function | Sends one message; raises `OSError`, `RuntimeError`, `ValueError` or `KeyError` when it fails |
+| `ORDER` | number, optional | Position in the menu |
+
+`SHOWS_COMMAND` (true or false, optional): a channel without buttons says so, and then the text of a message ends with
+`On Telegram: /command` when a command deals with it. ntfy sets it; Telegram has the buttons itself.
+
+Still outside the file: the channel-specific installation (the ntfy service, the bot service of Telegram),
+the receiving side (Telegram commands) and a few checks in `mlsk watch` and `mlsk selftest`.
+
+## Telegram bot command (`src/bot_commands/<name>.py`)
+
+One file is one `/command`. The menu of the bot, `/help`, the switches (actions, danger) and the confirmation
+buttons follow the files. A file whose name starts with `_` is a helper, not a command. Import `bot_text` for
+the shared texts, never `telegram_bot`.
+
+| Name | Type | Meaning |
+|---|---|---|
+| `ID` | text | The command, without the slash (`restart`) |
+| `DESCRIPTION` | text | One line in the menu and in `/help`, no full stop |
+| `KIND` | text | `read` (always on), `action` (needs `mlsk telegram bot actions enable`) or `danger` (needs actions and `mlsk telegram bot danger enable`) |
+| `run(bot, chat_id, argument)` | function | Answers the command. An action only asks here: it proposes, and the button confirms |
+| `ORDER` | number, optional | Position in the menu |
+| `NEEDS_IDLE` | true or false, optional | Default true: refused while a backup holds the lock |
+| `confirm(bot, argument)`, `execute(bot, argument)` | functions, optional | What the confirmation button shows and what it runs |
+
+The bot gives a file these helpers: `say` (splits a long reply), `resolve` ("Did you mean ...?" for an unknown
+name), `choose` (buttons instead of typing) and `propose` (confirmation with a second step for dangerous
+things). A button lasts 60 seconds, works once and only for the person who asked.
+
+`dev/tests/test_bot_contract.py` runs the same checks on every file (owner, stranger, switches off, backup lock,
+wrong argument, long output), so a new command is tested without writing a test. What the bot may ask of the
+device is the `System` class in `src/telegram_bot.py`; the real one is `BotSystem` in `src/cli/telegram.py`.
+Not added on purpose: `/app_deploy` and `/app_remove` (the wizard needs a terminal).
+
+## Backup destination (`src/backup_targets/<name>.py`)
+
+The local folder is built in. Every other destination is a file here; the settings, menus, summaries,
+the uninstall summary and the `--source` choices follow the files. The shared rclone file helpers are in
+`src/rclone_config.py`.
+
+| Name | Type | Meaning |
+|---|---|---|
+| `ID` | text | Key in the backup settings, e.g. `samba` |
+| `LABEL`, `SHORT_LABEL` | text | Long name for menus, short name for lists |
+| `CHOICE` | text, optional | The name in the question where the backups go, when it says more than `LABEL` (`Samba share or NAS`) |
+| `PREPARE` | text | What to have ready, for the checklist (`a Samba share`) |
+| `DEFAULT_RETAIN` | number | How many copies are kept by default |
+| `REMOTE_NAME` | text | Section name in the rclone file, always `melsankel_<ID>` |
+| `configure(root)` | function | Guided setup of the connection |
+| `remote_path(root)` | function | rclone address of the folder with the copies. It must be a folder of this server alone (`backup_settings.device_folder`), because old copies there are deleted |
+| `location(folder)` | function | Where the copies are, in words |
+| `forget(root)` | function | Removes what the destination keeps besides the rclone section |
+| `refresh(root)` | function, optional | Called before every backup, for example to follow a computer that got another address |
+| `removal_notes()` | function | Lines shown after the destination was removed |
+| `uninstall_action(location)` | function | Own line for the uninstall summary, or `None` for the generic line |
+| `ORDER` | number, optional | Position in lists (default 100) |
+
+## Domain provider (`src/providers/<name>.py`)
+
+Names the file must declare:
+
+| Name | Type | Meaning |
+|---|---|---|
+| `ID` | text | Short key stored in the configuration (`domain.provider`), lower case letters and digits |
+| `LABEL` | text | Name shown to the person |
+| `DOMAIN_EXAMPLE` | text | A valid example domain, shown in questions and errors |
+| `TOKEN_LABEL` | text | What the secret is called when it is asked for |
+| `SITE` | text | Where the person finds the domain and the token |
+| `domain_ok(name)` | function | True when the name belongs to this provider |
+| `domain_help()` | function | Lines shown before the domain is asked |
+| `domain_prompt()` | function | The question that asks for the domain |
+| `domain_error()` | function | Text when the configuration holds a domain that is not accepted |
+| `token_help()` | function | One sentence that says where the token is. `SITE` is shown on the line below it |
+| `npm_certificate_meta(token)` | function | The `meta` of the Nginx Proxy Manager certificate request. The token appears only in `dns_provider_credentials` |
+| `redact(text)` | function | The text without the token |
+| `failure_reason(text, domain)` | function, optional | One sentence when the messages of a failed request say that the provider refused, for example a wrong token; otherwise an empty text |
+
+With one provider the wizard does not ask which one. With several it asks once and stores the `ID`.
+
+### Adding a provider
+
+1. Copy `src/providers/duckdns.py` to `src/providers/<name>.py` and change the values.
+2. Run `python3 -m unittest tests.test_contract_providers`. It checks the new file.
+3. Nginx Proxy Manager must support the provider for the DNS-01 challenge (`npm_certificate_meta`).

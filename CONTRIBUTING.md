@@ -5,7 +5,7 @@ large change saves everyone time.
 
 ## Before you start
 
-- Read `docs/plugins.md`: a new service, provider, notifier or check is one new `.py` file, not edits in
+- Read `dev/plugins.md`: a new service, provider, notifier or check is one new `.py` file, not edits in
   several places.
 - Do not commit secrets: no `.env` files, tokens, passwords, backups, real domains or addresses.
 - melSanKel supports only a clean Debian or Ubuntu system, on AMD64 and ARM64.
@@ -13,12 +13,12 @@ large change saves everyone time.
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests   # the fast tests, no network
+python3 -m unittest discover -s dev/tests   # the fast tests, no network
 bash install.sh test                    # syntax checks, script tests and the unit tests
 ruff check --select F src tests         # unused imports and undefined names
 ```
 
-Every module has its own test file, and every plugin must pass the contract tests in `tests/`. A fix comes
+Every module has its own test file, and every plugin must pass the contract tests in `dev/tests/`. A fix comes
 with a test that failed before it. Some tests need `age` and `rclone` and are listed as skipped without them.
 
 ## Code and texts
@@ -37,4 +37,4 @@ with a test that failed before it. Some tests need `age` and `rclone` and are li
 
 ## Releases
 
-Only the maintainer tags releases. The steps are in `docs/release.md`.
+Only the maintainer tags releases. The steps are in `dev/release.md`.

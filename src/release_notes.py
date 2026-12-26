@@ -2,7 +2,7 @@
 
 `python3 src/release_notes.py notes [VERSION]` prints the section of CHANGELOG.md for the release (the text of the
 GitHub release). `python3 src/release_notes.py check` says whether the repository is ready to be tagged. The process is
-in docs/release.md."""
+in dev/release.md."""
 from __future__ import annotations
 
 import json
@@ -44,10 +44,10 @@ def problems(root: Path = ROOT, runner=None) -> list:
             found.append(f'The section of {version} in CHANGELOG.md needs a date (YYYY-MM-DD), not "{date}".')
         if len(body) < 20:
             found.append(f'The section of {version} in CHANGELOG.md is empty.')
-    recorded = json.loads((root / 'tests/released_formats.json').read_text(encoding='utf-8'))
+    recorded = json.loads((root / 'dev/tests/released_formats.json').read_text(encoding='utf-8'))
     import formats
     if recorded.get('formats') != formats.numbers():
-        found.append('tests/released_formats.json is not the numbers of the formats in this code. Update it in the release commit.')
+        found.append('dev/tests/released_formats.json is not the numbers of the formats in this code. Update it in the release commit.')
     run = runner or (lambda args: subprocess.run(args, cwd=root, capture_output=True, text=True))
     status = run(['git', 'status', '--porcelain', '--untracked-files=no'])
     if status.returncode == 0 and status.stdout.strip():

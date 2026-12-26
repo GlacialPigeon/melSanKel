@@ -1,7 +1,7 @@
 """Plugin loader: one folder per kind, one .py file per plugin.
 
 A plugin is a module in `src/<kind>/`. It declares what it is through plain module-level names
-(see docs/plugins.md). The loader finds the files, imports them and checks every declared name
+(see dev/plugins.md). The loader finds the files, imports them and checks every declared name
 against the interface of its kind. A broken plugin stops the program with the file name and the
 reason. It is never skipped silently.
 
