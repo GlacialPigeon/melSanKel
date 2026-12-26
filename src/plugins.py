@@ -35,22 +35,40 @@ INTERFACES: dict[str, dict] = {
             "DOMAIN_EXAMPLE": str,     # example of a valid domain, e.g. "mylab.duckdns.org"
             "domain_ok": callable,     # (name) -> bool
             "domain_help": callable,   # () -> list of text lines shown before the domain is asked
-            "TOKEN_LABEL": str,        # what the secret is called when it is asked for
-            "SITE": str,               # address where the person finds the domain and the token
             "domain_prompt": callable,  # () -> the question that asks for the domain
             "domain_error": callable,  # () -> text when the domain is not accepted
-            "token_help": callable,    # () -> where the token is; SITE is shown on the next line
-            "npm_certificate_meta": callable,  # (token) -> dict for the NPM certificate request
-            "redact": callable,        # (text) -> text without the token
         },
         "optional": {
             "NOTE": str,               # one sentence below its name, where the person chooses the provider
+            "ORDER": int,              # place in that list, see _order
+            "CERTIFICATE": str,        # the file in src/certificate_ways/, default is Let's Encrypt; that one needs the next five
+            "TOKEN_LABEL": str,        # what the secret is called when it is asked for
+            "SITE": str,               # address where the person finds the domain and the token
+            "token_help": callable,    # () -> where the token is; SITE is shown on the next line
+            "npm_certificate_meta": callable,  # (token) -> dict for the NPM certificate request
+            "redact": callable,        # (text) -> text without the token
+            "ONLY_PIHOLE": bool,       # only the DNS of this server knows the domain, so every device must use it
+            "full_name": callable,     # (text) -> the whole domain, when the person types only a part of it
             "HOME": str,               # page for the link on the Homepage, default is SITE
             "token_steps": callable,   # () -> list of text lines below SITE: how to make the token
             "token_problem": callable,  # (token, domain) -> why it cannot be used, asked before the certificate, or ''
             "set_address": callable,   # (domain, address, token) -> '' or why the domain does not lead to this server
             "removal": callable,       # (domain) -> what a person deletes there after the removal of melSanKel
             "failure_reason": callable,  # (text, domain) -> one sentence when the provider itself refused, or ''
+        },
+    },
+    # Where the HTTPS certificate comes from, and step 5 of the installation.
+    "certificate_ways": {
+        "required": {
+            "ID": str,
+            "NPM_PROVIDER": str,       # what Nginx Proxy Manager calls such a certificate
+            "FILES": tuple,            # (folder below nginx-proxy-manager, pattern) of the certificate, for its end
+            "step_note": callable,     # (provider) -> the line below the heading of step 5
+            "step": callable,          # (NPM client) -> the whole step; it pauses or returns when it is finished
+        },
+        "optional": {
+            "AUTHORITY": str,          # file below nginx-proxy-manager that programs need in order to trust it
+            "renew": callable,         # () -> renews it when it is time; runs with every `mlsk watch`
         },
     },
     # Access from outside the own network.

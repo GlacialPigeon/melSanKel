@@ -22,6 +22,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+import certificates
 import channels
 import raspberry_pi
 import watch_settings
@@ -549,7 +550,7 @@ def check_release(ctx):
 
 def check_certificate(ctx):
     host, s = ctx.host, ctx.settings
-    paths = host.glob(host.root / 'nginx-proxy-manager/letsencrypt/live', 'npm-*/fullchain.pem')
+    paths = certificates.files(host.root, host.glob)
     days = []
     for path in paths:
         code, out = host.run(['openssl', 'x509', '-in', path, '-noout', '-enddate'])

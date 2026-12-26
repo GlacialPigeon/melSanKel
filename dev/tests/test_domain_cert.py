@@ -7,13 +7,15 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'src'))
 from cli import base as cli_base
 from cli import kuma as cli_kuma
 from cli import proxy as cli_proxy
+import domain_address, plugins
+letsencrypt = plugins.get('certificate_ways', 'letsencrypt')
 from cli import services as cli_services
 import kuma_api
 import sys
 import time
 from _sample_config import sample_config
 from unittest.mock import patch as config_patch
-import domain_address,plugins
+import plugins
 # The domain leads to this server already; what happens before that: test_domain_address.py
 patch.object(domain_address,'state',lambda *_a,**_k:domain_address.OK).start()
 patch.object(plugins.get('providers','duckdns'),'set_address',lambda *_a,**_k:'').start()
@@ -24,9 +26,9 @@ today=datetime.datetime.now(datetime.timezone.utc)
 future=(today+datetime.timedelta(days=60)).isoformat()
 past=(today-datetime.timedelta(days=2)).isoformat()
 base={'provider':'letsencrypt','domain_names':[cli_base.WILDCARD],'expires_on':future,'id':5}
-assert cli_proxy.valid_le_certificate(base)
-assert not cli_proxy.valid_le_certificate({**base,'expires_on':past})
-assert not cli_proxy.valid_le_certificate({**base,'provider':'other'})
+assert cli_proxy.valid_certificate(base)
+assert not cli_proxy.valid_certificate({**base,'expires_on':past})
+assert not cli_proxy.valid_certificate({**base,'provider':'other'})
 class MockNpm:
     certs=[]
     posts=[]
@@ -77,8 +79,8 @@ def attempts(results,typed,*,late=False,tokens=('WRONG_SECRET','RIGHT_SECRET'),l
         keys.append(key);return None
     screen=io.StringIO();paused=False
     import answers
-    with patch.object(cli_proxy,'Npm',Client),patch.object(cli_proxy,'_certificate_log',return_value=log),patch.object(answers,'lookup',lookup), \
-         patch('getpass.getpass',lambda _p:tokens.pop(0)),patch('builtins.input',menu),patch.dict('os.environ',{'COLUMNS':'80','LC_ALL':'C.UTF-8'}),patch.object(cli_proxy.catalogue,'DOMAIN','test-lab.duckdns.org'), \
+    with patch.object(cli_proxy,'Npm',Client),patch.object(letsencrypt,'_certificate_log',return_value=log),patch.object(answers,'lookup',lookup), \
+         patch('getpass.getpass',lambda _p:tokens.pop(0)),patch('builtins.input',menu),patch.dict('os.environ',{'COLUMNS':'80','LC_ALL':'C.UTF-8'}),patch.object(letsencrypt.catalogue,'DOMAIN','test-lab.duckdns.org'), \
          contextlib.redirect_stdout(screen),contextlib.redirect_stderr(screen):
         try:cli_proxy._run_domain_cert(None)
         except cli_proxy.interaction.Paused:paused=True

@@ -5,7 +5,7 @@ DHCP never says which range it gives out. It does answer a new device that asks 
 address back means that it is free and in the range, another one means that it is not. Only DISCOVER is sent, never
 REQUEST, so nothing is leased. The answer is wanted as a broadcast, because the device that asks does not exist.
 
-    python3 dhcp_probe.py INTERFACE [ADDRESS]     # as root; prints the offered address, or nothing
+    python3 dhcp_probe.py INTERFACE [ADDRESS | --dns]     # as root; prints the offered address or the DNS servers, or nothing
 """
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from pathlib import Path
 
 COOKIE = b'\x63\x82\x53\x63'
 DISCOVER, OFFER = 1, 2
+DNS = '--dns'
 TRIES, WAIT = 2, 5  # one lost packet must not look like a network without DHCP
 
 
@@ -39,37 +40,48 @@ def discover(sender: bytes, device: bytes, number: bytes, address: str = '') -> 
     body += bytes((53, 1, DISCOVER))
     if address:
         body += bytes((50, 4)) + socket.inet_aton(address)
-    body += bytes((55, 2, 1, 3, 255))
+    body += bytes((55, 3, 1, 3, 6, 255))
     udp = struct.pack('!HHHH', 68, 67, 8 + len(body), 0) + body
     header = struct.pack('!BBHHHBBH4s4s', 0x45, 0, 20 + len(udp), 1, 0, 64, 17, 0, bytes(4), b'\xff' * 4)
     header = header[:10] + struct.pack('!H', _checksum(header)) + header[12:]
     return b'\xff' * 6 + sender + b'\x08\x00' + header + udp
 
 
-def offered(frame: bytes, number: bytes) -> str:
-    """The address in an OFFER that answers `number`, otherwise ''."""
-    packet = frame[14:]
+def _offer(frame: bytes, number: bytes) -> tuple[str, dict[int, bytes]]:
+    """(address, options) of an OFFER that answers `number`; an empty address for anything else."""
+    packet, nothing = frame[14:], ('', {})
     if len(packet) < 20 or packet[9] != 17:
-        return ''
+        return nothing
     udp = packet[(packet[0] & 15) * 4:]
     body = udp[8:]
     if udp[2:4] != b'\x00\x44' or len(body) < 240 or body[0] != 2 or body[4:8] != number or body[236:240] != COOKIE:
-        return ''
-    options = body[240:]
+        return nothing
+    options, found = body[240:], {}
     while options and options[0] != 255:
         if options[0] == 0:
             options = options[1:]
             continue
         if len(options) < 2:
-            return ''
-        if options[0] == 53:
-            return socket.inet_ntoa(body[16:20]) if options[2:3] == bytes((OFFER,)) else ''
+            break
+        found.setdefault(options[0], options[2:2 + options[1]])
         options = options[2 + options[1]:]
-    return ''
+    return (socket.inet_ntoa(body[16:20]), found) if found.get(53) == bytes((OFFER,)) else nothing
 
 
-def ask(interface: str, address: str = '') -> str:
-    """The address the DHCP server offers, or '' when nobody answers. Needs root."""
+def offered(frame: bytes, number: bytes) -> str:
+    """The address in an OFFER that answers `number`, otherwise ''."""
+    return _offer(frame, number)[0]
+
+
+def offered_dns(frame: bytes, number: bytes) -> str:
+    """The DNS servers in that OFFER with spaces between them, `none` when it has none, '' when it is not an OFFER."""
+    address, options = _offer(frame, number)
+    servers = options.get(6, b'')
+    return address and (' '.join(socket.inet_ntoa(servers[i:i + 4]) for i in range(0, len(servers) - 3, 4)) or 'none')
+
+
+def ask(interface: str, address: str = '', read=offered) -> str:
+    """The address the DHCP server offers (or what `read` takes from the offer), '' when nobody answers. Needs root."""
     sender = bytes.fromhex(Path(f'/sys/class/net/{interface}/address').read_text().strip().replace(':', ''))
     with contextlib.closing(socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(0x0800))) as line:
         line.bind((interface, 0))
@@ -80,7 +92,7 @@ def ask(interface: str, address: str = '') -> str:
             while (left := end - time.monotonic()) > 0:
                 line.settimeout(left)
                 try:
-                    found = offered(line.recv(4096), number)
+                    found = read(line.recv(4096), number)
                 except TimeoutError:
                     break
                 if found:
@@ -146,10 +158,16 @@ def gives(interface: str, address: str) -> bool | None:
     return found == address if found else None
 
 
+def dns_servers(interface: str) -> list[str] | None:
+    """The DNS servers that the DHCP server gives to the devices; None when it is not known."""
+    found = _as_root(interface, DNS)
+    return [server for server in found.split() if server != 'none'] if found else None
+
+
 if __name__ == '__main__':
     if len(sys.argv) not in (2, 3):
-        sys.exit('usage: dhcp_probe.py INTERFACE [ADDRESS]')
+        sys.exit('usage: dhcp_probe.py INTERFACE [ADDRESS | --dns]')
     try:
-        print(ask(*sys.argv[1:]))
+        print(ask(sys.argv[1], read=offered_dns) if sys.argv[2:] == [DNS] else ask(*sys.argv[1:]))
     except (OSError, ValueError) as error:
         sys.exit(str(error))

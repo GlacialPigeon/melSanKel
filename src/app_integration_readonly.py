@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 
+import certificates as certificate_setup
 from app_manifest import registry_entry, validate_manifest
 
 
@@ -44,7 +45,7 @@ def npm_hostname_available(manifest: dict, domain: str, proxy_hosts: object) -> 
 
 def wildcard_certificate_available(manifest: dict, domain: str, certificates: object,
                                    *, now: dt.datetime | None = None) -> bool:
-    """Confirm an unexpired, matching Let's Encrypt wildcard in NPM's inventory.
+    """Confirm an unexpired, matching wildcard in NPM's inventory.
 
     The inventory alone cannot prove that a private key is readable or that
     NPM can serve the certificate. Those require separate infrastructure probes.
@@ -63,7 +64,7 @@ def wildcard_certificate_available(manifest: dict, domain: str, certificates: ob
         names = certificate.get("domain_names")
         if not isinstance(names, list) or any(not isinstance(name, str) for name in names):
             return False
-        if (certificate.get("provider") != "letsencrypt" or
+        if (certificate.get("provider") != certificate_setup.way().NPM_PROVIDER or
                 wanted not in {name.rstrip(".").lower() for name in names}):
             continue
         identifier = certificate.get("id")

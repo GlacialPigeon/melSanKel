@@ -183,7 +183,7 @@ phase stable-ip sudo python3 "$ROOT/src/static_ip.py" apply "$ROOT"
 
 # --- Step 5: the domain leads to this server, then the HTTPS certificate.
 if pending_any domain-cert; then
-  step_heading 5 "About 5 minutes. You enter your $(cfg domain.token_label)."
+  step_heading 5 "$(cfg domain.step_note)"
 fi
 phase domain-cert bash "$ROOT/scripts/domain-cert.sh" "$ROOT"
 

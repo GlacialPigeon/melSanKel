@@ -608,9 +608,10 @@ def _other_address(progress, network: dict) -> None:
 
 def prepare_list(config: dict) -> list[str]:
     """What the owner must have at hand, from the chosen options (T14). How it is used is explained in the step that needs it."""
-    accounts = [provider_of(config).LABEL, *(way.ACCOUNT for way in access.chosen(config) if hasattr(way, "ACCOUNT"))]
-    items = [f"Your {' and '.join(accounts)} account" + ("s" if len(accounts) > 1 else "")]
-    if config["network"].get("stable_ip") == "router" or config["network"].get("reserve"):
+    provider = provider_of(config)
+    accounts = [*([provider.LABEL] if hasattr(provider, "TOKEN_LABEL") else []), *(way.ACCOUNT for way in access.chosen(config) if hasattr(way, "ACCOUNT"))]
+    items = [f"Your {' and '.join(accounts)} account" + ("s" if len(accounts) > 1 else "")] if accounts else []
+    if config["network"].get("stable_ip") == "router" or config["network"].get("reserve") or hasattr(provider, "ONLY_PIHOLE"):
         items.append("Access to the settings of your router")
     items += [notifier.PREPARE for notifier in channels.chosen(config.get("notifications", {}).get("channel", "ntfy")) if hasattr(notifier, "PREPARE")]
     items.append("A safe place for two secrets: your Vaultwarden master password and the recovery key of the backups")
@@ -916,7 +917,7 @@ def _access_choice(progress, provider) -> str:
 
 def _domain_checker(provider):
     def check(s: str) -> str:
-        s = s.lower().rstrip(".")
+        s = getattr(provider, "full_name", str)(s.lower().rstrip("."))
         if not provider.domain_ok(s):
             raise ValueError(f"Use a name such as {provider.DOMAIN_EXAMPLE}.")
         return s
@@ -1030,7 +1031,7 @@ def verify_host() -> dict:
 READABLE_FIELDS = {
     "system.username", "system.uid", "system.gid", "system.hostname", "system.architecture",
     "system.timezone", "network.host_ip", "network.gateway", "network.stable_ip", "network.move_to", "notifications.channel",
-    "network.interface", "domain.name", "domain.email", "domain.token_label", "paths.stacks_dir",
+    "network.interface", "domain.name", "domain.email", "domain.step_note", "paths.stacks_dir",
     "system.os_family", "system.os_codename", "images.mode", "access.outside"
 }
 
@@ -1042,8 +1043,10 @@ def read_field(key: str) -> str:
     config = load()
     if key == "domain.email":
         return derived_email(config["system"]["username"], config["domain"]["name"])
-    if key == "domain.token_label":
-        return provider_of(config).TOKEN_LABEL
+    if key == "domain.step_note":
+        import certificates
+        provider = provider_of(config)
+        return certificates.of(provider).step_note(provider)
     section, name = key.split(".", 1)
     if key == "access.outside":
         return access.saved(config)

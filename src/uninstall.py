@@ -348,7 +348,7 @@ def manual_actions(config: dict, events: list[dict], details: dict) -> list[str]
     actions.append("Phones: remove the topics in the ntfy app."+(" Sign out of the Tailscale app if you do not need it any more." if tailscale else ""))
     if domain:
         actions.append(f"Computers: restart them, or clear their DNS cache. They remember the names of {domain} for a while.")
-        actions.append(f"{_provider_label(config)}: {_provider_removal(config)}, if you do not need it any more.")
+        if _provider_removal(config):actions.append(f"{_provider_label(config)}: {_provider_removal(config)}, if you do not need it any more.")
     if any(e.get('kind')=='group_change' and e.get('status')=='applied' and not e.get('previously_member') for e in events):
         actions.append("SSH: log out and log in again, this session still belongs to the docker group.")
     return actions
@@ -438,7 +438,7 @@ def _still_to_do(closing: dict, docker_removed: bool) -> None:
         entry=f"the Split DNS entry for {domain}" if domain else ''
         if route or entry:rows.append(('Tailscale','delete '+' and '.join(filter(None,(route,entry)))))
     if address and closing.get('reserved'):rows.append(('Router',f"remove the DHCP reservation for {address}"))
-    if domain:rows.append((closing['provider'],closing['removal']))
+    if domain and closing['removal']:rows.append((closing['provider'],closing['removal']))
     if closing.get('outside'):rows.append(('Outside alarm','delete the check there, or it writes to you'))
     rows.append(('Phones','remove the topics in the ntfy app'+(', sign out of Tailscale' if closing.get('tailscale') else '')))
     if domain:rows.append(('Computers','restart them, they remember the old names for a while'))

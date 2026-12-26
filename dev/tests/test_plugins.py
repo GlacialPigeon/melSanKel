@@ -45,11 +45,11 @@ class LoaderTests(unittest.TestCase):
         self.assertEqual(plugins.load("providers", Path("/nonexistent/folder")), [])
 
     def test_missing_name_names_file_and_name(self):
-        folder = self.folder(**{"broken.py": GOOD.format(id="x", order=1).replace("def redact(text): return text", "")})
+        folder = self.folder(**{"broken.py": GOOD.format(id="x", order=1).replace('def domain_error(): return "bad"', "")})
         with self.assertRaises(plugins.PluginError) as caught:
             plugins.load("providers", folder)
         self.assertIn("broken.py", str(caught.exception))
-        self.assertIn("'redact'", str(caught.exception))
+        self.assertIn("'domain_error'", str(caught.exception))
 
     def test_wrong_type_is_refused(self):
         folder = self.folder(**{"broken.py": GOOD.format(id="x", order=1).replace('LABEL = "Sample"', "LABEL = 5")})
@@ -57,8 +57,8 @@ class LoaderTests(unittest.TestCase):
             plugins.load("providers", folder)
 
     def test_function_name_that_is_not_callable_is_refused(self):
-        folder = self.folder(**{"broken.py": GOOD.format(id="x", order=1).replace("def redact(text): return text", "redact = 3")})
-        with self.assertRaisesRegex(plugins.PluginError, "redact.*function"):
+        folder = self.folder(**{"broken.py": GOOD.format(id="x", order=1).replace('def domain_error(): return "bad"', "domain_error = 3")})
+        with self.assertRaisesRegex(plugins.PluginError, "domain_error.*function"):
             plugins.load("providers", folder)
 
     def test_error_while_importing_is_reported_with_the_file(self):

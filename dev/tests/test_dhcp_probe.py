@@ -25,6 +25,16 @@ def answer(address='192.0.2.50', number=NUMBER, kind=2, port=68, options=b''):
 
 
 class Packets(unittest.TestCase):
+    def test_the_dns_servers_of_the_network(self):
+        two = bytes((6, 8)) + socket.inet_aton('192.0.2.20') + socket.inet_aton('192.0.2.1')
+        for options, found in ((two, '192.0.2.20 192.0.2.1'), (b'', 'none'), (bytes((6, 200, 1)), '')):
+            self.assertEqual(d.offered_dns(answer(options=options), NUMBER), found)
+        self.assertEqual(d.offered_dns(answer(number=b'xxxx'), NUMBER), '')
+        for said, servers in (('192.0.2.20 192.0.2.1', ['192.0.2.20', '192.0.2.1']), ('none', []), ('', None), (None, None)):
+            with patch.object(d, '_as_root', return_value=said) as asked:
+                self.assertEqual(d.dns_servers('eth0'), servers)
+            asked.assert_called_once_with('eth0', '--dns')
+
     def test_what_is_sent(self):
         frame = d.discover(CARD, DEVICE, NUMBER, '192.0.2.50')
         self.assertEqual((frame[:6], frame[6:12]), (b'\xff' * 6, CARD), 'the real card sends it, a virtual switch drops others')

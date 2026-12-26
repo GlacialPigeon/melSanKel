@@ -18,6 +18,7 @@ from cli import base as cli_base
 
 cli_base.require_ready = lambda: None
 from cli import proxy
+letsencrypt = plugins.get('certificate_ways', 'letsencrypt')
 
 HOST, ROUTER, DOMAIN = '192.0.2.20', '192.0.2.1', 'example.com'
 cloudflare, duckdns = plugins.get('providers', 'cloudflare'), plugins.get('providers', 'duckdns')
@@ -143,11 +144,11 @@ class StepFive(unittest.TestCase):
     def leads(self, states, typed):
         screen = io.StringIO()
         states, typed = list(states), list(typed)
-        with patch.object(proxy.catalogue, 'DOMAIN', DOMAIN), patch.object(proxy.catalogue, 'HOST', HOST), patch.object(proxy.catalogue, 'ROUTER', ROUTER), \
+        with patch.object(letsencrypt.catalogue, 'DOMAIN', DOMAIN), patch.object(letsencrypt.catalogue, 'HOST', HOST), patch.object(letsencrypt.catalogue, 'ROUTER', ROUTER), \
                 patch.object(d, 'wait', lambda *_a, **_k: states.pop(0)), patch('builtins.input', lambda _p='': typed.pop(0)), \
                 patch.dict(os.environ, {'COLUMNS': '80', 'LC_ALL': 'C.UTF-8', 'NO_COLOR': '1'}), contextlib.redirect_stdout(screen):
             try:
-                proxy._leads_here()
+                letsencrypt._leads_here()
                 paused = False
             except proxy.interaction.Paused:
                 paused = True

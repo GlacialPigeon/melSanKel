@@ -26,6 +26,7 @@ from pathlib import Path
 
 import access
 import channels
+import certificates
 import pinned_https
 
 PASS, FAIL, SKIPPED, WARNING = 'PASS', 'FAIL', 'SKIPPED', 'WARNING'
@@ -142,7 +143,7 @@ def plain_get(address, host, timeout=10):
 
 def certificate_days(host, name, timeout=10):
     """Days until the certificate served for `name` expires; verifies the chain."""
-    context = ssl.create_default_context()
+    context = certificates.context()
     with socket.create_connection((host, 443), timeout=timeout) as sock:
         with context.wrap_socket(sock, server_hostname=name) as tls:
             expires = ssl.cert_time_to_seconds(tls.getpeercert()['notAfter'])

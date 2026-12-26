@@ -13,6 +13,7 @@ import wud_api
 import cli.registry as registry
 import cli.base as base
 import cli.kuma as kuma
+import cli.proxy as proxy
 import cli.services as services
 import cli.vault as vault
 
@@ -170,6 +171,7 @@ def watch_run():
         with backup_manager.operation_lock(checks=True):
             host=WatchHost()
             host.ensure_monitor()
+            proxy.renew_certificate()
             vault.vault_signups_expire()  # the safety net of the sign-up window (11.4); inside the lock, because it restarts Vaultwarden
             vault.vault_admin_expire()
             watch.run(host)

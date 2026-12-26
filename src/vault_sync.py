@@ -18,6 +18,7 @@ from interaction import Paused, ask, choice
 from terminal_format import Progress, blank_line, command_block, status, web_address
 from terminal_format import output as print
 import catalogue
+import certificates
 import plugins
 from setup_config import load as load_setup
 
@@ -120,17 +121,17 @@ def sync(root, apps, read_env):
         print('  Bitwarden CLI is not installed. Continue installation:')
         command_block('bash install.sh continue')
         raise SystemExit(1)
-    env=os.environ.copy()
+    env={**os.environ,**certificates.node_environment()}
     home=Path.home()/'.config/melsankel-bitwarden'
     home.mkdir(parents=True,exist_ok=True);home.chmod(0o700)
     env['BITWARDENCLI_APPDATA_DIR']=str(home)
     server='https://vault.'+catalogue.DOMAIN
     try:
         socket.getaddrinfo('vault.'+catalogue.DOMAIN,443)
-        with urllib.request.urlopen(server+'/api/config',timeout=12,context=ssl.create_default_context()) as response:
+        with urllib.request.urlopen(server+'/api/config',timeout=12,context=certificates.context()) as response:
             if response.status!=200:raise RuntimeError('Vaultwarden API is not ready.')
     except (OSError,ssl.SSLError,RuntimeError) as exc:
-        raise SystemExit('Vaultwarden cannot be reached at '+server+' from this server. Check that the name resolves to this server, that Pi-hole is running and that the Let\'s Encrypt certificate is valid (mlsk doctor shows all three). Detail: '+str(exc)) from None
+        raise SystemExit('Vaultwarden cannot be reached at '+server+' from this server. Check that the name resolves to this server, that Pi-hole is running and that the certificate is valid (mlsk doctor shows all three). Detail: '+str(exc)) from None
     try:
         blank_line()
         print('  melSanKel needs your Vaultwarden account to save the logins of the core services there.')

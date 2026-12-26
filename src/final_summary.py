@@ -6,7 +6,7 @@ from pathlib import Path
 import plugins
 import access
 import channels
-from setup_config import load
+from setup_config import load, provider_of
 from phase_state import is_done
 from terminal_format import Progress, blank_line, color as _color, columns, command_block, heading as _heading, status as _status, web_address
 from terminal_format import output as print
@@ -168,10 +168,11 @@ def next_steps(cfg,start_page,bot):
     _heading('YOUR OWN APPS')
     print('  melSanKel starts the app and gives it an address and monitoring.')
     _commands('sudo mlsk app wizard')
-    _heading('AD BLOCKING')
-    print('  Pi-hole can block ads on every device at home.')
-    print(f"  In your router, set the DNS server to {cfg['network']['host_ip']}.")
-    print('  Your services work without this too.')
+    if not hasattr(provider_of(cfg),'ONLY_PIHOLE'):  # there it is a must, and done in step 5
+        _heading('AD BLOCKING')
+        print('  Pi-hole can block ads on every device at home.')
+        print(f"  In your router, set the DNS server to {cfg['network']['host_ip']}.")
+        print('  Your services work without this too.')
     _heading('OTHER PEOPLE')
     print('  To let someone else use your services:')
     blank_line()

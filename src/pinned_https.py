@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import http.client
 import socket
-import ssl
 import urllib.parse
+
+import certificates
 
 
 class _Connection(http.client.HTTPSConnection):
@@ -32,7 +33,7 @@ def request(url, address, *, method='GET', headers=None, data=None, timeout=10, 
     if parts.scheme != 'https' or not parts.hostname:
         raise ValueError('Use an https:// address.')
     path = (parts.path or '/') + ('?' + parts.query if parts.query else '')
-    connection = _Connection(parts.hostname, address, parts.port or 443, timeout, ssl.create_default_context())
+    connection = _Connection(parts.hostname, address, parts.port or 443, timeout, certificates.context())
     try:
         connection.request(method, path, body=data, headers=headers or {})
         reply = connection.getresponse()

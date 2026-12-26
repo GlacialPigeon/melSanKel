@@ -1,5 +1,6 @@
 """Core service: Uptime Kuma. One file describes the Compose project of this service."""
 import catalogue as c
+import certificates
 
 ID='uptime-kuma'
 LABEL='Uptime Kuma'
@@ -21,4 +22,5 @@ def logins(name, env, read, root):
 def build(shared):
     """Creates the App of this service. `shared` carries values that a later service needs."""
     # K3: a second resolver, so that alerts can still leave when Pi-hole does not answer.
-    c.App('uptime-kuma','Uptime Kuma','Monitoring','louislam/uptime-kuma',3001,['./data:/app/data'],{'UPTIME_KUMA_DB_TYPE':'sqlite'},login='The account is created automatically; its password is in Vaultwarden (entry "Uptime Kuma").',host='kuma',source='https://github.com/louislam/uptime-kuma').compose['services']['app']['dns']=[c.HOST,'9.9.9.9']
+    a=c.App('uptime-kuma','Uptime Kuma','Monitoring','louislam/uptime-kuma',3001,['./data:/app/data'],{'UPTIME_KUMA_DB_TYPE':'sqlite'},login='The account is created automatically; its password is in Vaultwarden (entry "Uptime Kuma").',host='kuma',source='https://github.com/louislam/uptime-kuma');a.compose['services']['app']['dns']=[c.HOST,'9.9.9.9']
+    certificates.trusted_in(a)  # it opens the addresses of the services

@@ -140,6 +140,8 @@ with tempfile.TemporaryDirectory() as scratch:
     try:
         from cli import base as cli_base
         from cli import proxy as cli_proxy
+        import plugins
+        letsencrypt = plugins.get('certificate_ways', 'letsencrypt')
         import labctl
     except Exception as exc:  # the import needs the saved configuration in some setups
         labctl = None
@@ -208,7 +210,7 @@ if labctl is not None:
     # Certificate explanation: one place, shown once, then the token prompt and a progress line.
     intro = io.StringIO()
     with contextlib.redirect_stdout(intro):
-        cli_proxy._certificate_intro()
+        letsencrypt._intro()
     explanation = ' '.join(intro.getvalue().split())  # the output is wrapped to the terminal width
     for part in ('DuckDNS', 'No router ports have to be opened', 'https://www.duckdns.org'):
         assert part in explanation, part

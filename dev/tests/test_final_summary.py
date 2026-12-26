@@ -86,7 +86,7 @@ COMMANDS
 
 
 class Summary(unittest.TestCase):
-    def show(self, *, channel='both', outside='tailscale', stopped=(), local=True, bot=None, sleep=None, done=lambda name: True, targets=None, columns='80', tty=False):
+    def show(self, *, channel='both', outside='tailscale', provider='duckdns', stopped=(), local=True, bot=None, sleep=None, done=lambda name: True, targets=None, columns='80', tty=False):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             (root / '_lab').mkdir()
@@ -97,7 +97,7 @@ class Summary(unittest.TestCase):
             (root / '_lab/backup-result.json').write_text(json.dumps({'targets': targets or {'local': 'VERIFIED'}}))
             (root / '_lab/backup-settings.json').write_text(backup_settings.dump(
                 backup_settings.new_settings(local={'path': '/srv/copies', 'mount': {}} if local else None)))
-            cfg = {'paths': {'stacks_dir': temp}, 'network': {'host_ip': '192.0.2.13'}, 'notifications': {'channel': channel}, 'access': {'outside': outside}}
+            cfg = {'paths': {'stacks_dir': temp}, 'network': {'host_ip': '192.0.2.13'}, 'domain': {'provider': provider}, 'notifications': {'channel': channel}, 'access': {'outside': outside}}
             out = io.StringIO()
             out.isatty = lambda: tty
             with patch.object(final_summary, 'load', lambda: cfg), patch.object(final_summary, 'is_done', done), \
@@ -120,6 +120,9 @@ class Summary(unittest.TestCase):
         self.assertNotIn('Tailscale', text)
         self.assertIn('  A phone in your network reaches your services by itself. For the alerts it\n  needs ntfy.\n', text)
         self.assertIn('  Allow new Vaultwarden accounts for 15 minutes:\n\n    sudo mlsk vault signups open\n', text)
+
+    def test_the_dns_of_a_local_domain_is_no_choice(self):
+        self.assertNotIn('AD BLOCKING', self.show(provider='lan')[1])
 
     def test_colours_do_not_move_the_columns(self):
         with patch.dict(os.environ):

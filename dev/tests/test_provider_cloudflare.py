@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'src'))
+import catalogue
 import plugins
 import setup_config
 from _sample_config import sample_config
@@ -19,6 +20,7 @@ from cli import base as cli_base
 with patch.object(cli_base, 'load_setup', side_effect=lambda: sample_config()):
     cli_base.apply_runtime()
 from cli import proxy
+import domain_address
 
 cloudflare = plugins.get('providers', 'cloudflare')
 TOKEN = 'cf-SECRET-VALUE'
@@ -118,7 +120,10 @@ class Screens(unittest.TestCase):
       Your own domain. Needed if you want to reach services from outside without
       a VPN.
   [2] DuckDNS
-      A free name such as mylab.duckdns.org.''')
+      A free name such as mylab.duckdns.org.
+  [3] No domain, only this network
+      No account needed. You install a certificate on every device.
+      Every device must use this server for DNS.''')
 
     def certificate(self, problems, tokens, typed, leads=('ok',)):
         """Runs the step with a pretended proxy. Returns the screen and the tokens that reached it."""
@@ -135,9 +140,9 @@ class Screens(unittest.TestCase):
                 certs.append({'provider': 'letsencrypt', 'domain_names': [cli_base.WILDCARD], 'expires_on': '2099-01-01T00:00:00Z', 'id': 1})
                 return certs[0]
         import answers
-        with patch.object(proxy, 'Npm', Client), patch.object(proxy.catalogue, 'PROVIDER', 'cloudflare'), patch.object(proxy.catalogue, 'DOMAIN', 'example.com'), \
+        with patch.object(proxy, 'Npm', Client), patch.object(catalogue, 'PROVIDER', 'cloudflare'), patch.object(catalogue, 'DOMAIN', 'example.com'), \
                 patch.object(cloudflare, 'token_problem', lambda _t, _d: problems.pop(0)), patch.object(cloudflare, 'set_address', lambda *_a: ''), \
-                patch.object(proxy.domain_address, 'state', lambda *_a, **_k: leads.pop(0) if len(leads) > 1 else leads[0]), patch.object(proxy.domain_address, 'PAUSE', 90), patch.object(proxy.domain_address.time, 'sleep', lambda _s: None), patch.object(answers, 'lookup', lambda *_a, **_k: None), \
+                patch.object(domain_address, 'state', lambda *_a, **_k: leads.pop(0) if len(leads) > 1 else leads[0]), patch.object(domain_address, 'PAUSE', 90), patch.object(domain_address.time, 'sleep', lambda _s: None), patch.object(answers, 'lookup', lambda *_a, **_k: None), \
                 patch('getpass.getpass', lambda _p: tokens.pop(0)), patch('builtins.input', lambda _p='': typed.pop(0)), \
                 patch.dict(os.environ, {'COLUMNS': '80', 'LC_ALL': 'C.UTF-8', 'NO_COLOR': '1'}), \
                 contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):

@@ -23,6 +23,7 @@ from pathlib import Path
 import catalogue
 import channels
 import file_owner
+import certificates
 import pinned_https
 import wud_texts
 from setup_config import load
@@ -526,10 +527,8 @@ def health_snapshot():
                 result['restarts-'+name]=('counter',str(sum(item.get('RestartCount',0) for item in matches)))
     except (OSError,ValueError,subprocess.CalledProcessError,subprocess.TimeoutExpired):
         result['docker']=('warning','Docker is unavailable')
-    cert_dir=root()/'nginx-proxy-manager/letsencrypt/live'
-    certificates=sorted(cert_dir.glob('npm-*/fullchain.pem')) if cert_dir.exists() else []
     expiries=[]
-    for certificate in certificates:
+    for certificate in certificates.files(root(),lambda folder,pattern:sorted(folder.glob(pattern))):
         output=subprocess.run(['openssl','x509','-in',str(certificate),'-noout','-enddate'],capture_output=True,text=True,timeout=10)
         if output.returncode==0:
             value=output.stdout.strip().split('=',1)[-1]

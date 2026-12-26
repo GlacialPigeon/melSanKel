@@ -44,7 +44,7 @@ start: yes
 | `interface` | text | Network interface, when it cannot be detected |
 | `host_ip` | text | Server IPv4, when it cannot be detected |
 | `gateway` | text | Default gateway IPv4, when it cannot be detected |
-| `provider` | cloudflare, duckdns | Domain provider |
+| `provider` | cloudflare, duckdns, lan | Domain provider |
 | `domain` | text | Domain name of the provider |
 | `access` | tailscale, none | How the services are reached from outside |
 | `stable_ip` | router, installer | Who keeps the server address |

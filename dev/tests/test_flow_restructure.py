@@ -142,6 +142,12 @@ small = ('/mnt/melsankel/melSanKel', {'mountpoint': '/mnt/melsankel', 'fstype': 
                                       'format_device': '/dev/disk/by-id/usb-test-part1', 'expected_device': '/dev/sda1',
                                       'expected_fstype': 'vfat', 'expected_uuid': 'B4A0-4B25', 'expected_size': 32 * 1000**3})
 cfg, text, _ = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1', '1'], storage=small)
+# No domain provider: a short name is enough, no account is asked for, and the router is needed for the DNS.
+cfg, lan_text, asked = run_wizard(['3', 'Office', '2', '2', '', '1', '1'])
+assert cfg['domain'] == {'name': 'office.home.arpa', 'provider': 'lan'} and cfg['access'] == {'outside': 'none'}, cfg
+assert 'Choose a short name for this server, for example office. Your services get addresses such as vault.office.home.arpa.' in lan_text
+assert 'account' not in lan_text.split('SUMMARY')[1].split('Vaultwarden')[0] and 'Access to the settings of your router' in lan_text, lan_text
+
 assert 'smaller than 64 GB' in text.split('SUMMARY')[1]
 
 # The system disk: an SD card of any board, and a small disk, give a warning when it is chosen (16.2).
@@ -276,6 +282,8 @@ with tempfile.TemporaryDirectory() as temp:
 from cli import base as cli_base
 from cli import main as cli_main
 from cli import proxy as cli_proxy
+import domain_address, plugins
+letsencrypt = plugins.get('certificate_ways', 'letsencrypt')
 from cli import vault as cli_vault
 calls = []
 with tempfile.TemporaryDirectory() as temp:
@@ -304,9 +312,9 @@ help_text = __import__('_sources').labctl_text()
 assert "choices=['connect', 'sync', 'signups', 'admin', 'push']" in help_text
 
 # --- 8. The Let's Encrypt contact address (48.3) ---------------------------------------------------------------------------------------------
-assert cli_proxy.contact_rejected('... urn:ietf:params:acme:error:invalidContact :: contact email has invalid domain ...')
-assert cli_proxy.contact_rejected('Error creating new account :: invalid contact')
-assert not cli_proxy.contact_rejected('Timeout during connect') and not cli_proxy.contact_rejected('')
+assert letsencrypt.contact_rejected('... urn:ietf:params:acme:error:invalidContact :: contact email has invalid domain ...')
+assert letsencrypt.contact_rejected('Error creating new account :: invalid contact')
+assert not letsencrypt.contact_rejected('Timeout during connect') and not letsencrypt.contact_rejected('')
 
 
 class FakeClient:
@@ -316,7 +324,6 @@ class FakeClient:
 account = []        # the e-mail of the NPM administrator account, in the order it was set
 
 
-import domain_address
 import plugins
 patch.object(domain_address, 'state', lambda *_a, **_k: domain_address.OK).start()
 patch.object(plugins.get('providers', 'duckdns'), 'set_address', lambda *_a, **_k: '').start()
@@ -334,9 +341,9 @@ def run_certificate(results, log, answers=()):
         return results[len(requests) - 1]
     output = io.StringIO()
     with patch.object(cli_proxy, 'Npm', return_value=FakeClient()) as npm, patch.object(cli_proxy, 'existing_wildcard', return_value=None), \
-         patch.object(cli_proxy, '_request_certificate', side_effect=fake_request), patch.object(cli_proxy, '_certificate_log', return_value=log), \
-         patch('builtins.input', return_value='2'), patch.object(cli_proxy, '_set_account_email', side_effect=lambda c, e: account.append(e)), \
-         patch.object(cli_proxy, 'ask', side_effect=['secret-token', *answers]) as asked, contextlib.redirect_stdout(output):
+         patch.object(letsencrypt, '_request_certificate', side_effect=fake_request), patch.object(letsencrypt, '_certificate_log', return_value=log), \
+         patch('builtins.input', return_value='2'), patch.object(letsencrypt, '_set_account_email', side_effect=lambda c, e: account.append(e)), \
+         patch.object(letsencrypt, 'ask', side_effect=['secret-token', *answers]) as asked, contextlib.redirect_stdout(output):
         npm.return_value.authenticate = lambda: None
         cli_base.WILDCARD = '*.test-lab.duckdns.org'
         catalogue.configure(config)
@@ -433,12 +440,12 @@ class RefusingClient:
 output = io.StringIO()
 payload = {'meta': {'dns_provider_credentials': 'dns_duckdns_token=SECRET-TOKEN-VALUE\n'}}
 with contextlib.redirect_stdout(output):
-    assert cli_proxy._request_certificate(RefusingClient(), payload) is False
+    assert letsencrypt._request_certificate(RefusingClient(), payload) is False
 shown = output.getvalue()
 assert shown == '' or 'NPM' not in shown, 'the reason is said once, below the failure (tests/test_domain_cert.py)'
-assert 'HTTP 400' in cli_proxy.API_ERROR and 'must match format' in cli_proxy.API_ERROR
-assert 'SECRET-TOKEN-VALUE' not in shown and 'SECRET-TOKEN-VALUE' not in cli_proxy.API_ERROR
-assert cli_proxy.contact_rejected('invalidContact ' + cli_proxy.API_ERROR) and cli_proxy._api_message(io.BytesIO(b'{"error":{"message":"bad  thing"}}')) == 'bad  thing'
+assert 'HTTP 400' in letsencrypt.API_ERROR and 'must match format' in letsencrypt.API_ERROR
+assert 'SECRET-TOKEN-VALUE' not in shown and 'SECRET-TOKEN-VALUE' not in letsencrypt.API_ERROR
+assert letsencrypt.contact_rejected('invalidContact ' + letsencrypt.API_ERROR) and cli_proxy._api_message(io.BytesIO(b'{"error":{"message":"bad  thing"}}')) == 'bad  thing'
 assert cli_proxy._api_message(io.BytesIO(b'not json')) == ''
 
 print('FLOW RESTRUCTURE TEST OK (certificate error visible)')

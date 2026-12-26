@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / 'src'))
 import channels
 import plugins
 
-KINDS = ('services', 'notifiers', 'providers', 'backup_targets', 'network_systems')
+KINDS = ('services', 'notifiers', 'providers', 'certificate_ways', 'backup_targets', 'network_systems')
 NAMES = {plugin.ID for kind in KINDS for plugin in plugins.load(kind)} | {channels.ALL}
 # Comparisons that are not about a plugin: (file, the source of the comparison).
 ALLOWED = {
