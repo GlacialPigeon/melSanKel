@@ -26,7 +26,7 @@ Potrjene 26. 12. 2026:
 | B12 | Mapa v skupni rabi samo za skener, privzeto izklopljena. |
 | B13 | Hramba kopij Nextclouda in Paperlessa: 7 dnevnih, 4 tedenske, 12 mesečnih. Mesečni preizkus obnove nekaj datotek. |
 | B14 | Čarovnik posebej vpraša za disk podatkov in disk kopij računalnikov. Isti disk je opozorilo, ne blokada. |
-| B15 | Program ostane angleški. Vpraša za jezik Nextclouda in jezike prepoznave besedila. |
+| B15 | Program ostane angleški. Za jezik Nextclouda ne vpraša, ker ga vsakdo dobi iz svojega brskalnika. Jezike dokumentov v Paperlessu človek vpiše, zraven je povezava na uradni seznam Tesseracta. |
 | B16 | Obnovitveni ključ hrani `owner`. |
 | B17 | `mlsk handover` izpiše list za predajo stranki, brez gesel. |
 | B18 | Cloudflare Tunnel je neobvezen dodatek po namestitvi, objava je po posameznih storitvah. |
@@ -201,6 +201,16 @@ Preizkus P6 je uspel na AMD64 in ARM64.
 
 ### 5.1 Nextcloud
 
+Izvedeno (G7), kar je drugače ali natančneje kot v osnutku spodaj:
+
+- Vse nastavitve so v `html/config/melsankel.config.php`, zato privzetih datotek uradne slike ni.
+- Skupine `everybody` in `owners` imata mapi `Company` in `Management`. Skupina s seznama z imenom `admin` dobi v Nextcloudu drugo ime, sicer bi njeni člani upravljali Nextcloud.
+- Mape in skupine se samo dodajajo, tudi ob `mlsk people`. Osebe vanje vključi točka G8.
+- Nadgradnja (`src/nextcloud_upgrade.py`): program, nastavitve, dodatki in baza se odložijo kot prava kopija, datoteke ljudi kot trde povezave, ki ne porabijo prostora. Če nova različica ali dodatek za skupne mape ne deluje, se vse vrne.
+- Največji kos pri nalaganju je 50 MB, zaradi omejitve pri Cloudflare.
+- Kopija je hladna, kot pri Paperlessu, zato izpis baze ni potreben.
+
+
 - Vsebniki: uradna slika `nextcloud` (apache), PostgreSQL, Redis, cron. Ne AIO, ker zahteva Docker socket in sam upravlja vsebnike.
 - Podatki: baza, `config`, `custom_apps`, datoteke. Datoteke gredo na izbrani disk podatkov.
 - Nastavitev po zagonu prek `occ`: zaupana domena, posrednik, jezik, cron, pošta, manjkajoči indeksi, Team folders.
@@ -306,6 +316,7 @@ Tečejo na GitHubu s pravimi vsebniki, na AMD64 in ARM64. Če preizkus ne uspe, 
 - [x] P8 Mailpit posreduje pošto Postfixu z geslom in TLS: samo osebam s seznama, napake, datoteke, ki jih zapiše melSanKel.
 - [x] P9 SFTP z različicama `rclone` v Debianu 13 in Ubuntu 26.04: navaden strežnik in NAS (samo SFTP, zaprt v mapo), prstni odtis, odvzet ključ, druga naprava na istem naslovu, prenos na nov strežnik.
 - [x] P10 in P11 Paperless in skener na AMD64 in ARM64: slovenska prepoznava, sken skupine dobi njeno oznako, Wordov dokument, kopija med delovanjem in po kratki ustavitvi, obnova.
+- [x] P12 Nextcloud 34 in 35: skupne mape in pravice skupin, neuspela nadgradnja z vrnitvijo, uspela nadgradnja, kopija in obnova. Poraba v mirovanju okoli 300 MB.
 - [ ] P5 Tunnel: objava ene storitve, naslov obiskovalca, datoteka nad 100 MB z odjemalcem, zasebna pot prek Cloudflare One. Teče na napravi.
 
 Ugotovitve (26. 12. 2026, AMD64 in ARM64, Vaultwarden 1.38.0, Nextcloud 32 in 33, PostgreSQL 17, restic 0.16.4):
@@ -335,7 +346,7 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 - [x] G5a Cilj SFTP (P9), kopija, obnova in vrnitev ene storitve (B23)
 - [x] G5b Kopija samo sprememb (`restic`), skupaj s Paperlessom, ker je on prvi uporabnik (prej: G5 Kopija samo sprememb, cilj SFTP, obnova ene storitve (B23))
 - [x] G6 Neobvezne storitve v čarovniku, Paperless, skener
-- [ ] G7 Nextcloud
+- [x] G7 Nextcloud
 - [ ] G8 UrBackup
 - [ ] G9 Osebe, skupine, pravice, odhod
 - [x] G10 Tunnel za Vaultwarden in ntfy (B18, B19); Nextcloud in Paperless se dodata z njima (G6, G7)
