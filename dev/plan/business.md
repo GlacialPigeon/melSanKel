@@ -1,0 +1,286 @@
+# melSanKel: načrt za podjetja (veja `feat/business`)
+
+Stanje: 26. 12. 2026. Samo načrt, kode še ni. Veja `main` se ne spreminja, združitev je samo na izrecen ukaz lastnika.
+
+Cilj: oseba, ki postavlja strežnike malim podjetjem, klonira repozitorij, odgovori na vprašanja in dobi delujoč strežnik z gesli, datotekami, dokumenti, kopijami računalnikov, računi za zaposlene in pravicami. Isto mora ostati uporabno doma. Raspberry Pi je podprta naprava, ni pa merilo za zasnovo.
+
+Pravila: v tem dokumentu ni pravih domen, naslovov, imen in žetonov (repozitorij je javen). Primeri uporabljajo `example.com`. Besedila zaslonov se pred kodo potrdijo v pogovoru (PREJ / POTEM). Fedora in Arch nista del načrta (D16).
+
+## 1. Odločitve
+
+Potrjene 26. 12. 2026:
+
+| # | Odločitev |
+|---|-----------|
+| B1 | Vloge so `owner`, `it` in `user`. Oseba ima lahko več vlog. Poleg vlog so skupine (oddelki) s pravicami. |
+| B2 | Vsaka aplikacija ima svoje račune. Enotne prijave (SSO) ni. |
+| B3 | Nextcloud, Paperless-ngx in UrBackup so neobvezni. Izberejo se v čarovniku ali dodajo pozneje. |
+| B4 | Vsakega novega člana v Vaultwardenu potrdi `owner` s svojim glavnim geslom. Geslo se ne shrani. |
+| B5 | Brez urejanja pisarniških dokumentov v brskalniku v prvi različici. |
+| B6 | Naprave v lokalnem omrežju najdejo storitve prek javnega zapisa DNS, ki kaže na lokalni naslov strežnika. Pi-hole kot DNS za vso hišo je možnost, ne pogoj. |
+| B7 | Tailscale ni več korak namestitve. Vklopi se pozneje z `mlsk tailscale on`. |
+| B8 | Pravice so v datoteki, ureja jih meni `mlsk people`. Spletna stran za pregled in urejanje pravic je odložena, dokler vse drugo ne deluje. Brala in pisala bo isto datoteko. |
+| B9 | Program ureja samo tisto, kar je sam ustvaril. Ročnih dodatkov ne briše. `mlsk people check` pokaže razlike. |
+| B10 | 2FA je obvezna za `owner` in `it`, kjer aplikacija to omogoča, za ostale priporočena. |
+| B11 | Ob odhodu se računi takoj zaprejo. Podatki ostanejo do izrecnega izbrisa ali prenosa na drugo osebo. |
+| B12 | Mapa v skupni rabi samo za skener, privzeto izklopljena. |
+| B13 | Hramba kopij Nextclouda in Paperlessa: 7 dnevnih, 4 tedenske, 12 mesečnih. Mesečni preizkus obnove nekaj datotek. |
+| B14 | Čarovnik posebej vpraša za disk podatkov in disk kopij računalnikov. Isti disk je opozorilo, ne blokada. |
+| B15 | Program ostane angleški. Vpraša za jezik Nextclouda in jezike prepoznave besedila. |
+| B16 | Obnovitveni ključ hrani `owner`. |
+| B17 | `mlsk handover` izpiše list za predajo stranki, brez gesel. |
+
+Čakajo potrditev lastnika:
+
+| # | Predlog |
+|---|---------|
+| T1 | Cloudflare Tunnel kot neobvezen dodatek po namestitvi, z objavo po posameznih storitvah. |
+| T2 | Objaviti je mogoče samo Nextcloud, Paperless in Vaultwarden (seznam v 3.3). Upravljalne strani nikoli. |
+| T3 | Zasebni dostop prek aplikacije Cloudflare One kot druga možnost poleg Tailscale, če preizkus P5 uspe. |
+| T4 | Za strežnik se uporabi cela ločena domena, ne poddomena, kadar naj bo kaj objavljeno (razlog v 3.4). |
+
+## 2. Vloge in pravice
+
+| Storitev | `owner` | `it` | `user` |
+|---|---|---|---|
+| Vaultwarden | lastnik organizacije | svoj trezor, zbirka IT | svoj trezor, skupne zbirke, zbirke skupin |
+| Nextcloud | vse skupne mape | skrbnik | svoje datoteke, mape skupin |
+| Paperless | vsi dokumenti | nastavitve | svoji dokumenti, dokumenti skupin |
+| UrBackup | pregled | vse | obnova svojega računalnika prek odjemalca, brez spletnega računa |
+| Pi-hole, NPM, Kuma, WUD, Beszel, Mailpit | ne | da | ne |
+| Strežnik in `mlsk` | ne | da | ne |
+
+Omejitev, ki jo mora stranka poznati: kdor ima `root`, lahko pride do datotek v Nextcloudu in Paperlessu. Vsebina trezorjev v Vaultwardenu je šifrirana in je tudi `it` ne more prebrati.
+
+Stopnje pravic skupin in kaj pomenijo:
+
+| Stopnja | Nextcloud (skupna mapa) | Paperless | Vaultwarden (zbirka) |
+|---|---|---|---|
+| `none` | ni dostopa | ni dostopa | ni dostopa |
+| `view` | branje | ogled | ogled, tudi gesla |
+| `edit` | branje, pisanje, brisanje | ogled in urejanje | urejanje |
+| `manage` | kot `edit` in deljenje | kot `edit` | upravljanje zbirke |
+
+Datoteka je `~/.config/melsankel/people.yaml` (0600, v varnostni kopiji, nikoli v repozitoriju, brez gesel):
+
+```yaml
+version: 1
+groups:
+  accounting:
+    files: edit
+    documents: edit
+    passwords: view
+people:
+  - name: Ana Example
+    email: ana@example.com
+    roles: [user]
+    groups: [accounting]
+```
+
+- Identiteta osebe je stalen `id`, ki ga doda program. Sprememba imena ali e-pošte ne ustvari nove osebe.
+- Neznan ključ, neznana skupina, podvojen naslov ali datoteka brez osebe `owner` je napaka pred vsako spremembo.
+- Preslikava stopenj je v podatkih posamezne storitve (`src/services/*.py`, nov neobvezen del `accounts`), ne v skupni kodi. Nova storitev z računi je še vedno ena datoteka (D8).
+
+### Ukazi
+
+| Ukaz | Kaj naredi |
+|---|---|
+| `mlsk people` | meni: osebe, skupine, pravice |
+| `mlsk people apply` | pokaže razlike, po potrditvi jih izvede; ponovljivo |
+| `mlsk people check` | samo razlike med datoteko in aplikacijami |
+| `mlsk people confirm` | potrdi člane, ki so sprejeli vabilo |
+| `mlsk people remove NAME` | zapre dostope in izpiše gesla, ki jih je treba zamenjati |
+| `mlsk people delete NAME [--give-to NAME]` | izbriše podatke ali jih prenese |
+
+### Pot nove osebe
+
+1. `apply` ustvari račune v izbranih aplikacijah z naključnimi gesli.
+2. Gesla shrani v osebno zbirko te osebe v organizaciji Vaultwarden. Zato `apply` enkrat vpraša za glavno geslo lastnika organizacije.
+3. Oseba dobi vabilo in si sama izbere glavno geslo.
+4. Program zazna sprejeto vabilo in obvesti `it`.
+5. `owner` zažene ali potrdi `confirm`. Šele takrat oseba vidi zbirke.
+
+- Organizacijo v Vaultwardenu `owner` ustvari enkrat ročno v brskalniku. Program preveri, da obstaja.
+- `owner` organizacije lahko vidi začetna gesla aplikacij. Osebnega trezorja osebe ne vidi.
+- Brez prave pošte vabilo ostane v Mailpitu. Program izpiše, kje ga `it` najde in kako ga preda.
+- Napaka pri eni osebi ali aplikaciji ne ustavi ostalih. Ponovni `apply` nadaljuje.
+
+### Odhod
+
+Vrstni red: Nextcloud (račun onemogočen, seje zaprte), Paperless (račun neaktiven, žeton izbrisan), Vaultwarden (odvzet dostop do organizacije), UrBackup (računalnik ostane, kopije ostanejo). Osebni trezor je od osebe in se ne briše sam. Izpis našteje skupna gesla, do katerih je imela dostop, ker jih morda pozna.
+
+## 3. Omrežje in dostop
+
+### 3.1 Trije načini
+
+| Način | Za koga | Kaj potrebuje | Privzeto |
+|---|---|---|---|
+| Lokalno omrežje | vsi v hiši ali pisarni | nič na napravah | da |
+| Zasebno od zunaj | `it`, zaposleni na poti | aplikacija na napravi (Tailscale, po T3 tudi Cloudflare One) | ne |
+| Objavljeno | zaposleni in stranke, brez aplikacije | domena v Cloudflare in Tunnel | ne |
+
+Vrata na usmerjevalniku se ne odpirajo v nobenem načinu.
+
+### 3.2 Lokalno: zapis DNS
+
+- Ponudnik Cloudflare ustvari `*.DOMAIN` in `DOMAIN` (tip A, samo DNS, brez posrednika) na lokalni naslov strežnika.
+- Program spreminja samo zapise, ki jih je ustvaril (oznaka v opombi zapisa in vpis v dnevnik sprememb). Če zapis že obstaja in ni njegov, se ustavi in pove. `uninstall` odstrani samo svoje.
+- Nekateri usmerjevalniki zavrnejo javna imena, ki kažejo na zasebni naslov (DNS rebind). Program primerja odgovor javnega strežnika DNS in odgovor usmerjevalnika ter pove, katero domeno dodati med izjeme. Druga pot je Pi-hole kot DNS.
+- Ob spremembi naslova strežnika se zapis popravi z `mlsk repair dns`.
+- DuckDNS: preveriti, ali sprejme zasebni naslov (P4). Če ne, ostane pot prek Pi-hole.
+- Slabost: lokalni naslov je javno viden. Brez interneta imena delujejo samo prek Pi-hole.
+
+### 3.3 Objavljeno: Cloudflare Tunnel (T1, T2)
+
+Kako deluje: vsebnik `cloudflared` sam odpre odhodno povezavo do Cloudflare. Vhodnih vrat in javnega naslova ne potrebuje, zato deluje tudi za CGNAT.
+
+| Storitev | Objava | Razlog |
+|---|---|---|
+| Nextcloud | da, na izbiro | delo od zunaj, deljenje s strankami |
+| Paperless | da, na izbiro, z opozorilom | občutljivi dokumenti |
+| Vaultwarden | da, na izbiro, z opozorilom | telefoni brez VPN |
+| ntfy | odprto | obvestila zunaj doma; odločitev po preizkusu |
+| NPM, Pi-hole, Kuma, WUD, Beszel, Mailpit, Homepage, UrBackup, SSH | nikoli | upravljanje ali brez prijave |
+
+Ukazi: `mlsk tunnel on`, `off`, `publish NAME`, `unpublish NAME`, `status`.
+
+Zasnova:
+- `cloudflared` kaže na NPM prek HTTPS z imenom storitve kot `originServerName`. Preverjanje certifikata ostane vklopljeno, NPM ostane edini vhod.
+- Vsaka objavljena storitev dobi svoj točen zapis CNAME. Točen zapis ima prednost pred `*.DOMAIN`. Vse ostalo v tunelu konča s 404.
+- Pravi naslov obiskovalca: NPM in storitve morajo upoštevati glavo Cloudflare samo od vsebnika `cloudflared`. Sicer imajo vsi obiskovalci isti naslov in zaščita pred ugibanjem gesel zaklene vse hkrati.
+- Pred objavo Nextclouda in Paperlessa morata imeti `owner` in `it` vklopljeno 2FA. Registracija v Vaultwardenu mora biti zaprta.
+- Žeton za tunel je ločen od žetona za certifikat (Account: Cloudflare Tunnel Edit; Zone: DNS Edit). NPM hrani samo žeton za DNS.
+- Nadzor: `mlsk watch` in `selftest` preverita povezavo tunela, Kuma objavljeni naslov.
+
+Omejitve, ki jih program pove pred vklopom:
+- TLS se konča pri Cloudflare. Cloudflare tehnično lahko vidi promet objavljenih storitev, tudi datoteke iz Nextclouda. Vsebina trezorja je šifrirana že v odjemalcu.
+- Ena zahteva je pri brezplačnem paketu največ 100 MB. Nextcloudovi odjemalci datoteke razdelijo, velikost dela se nastavi pod to mejo. Drugi odjemalci WebDAV in javne povezave za nalaganje večjih datotek so lahko omejeni.
+- Zahteva sme trajati omejen čas (po poročilih uporabnikov okoli 100 s), kar lahko prekine sestavljanje zelo velikih datotek.
+- Pogoji za CDN omejujejo video in nesorazmeren delež velikih datotek. Tunnel ni za medijski strežnik ali varnostne kopije.
+- V lokalnem omrežju brez Pi-hole gre promet objavljene storitve prek interneta. S Pi-hole gre neposredno.
+
+### 3.4 Izbira domene (T4)
+
+- Brezplačni certifikat Cloudflare pokrije `example.com` in `vault.example.com`, ne pa `vault.lab.example.com`. Globlja imena zahtevajo plačljiv dodatek.
+- Zato: strežnik, ki bo kaj objavljal, dobi celo domeno. Poddomena je dovoljena, `mlsk tunnel publish` pa jo zavrne z razlago.
+- Podjetje z obstoječo stranjo in pošto naj za strežnik kupi ločeno domeno. Obstoječa ostane, kjer je. Pi-hole namreč odgovarja za celotno domeno strežnika in bi prekril njihovo stran.
+- Testne naprave: ena uporablja celo domeno (z objavo), druge poddomene (brez objave).
+
+### 3.5 Zasebno od zunaj
+
+- Tailscale: `mlsk tailscale on|off`. Brezplačni paket je samo za nekomercialno rabo, program to pove. Koraki, telefoni, `watch`, `selftest`, obnova in odstranitev morajo delovati brez njega.
+- Cilj kopij na naslovu Tailscale je mogoče dodati šele po vklopu.
+- Cloudflare One (T3): isti tunel dobi še pot do naslova strežnika (/32). Naprave imajo aplikacijo in se prijavijo z e-pošto. Do 50 uporabnikov brezplačno, ob prijavi pa zahteva plačilne podatke. Promet ni omejen na 100 MB na zahtevo in TLS ostane do strežnika, če pregled TLS ni vklopljen. Zasebna omrežja so v odjemalcu privzeto izključena, zato je treba spremeniti nastavitev poti. Pravilo na začetku zavrne vse razen strežnika.
+
+## 4. Pošta
+
+- Storitve še naprej pošiljajo v Mailpit. Ta kopijo obdrži in posreduje samo sporočila za naslove iz `people.yaml` (`MP_SMTP_RELAY_MATCHING`). Izraz se ustvari iz datoteke, znaki so ubežani.
+- `mlsk mail relay on` vpraša za strežnik, vrata, uporabnika, geslo in naslov pošiljatelja. Pošlje preizkus in šele nato shrani.
+- Ponudnik je poljuben: strežnik podjetja, Microsoft, Google ali Brevo.
+- Dohodna pošta ni del programa. Lastnega poštnega strežnika ni.
+- Mailpit nima ločenih predalov, zato je dostop samo za `it`.
+
+## 5. Storitve
+
+### 5.1 Nextcloud
+
+- Vsebniki: uradna slika `nextcloud` (apache), PostgreSQL, Redis, cron. Ne AIO, ker zahteva Docker socket in sam upravlja vsebnike.
+- Podatki: baza, `config`, `custom_apps`, datoteke. Datoteke gredo na izbrani disk podatkov.
+- Nastavitev po zagonu prek `occ`: zaupana domena, posrednik, jezik, cron, pošta, manjkajoči indeksi, Team folders.
+- Skupni mapi `Company` (vsi) in `Management` (`owner`), po ena mapa na skupino.
+- Posodobitve: WUD ponudi samo različice znotraj iste glavne. `mlsk nextcloud upgrade` gre za eno glavno različico naprej, prej naredi kopijo, potem preveri `occ status`.
+- Obvestila: ne deluje, spet deluje, nova različica, malo prostora, neuspela posodobitev, cron ne teče.
+- Možne napake: obtičal način vzdrževanja, poln disk, baza ne vstane, napačen naslov posrednika.
+
+### 5.2 Paperless-ngx
+
+- Vsebniki: `paperless-ngx`, PostgreSQL, Redis, Gotenberg in Tika za pisarniške datoteke in pošto.
+- Dokument brez lastnika vidijo vsi uporabniki. Zato program ustvari delovni tok, ki vsakemu uvozu določi lastnika ali skupino. Brez ujemanja dobi lastnika `owner`.
+- Vhodne mape po skupinah: `consume/<group>`.
+- Tehnični skrbniški račun je last programa, geslo je v zbirki IT.
+- Skener (B12): `mlsk scanner on` zažene Sambo z eno mapo na skupino, samo pisanje, lastno geslo, samo lokalno omrežje.
+- Obvestila: ne deluje, nova različica, uvoz ni uspel, datoteka stoji v vhodni mapi več kot eno uro.
+- Program ne trdi, da je to potrjen elektronski arhiv. Izvirnike hrani stranka po svojih predpisih.
+
+### 5.3 UrBackup
+
+- Uradna slika `uroni/urbackup-server`, internetni način na vratih 55415, brez `network_mode: host`. Lokalni način ni šifriran in se ne uporablja.
+- Spletna stran prek NPM. Geslo skrbnika se nastavi takoj ob prvem zagonu, ker je stran brez njega odprta vsem.
+- `mlsk computer add NAME` pripravi račun računalnika in pove, kje je namestitveni program zanj.
+- Kopije računalnikov gredo na svoj disk (B14), datotečni sistem mora podpirati trde povezave. V nočno kopijo gre samo baza in nastavitve, program to jasno pove.
+- Obvestila: ne deluje, nova različica, računalnik 3 dni brez kopije, malo prostora.
+
+## 6. Varnostna kopija
+
+- Jedro in manjše aplikacije ostanejo v sedanjem arhivu `.tar.gz.age`.
+- Nextcloud in Paperless gresta v shrambo `restic`: na lokalni cilj in prek `rclone` na Sambo (ne prek priklopljene mape CIFS).
+- Geslo shrambe je v arhivu jedra. Obnovitveni ključ ostane eden.
+- Potek za eno aplikacijo: način vzdrževanja ali ustavitev, izvoz baze, posnetek baze in datotek skupaj, vrnitev. Napaka aplikacijo vedno vrne v delovanje.
+- Prva kopija lahko traja dolgo. Pred začetkom se izpiše velikost, izpad je samo med posnetkom.
+- `restic check` tedensko, obnova nekaj datotek in primerjava mesečno.
+- Obnova na čistem sistemu: najprej arhiv jedra, nato `restic`. Obnova ene aplikacije: `mlsk backup restore APP`.
+- `mlsk backup rotate-key` mora zamenjati tudi geslo shrambe.
+
+## 7. Čarovnik in predaja
+
+- Novo vprašanje: `Which extras do you want?` (Nextcloud, Paperless, UrBackup, nič). Več izbir hkrati. Pozneje `mlsk extra add NAME` in `remove NAME`.
+- Korak Tailscale odpade, koraki se preštevilčijo, `workflow_version` se dvigne.
+- Izbira ponudnika domene: DuckDNS ali Cloudflare.
+- Opozorila o pomnilniku temeljijo na meritvi izbranih storitev, ne na imenu naprave.
+- Vsa nova vprašanja imajo ključ v `--answers`, skrivnosti v `--secrets`.
+- `mlsk handover`: naslovi, vloge, kaj se kopira in kam, kaj se ne kopira, kdo hrani obnovitveni ključ, postopek ob okvari, kdaj poteče domena. Brez gesel.
+
+## 8. Preizkusi pred gradnjo
+
+Tečejo na GitHubu s pravimi vsebniki, na AMD64 in ARM64. Če preizkus ne uspe, se najprej popravi ta načrt.
+
+- [ ] P1 Vaultwarden: povabilo v organizacijo prek API, zbirka na osebo, vnos gesla pred sprejemom, sprejem, potrditev z `bw`, odvzem dostopa.
+- [ ] P2 `restic` prek `rclone` na Sambo: prva in druga kopija, prekinjena povezava, obnova, čiščenje starih.
+- [ ] P3 Nextcloud: osebe in skupine z `occ`, kopija med delom, obnova v prazen vsebnik, primerjava datotek, nadgradnja za eno glavno različico.
+- [ ] P4 DNS: zapis na zasebni naslov pri Cloudflare in DuckDNS, zaznava usmerjevalnika, ki ga zavrne. Potrebuje lastnikov račun, zato teče na napravi.
+- [ ] P5 Tunnel: objava ene storitve, naslov obiskovalca, datoteka nad 100 MB z odjemalcem, zasebna pot prek Cloudflare One. Teče na napravi.
+
+Še ni potrjeno iz dokumentacije in se preveri v preizkusih: ali `bw` in Vaultwarden podpirata celoten P1; pravilo, da Nextcloud ne preskoči glavne različice; vsiljena 2FA po skupinah v Nextcloudu, Paperlessu in Vaultwardenu; ali Tunnel brez Cloudflare One zahteva plačilne podatke.
+
+## 9. Vrstni red gradnje
+
+Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira na koncu, naenkrat.
+
+- [ ] G1 Preizkusi P1 do P3
+- [ ] G2 Ponudnik Cloudflare in izbira ponudnika
+- [ ] G3 Zapisi DNS, Tailscale kot možnost, novi koraki
+- [ ] G4 Posredovanje pošte
+- [ ] G5 Kopija samo sprememb
+- [ ] G6 Neobvezne storitve v čarovniku, Paperless, skener
+- [ ] G7 Nextcloud
+- [ ] G8 UrBackup
+- [ ] G9 Osebe, skupine, pravice, odhod
+- [ ] G10 Tunnel (T1, T2), nato zasebni dostop (T3)
+- [ ] G11 `mlsk handover`, obnova in odstranitev z vsem vklopljenim
+- [ ] G12 Čista namestitev na Debian VM, nato Raspberry Pi; zapis v `dev/device-tests/`
+
+Odloženo: spletna stran za pregled in urejanje pravic, SSO, urejanje dokumentov v brskalniku, Cloudflare Access pred objavljenimi storitvami.
+
+## 10. Kaj lastnik pripravi
+
+1. Domeno in brezplačen račun Cloudflare z vklopljeno 2FA. Domena v Cloudflare je `Active`.
+2. Žeton za DNS, omejen na to domeno: Zone Read in DNS Edit. Vpiše se samo na napravi, nikoli v pogovor ali repozitorij.
+3. Za preizkus: Debian VM z drugim navideznim diskom, en računalnik z Windows za UrBackup, dva dodatna e-poštna naslova za poskusni osebi.
+
+## Viri
+
+Preverjeno 26. 12. 2026:
+
+- Cloudflare Tunnel: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
+- Tunnel prek API in dovoljenja: https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel-api/
+- Zasebna omrežja: https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/private-net/cloudflared/connect-cidr/
+- Omejitve certifikata: https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/
+- Velikost zahteve: https://developers.cloudflare.com/workers/platform/limits/
+- Pogoji CDN: https://www.cloudflare.com/service-specific-terms-application-services/
+- Paketi Zero Trust: https://www.cloudflare.com/plans/sase-zero-trust.md
+- Zapisi z zvezdico: https://developers.cloudflare.com/dns/manage-dns-records/reference/wildcard-dns-records/
+- Tailscale: https://tailscale.com/pricing
+- Paperless, pravice: https://docs.paperless-ngx.com/usage/
+- UrBackup: https://www.urbackup.org/administration_manual.html
+- restic: https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html
+- Mailpit: https://mailpit.axllent.org/docs/configuration/smtp-relay/
