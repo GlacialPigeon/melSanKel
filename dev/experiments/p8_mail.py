@@ -1,6 +1,7 @@
 """P8, the part of melSanKel: src/mail_relay.py against the real Postfix, and the .env and compose.yaml that melSanKel writes for Mailpit.
 Started by p8_mail.sh: p8_mail.py try, or p8_mail.py write FOLDER."""
 import os
+import platform
 import sys
 from pathlib import Path
 
@@ -22,6 +23,7 @@ if sys.argv[1] == 'try':
 else:
     folder = Path(sys.argv[2])
     config = sample_config()
+    config['system']['architecture'] = platform.machine()  # the sample is for ARM64
     config['images'] = {'mode': 'latest'}
     catalogue.render(folder, permissions=False, config=config)
     env = folder / 'mailpit/.env'
