@@ -164,15 +164,15 @@ Omejitve, ki jih program pove pred vklopom:
 - Podjetje z obstoječo stranjo in pošto naj za strežnik kupi ločeno domeno. Obstoječa ostane, kjer je. Pi-hole namreč odgovarja za celotno domeno strežnika in bi prekril njihovo stran.
 - Testne naprave: ena uporablja celo domeno (z objavo), druge poddomene (brez objave).
 
-### 3.4a Povsem lokalno, brez ponudnika domene (predlog, besedila še niso potrjena)
+### 3.4a Povsem lokalno, brez ponudnika domene (potrjeno 26. 12. 2026, narejeno)
 
 Preizkus P6 je uspel na AMD64 in ARM64.
 
 - Domena je oblike `NAME.home.arpa` (rezervirana za domača omrežja), storitve `vault.NAME.home.arpa`. Ni registracije, žetona in stroška.
 - Program naredi lastnega izdajatelja certifikatov, ki velja samo za to domeno (name constraints). Tudi če bi mu kdo ukradel ključ, z njim ne more ponarediti drugih strani. Ključ je samo na strežniku in v šifrirani kopiji.
 - NPM dobi certifikat kot naložen (`provider: other`). Podaljša ga program sam; po menjavi je potreben ponoven zagon nginxa.
-- Izdajatelja je treba namestiti na vsako napravo. Kateri programi na telefonu mu zaupajo, potrdi naprava.
-- Imena pozna samo Pi-hole, zato morajo naprave uporabljati strežnik kot DNS (v usmerjevalniku ali na vsaki napravi).
+- Izdajatelja je treba namestiti na vsako napravo. Prenese ga z `http://NASLOV/certificate`. Kateri programi na telefonu mu zaupajo, potrdi naprava. Navodila po napravah in v `phones` še manjkajo (besedila).
+- Imena pozna samo Pi-hole, zato morajo naprave uporabljati strežnik kot DNS (v usmerjevalniku ali na vsaki napravi). To je pogoj in nima obvoza. Korak 5 preveri, ali ga usmerjevalnik daje napravam.
 - Uptime Kuma, WUD, `bw` in preverjanja dobijo izdajatelja z nastavitvijo (`NODE_EXTRA_CA_CERTS`, `cafile`).
 - Dostopa od zunaj prek Cloudflare ni. Domene pozneje ni mogoče zamenjati brez nove namestitve.
 
@@ -306,7 +306,7 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 - [x] G2 Ponudnik Cloudflare in izbira ponudnika (`src/providers/cloudflare.py`; pravi žeton in certifikat potrdi naprava)
 - [x] G2a Preureditev po 7a, pred novimi storitvami
 - [x] G3 Zapisi DNS, Tailscale kot možnost, novi koraki (pravi zapisi in usmerjevalnik se potrdijo na napravi)
-- [ ] G3a Povsem lokalni način z lastnim certifikatom (besedila in omejitve še niso potrjene)
+- [x] G3a Povsem lokalni način z lastnim certifikatom (`src/providers/lan.py`, `src/certificate_ways/own.py`; naprave in usmerjevalnik se potrdijo na napravi)
 - [ ] G4 Posredovanje pošte
 - [ ] G5 Kopija samo sprememb, cilj SFTP, obnova ene storitve (B23)
 - [ ] G6 Neobvezne storitve v čarovniku, Paperless, skener

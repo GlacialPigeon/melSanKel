@@ -26,7 +26,8 @@ refuses a new comparison; the few that are not about a plugin are listed there w
 
 | Folder | What it is | State |
 |---|---|---|
-| `src/providers/` | Domain provider: how a domain is checked and how the HTTPS certificate is proven | in use (Cloudflare, DuckDNS) |
+| `src/providers/` | Domain provider: how a domain is checked and how the HTTPS certificate is proven | in use (Cloudflare, DuckDNS, a name only for this network) |
+| `src/certificate_ways/` | Where the certificate comes from: step 5 of the installation and the renewal | in use (Let's Encrypt, own authority) |
 | `src/access_ways/` | How the services are reached from outside, with `scripts/access-<ID>.sh` for its steps | in use (Tailscale) |
 | `src/services/` | Core service: its Compose project | in use (the 10 core services) |
 | `src/notifiers/` | Notification channel | in use (ntfy, Telegram) |
@@ -182,6 +183,22 @@ timer that undoes it, so a file only says what to write and which commands to ru
 | `NEW_FILE` | path | The file it adds, or `MARKER`: the text that marks the change in a file that existed |
 | `connection(interface)` | function, optional | What is active now, for the way back |
 
+## Certificate (`src/certificate_ways/<id>.py`)
+
+A domain provider names its way in `CERTIFICATE` (default `letsencrypt`). `src/certificates.py` finds the way of this installation and
+tells every program that opens our own addresses what to trust: use `certificates.context()` in Python, `node_environment()` for a
+Node.js program on the server and `trusted_in(app)` for a container.
+
+| Name | Type | Meaning |
+|---|---|---|
+| `ID` | text | The value of `CERTIFICATE` |
+| `NPM_PROVIDER` | text | What Nginx Proxy Manager calls such a certificate |
+| `FILES` | tuple | Folder below `nginx-proxy-manager` and pattern of the certificate files |
+| `step_note(provider)` | function | The line below the heading of step 5 |
+| `step(client)` | function | The whole step; it returns when it is finished, or pauses |
+| `AUTHORITY` | text, optional | The file that a device needs in order to trust it |
+| `renew()` | function, optional | Runs with the checks of the server every five minutes, for a certificate that the proxy cannot renew |
+
 ## Access from outside (`src/access_ways/<id>.py`)
 
 In the own network the services work without any of these. The wizard and `mlsk access` offer every way that fits the domain
@@ -209,6 +226,9 @@ Names the file must declare:
 | `ID` | text | Short key stored in the configuration (`domain.provider`), lower case letters and digits |
 | `LABEL` | text | Name shown to the person |
 | `DOMAIN_EXAMPLE` | text | A valid example domain, shown in questions and errors |
+| `CERTIFICATE` | text, optional | The file in `src/certificate_ways/`, default `letsencrypt`. Only that one needs `TOKEN_LABEL`, `SITE`, `token_help`, `npm_certificate_meta` and `redact` |
+| `ONLY_PIHOLE` | flag, optional | Only the DNS of this server knows the domain, so every device must use it |
+| `full_name(text)` | function, optional | The whole domain when the person types only a part of it |
 | `TOKEN_LABEL` | text | What the secret is called when it is asked for |
 | `SITE` | text | Where the person finds the domain and the token |
 | `domain_ok(name)` | function | True when the name belongs to this provider |
