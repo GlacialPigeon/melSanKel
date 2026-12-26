@@ -23,7 +23,7 @@ ok 'the same authority cannot make a valid certificate for another domain'
 docker network create p6 >/dev/null 2>&1 || true
 docker run -d --name p6-app --network p6 nginx:alpine >/dev/null
 docker run -d --name p6-npm --network p6 --network-alias "vault.$domain" -p 127.0.0.1:8181:81 -p 127.0.0.1:8444:443 \
-  -e INITIAL_ADMIN_EMAIL=admin@example.com -e INITIAL_ADMIN_PASSWORD=only-for-this-test jc21/nginx-proxy-manager:latest >/dev/null
+  -v p6-data:/data -v p6-certs:/etc/letsencrypt -e INITIAL_ADMIN_EMAIL=admin@example.com -e INITIAL_ADMIN_PASSWORD=only-for-this-test jc21/nginx-proxy-manager:latest >/dev/null
 api=http://127.0.0.1:8181/api; token=''
 for _ in $(seq 90); do
   token="$(curl -fsS -H 'Content-Type: application/json' -d '{"identity":"admin@example.com","secret":"only-for-this-test"}' "$api/tokens" 2>/dev/null | jq -r '.token // empty')" && [ -n "$token" ] && break
