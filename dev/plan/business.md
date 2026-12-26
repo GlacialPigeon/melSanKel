@@ -1,6 +1,6 @@
 # melSanKel: načrt za podjetja (veja `feat/business`)
 
-Stanje: 26. 12. 2026. Samo načrt, kode še ni. Veja `main` se ne spreminja, združitev je samo na izrecen ukaz lastnika.
+Stanje: 26. 12. 2026. Preizkusi P1 do P3 so uspeli (`dev/experiments/`), kode programa še ni. Veja `main` se ne spreminja, združitev je samo na izrecen ukaz lastnika.
 
 Cilj: oseba, ki postavlja strežnike malim podjetjem, klonira repozitorij, odgovori na vprašanja in dobi delujoč strežnik z gesli, datotekami, dokumenti, kopijami računalnikov, računi za zaposlene in pravicami. Isto mora ostati uporabno doma. Raspberry Pi je podprta naprava, ni pa merilo za zasnovo.
 
@@ -231,19 +231,30 @@ Omejitve, ki jih program pove pred vklopom:
 
 Tečejo na GitHubu s pravimi vsebniki, na AMD64 in ARM64. Če preizkus ne uspe, se najprej popravi ta načrt.
 
-- [ ] P1 Vaultwarden: povabilo v organizacijo prek API, zbirka na osebo, vnos gesla pred sprejemom, sprejem, potrditev z `bw`, odvzem dostopa.
-- [ ] P2 `restic` prek `rclone` na Sambo in SFTP: prva in druga kopija, prekinjena povezava, obnova, čiščenje starih.
-- [ ] P3 Nextcloud: osebe in skupine z `occ`, kopija med delom, obnova v prazen vsebnik, primerjava datotek, nadgradnja za eno glavno različico.
+- [x] P1 Vaultwarden: povabilo v organizacijo prek API, zbirka na osebo, vnos gesla pred sprejemom, sprejem, potrditev z `bw`, odvzem dostopa.
+- [x] P2 `restic` prek `rclone` na Sambo in SFTP: prva in druga kopija, prekinjena povezava, obnova, čiščenje starih.
+- [x] P3 Nextcloud: osebe in skupine z `occ`, kopija med delom, obnova v prazen vsebnik, primerjava datotek, nadgradnja za eno glavno različico.
 - [ ] P4 DNS: zapis na zasebni naslov pri Cloudflare in DuckDNS, zaznava usmerjevalnika, ki ga zavrne. Potrebuje lastnikov račun, zato teče na napravi.
 - [ ] P5 Tunnel: objava ene storitve, naslov obiskovalca, datoteka nad 100 MB z odjemalcem, zasebna pot prek Cloudflare One. Teče na napravi.
 
-Še ni potrjeno iz dokumentacije in se preveri v preizkusih: ali `bw` in Vaultwarden podpirata celoten P1; pravilo, da Nextcloud ne preskoči glavne različice; vsiljena 2FA po skupinah v Nextcloudu, Paperlessu in Vaultwardenu; ali Tunnel brez Cloudflare One zahteva plačilne podatke.
+Ugotovitve (26. 12. 2026, AMD64 in ARM64, Vaultwarden 1.38.0, Nextcloud 32 in 33, PostgreSQL 17, restic 0.16.4):
+
+- P1 deluje v celoti: geslo čaka v zbirki, preden oseba ima račun, pred potrditvijo ne vidi ničesar, po odvzemu ji ostanejo samo zasebni vnosi. Stanje "sprejeto, čaka potrditev" se prebere iz baze brez gesla.
+- Tveganje pri P1: povabilo gre prek vmesnika, ki ga uporablja spletna stran, ne prek zagotovljenega javnega API. V različici 1.38.0 stare poti za registracijo ni več. Zato P1 ostane stalen test za novo različico Vaultwardena, `people apply` pa ob napaki pokaže ročno pot.
+- P1 še ne pokriva lastnika z vklopljeno 2FA (B10). `bw` takrat vpraša za kodo. Preveriti pri G9.
+- P2: druga kopija 300 MB podatkov je prenesla okoli 1 MB ali manj, na Sambo in na SFTP. Spremenjen ključ strežnika SSH se zavrne. Kratek izpad povezave (nekaj sekund) kopije ne prekine. Daljši izpad še ni preizkušen, preveriti pri G5.
+- P2: `forget` poleg 7/4/12 obdrži še najstarejšo kopijo, dokler jih ni dovolj.
+- P3: kopija med nalaganjem datotek, obnova v prazne vsebnike in ena glavna različica naprej delujejo. Dve glavni različici naenkrat Nextcloud zavrne. Na testnih podatkih je bil nedosegljiv 8 do 10 s.
+- P3: Nextcloud v bazi ustvari svojo vlogo (`oc_admin`) in jo uporablja. Kopija mora poleg baze vsebovati vloge (`pg_dumpall --roles-only`), sicer obnova ne uspe.
+- 2FA po skupini je v Nextcloudu mogoča. Za Paperless in Vaultwarden še ni preverjeno.
+
+Še odprto: P4 in P5, ali Tunnel brez Cloudflare One zahteva plačilne podatke.
 
 ## 9. Vrstni red gradnje
 
 Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira na koncu, naenkrat.
 
-- [ ] G1 Preizkusi P1 do P3
+- [x] G1 Preizkusi P1 do P3
 - [ ] G2 Ponudnik Cloudflare in izbira ponudnika
 - [ ] G3 Zapisi DNS, Tailscale kot možnost, novi koraki
 - [ ] G4 Posredovanje pošte
