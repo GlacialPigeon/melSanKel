@@ -10,3 +10,4 @@ Pravi vsebniki na GitHubu, AMD64 in ARM64. Vsa gesla so naključna in veljajo sa
 - `p7_tunnel.sh`: `cloudflared` pred NPM, naslov obiskovalca, stanje zdravja
 - `p8_mail.sh`: Mailpit posreduje pošto Postfixu, kdo jo dobi, pošiljatelj, napake
 - `p9_sftp.sh`: kopije prek SFTP na navaden strežnik in na napravo NAS, v Debianu 13 in Ubuntuju
+- `p10_paperless.sh`: Paperless, slovenska prepoznava, mapa za skener, pomnilnik, kopija samo sprememb in obnova
