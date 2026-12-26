@@ -34,18 +34,22 @@ pass 'a member of the group writes to its folder, another person does not see it
 occ a twofactorauth:enforce --on --group=admin; pass '2FA can be required for one group'
 
 mkdir up; for i in $(seq 40); do head -c 2000000 /dev/urandom > "up/f$i"; done
-(for i in $(seq 40); do put "up/f$i" 8081 "f$i" 2>/dev/null && echo "f$i" >> sent || true; sleep .2; done) & writer=$!
+(for i in $(seq 40); do until put "up/f$i" 8081 "f$i" 2>/dev/null; do sleep 1; done; done) & writer=$!
 sleep 4; begin=$(date +%s)
 occ a maintenance:mode --on >/dev/null
+docker exec a-db pg_dumpall -U nextcloud --roles-only > roles.sql  # Nextcloud makes its own role in the database and uses it
 docker exec a-db pg_dump -U nextcloud -Fc nextcloud > db.dump
-restic -q -r repo init; sudo -E restic -q -r repo backup db.dump a
+restic -q -r repo init; sudo -E restic -q -r repo backup roles.sql db.dump a
 occ a maintenance:mode --off >/dev/null; echo "INFO  unavailable for $(( $(date +%s) - begin )) s"
-wait $writer; pass 'a copy while files arrive, then it works on'
+wait $writer
+for i in $(seq 40); do curl -fsS -u "ana:$OC_PASS" "http://127.0.0.1:8081/remote.php/dav/files/ana/f$i" | cmp - "up/f$i"; done
+pass 'a copy while files arrive: a client that tries again loses nothing'
 
 mkdir back; sudo -E restic -q -r repo restore latest --target back
 from="$(sudo find back -name db.dump -printf '%h')"
 stack b; sudo mv "$from/a" b
-sudo cat "$from/db.dump" | docker exec -i b-db pg_restore -U nextcloud -d nextcloud --no-owner 
+sudo grep -v 'ROLE nextcloud;' "$from/roles.sql" | docker exec -i b-db psql -q -v ON_ERROR_STOP=1 -U nextcloud -d nextcloud
+sudo cat "$from/db.dump" | docker exec -i b-db pg_restore -U nextcloud -d nextcloud
 sudo sed -i "s/'a-db'/'b-db'/; s/'a-redis'/'b-redis'/" b/config/config.php
 app b $old 8082; for _ in $(seq 60); do occ b maintenance:mode --off >/dev/null 2>&1 && break; sleep 2; done; ready b 8082
 occ b status | grep versionstring; occ b user:list | grep -q ana

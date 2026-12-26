@@ -55,7 +55,9 @@ for target in "smb:backup/server_a" "nas:$work/sftp/server_a"; do
   restic -q -r "$repo" restore latest --target "one-$name" --include '*/data/file7' --include data/file7
   [ -n "$(find "one-$name" -name file7 -type f)" ]; pass "$name: a single file can be restored"
   restic -q -r "$repo" forget --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune
-  [ "$(restic -r "$repo" snapshots --json | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')" = 1 ]
+  count() { restic -r "$repo" snapshots --json | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))'; }
+  echo "INFO  copies kept after 7/4/12: $(count) (restic also keeps the oldest one)"
+  restic -q -r "$repo" forget --keep-last 1 --prune; [ "$(count)" = 1 ]
   restic -q -r "$repo" check --read-data-subset=10%; pass "$name: old copies removed, the repository is sound"
 done
 

@@ -82,7 +82,9 @@ class Person:
         self.home = tempfile.mkdtemp()
 
     def register(self, **extra):
-        call('POST', '/identity/accounts/register', {'email': self.email, 'name': self.name, 'masterPasswordHash': self.hash, 'masterPasswordHint': None,
+        if not extra:
+            extra = {'emailVerificationToken': call('POST', '/identity/accounts/register/send-verification-email', {'email': self.email, 'name': self.name})}
+        call('POST', '/identity/accounts/register/finish', {'email': self.email, 'masterPasswordHash': self.hash, 'masterPasswordHint': None,
              'key': self.sealed, 'keys': self.keys, 'kdf': 0, 'kdfIterations': ROUNDS, **extra})
 
     def token(self):
@@ -152,7 +154,7 @@ for _ in range(30):
 assert link, 'no invitation in Mailpit'
 query = dict(urllib.parse.parse_qsl(link[0].split('?', 1)[1].rstrip(')>').replace('&amp;', '&')))
 step('the invitation reached the mailbox of the person')
-ana.register(token=query['token'], organizationUserId=query['organizationUserId'], orgInviteToken=query['token'])
+ana.register(organizationUserId=query['organizationUserId'], orgInviteToken=query['token'])
 call('POST', f'/api/organizations/{org}/users/{query["organizationUserId"]}/accept', {'token': query['token']}, ana.token())
 accepted = member(token, org, ana.email)
 assert accepted['status'] == 1, accepted
