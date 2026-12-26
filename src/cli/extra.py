@@ -74,6 +74,8 @@ def add(name):
     _heading(module.LABEL.upper())
     for line in module.EXTRA.splitlines():print('  '+line)
     blank_line()
+    space=getattr(module,'SPACE_GIB',0)
+    if min(shutil.disk_usage(place).free for place in ('/',base.ROOT))<space*1024**3:base.abort(f'{module.LABEL} needs {space} GB of free disk space, and there is less.')
     # What was kept at an earlier removal goes on with the answers of that time.
     kept=(base.ROOT/module.ID/'.env').is_file() and (not hasattr(module,'OPTION') or module.OPTION['key'] in extras.saved(config))
     answers={} if kept else extras.ask_option(module)

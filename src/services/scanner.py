@@ -22,6 +22,7 @@ def build(shared):
               mounts=['./samba.json:/data/config.yml:ro', './password:/run/scanner-password:ro', f'../{EXTRA_OF}/consume:/scanner'],
               login='Only for a scanner or a printer in your network. The folder, the user name and the password: mlsk scanner',
               source='https://github.com/crazy-max/docker-samba')
+    a.quick_start()
     app = a.compose['services']['app']
     app['ports'] = [f'{c.HOST}:{PORT}:{PORT}']
     a.dirs.pop('password', None)

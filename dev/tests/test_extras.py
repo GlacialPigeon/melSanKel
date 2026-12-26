@@ -79,6 +79,9 @@ class Installed(unittest.TestCase):
             item.__enter__()
             self.addCleanup(item.__exit__, None, None, None)
         self.calls, self.broken = [], False
+        space = patch.object(command.shutil, 'disk_usage', lambda _path: types.SimpleNamespace(free=100 * 1024 ** 3))
+        space.start()
+        self.addCleanup(space.stop)
 
     def host(self):
         note = lambda name, answer=None: lambda *a: self.calls.append((name, *a)) or answer
@@ -161,6 +164,12 @@ class Installed(unittest.TestCase):
         text, error = self.go(command.add, 'paperless', typed=['1'])
         self.assertEqual((error, extras.chosen(setup_config.load(self.file))), (1, []))
         self.assertIn('It did not start', text)
+
+    def test_a_full_disk(self):
+        with patch.object(command.shutil, 'disk_usage', lambda _path: types.SimpleNamespace(free=7 * 1024 ** 3)):
+            text, error = self.go(command.add, 'paperless')
+        self.assertEqual((error, self.calls), (1, []))
+        self.assertIn('Paperless needs 8 GB of free disk space', text)
 
     def test_an_unknown_name(self):
         self.assertIn("There is no extra 'other'. The extras are: paperless", self.go(command.add, 'other')[0])

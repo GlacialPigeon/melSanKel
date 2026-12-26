@@ -211,6 +211,18 @@ Preizkus P6 je uspel na AMD64 in ARM64.
 
 ### 5.2 Paperless-ngx
 
+Izvedeno (G6), kar je drugače ali natančneje kot v osnutku spodaj:
+
+- Izbira je v `config.toml` pod `[extras]`, ukaza sta `mlsk extra` in `mlsk scanner`. Storitev je navadna datoteka v `src/services/` z imenom `EXTRA`.
+- Jezikovne datoteke, ki jih slika nima (slovenščina, hrvaščina), se prenesejo enkrat in ostanejo na strežniku. Paperless bi jih sicer prenašal ob vsaki izdelavi vsebnika in se brez interneta ne bi zagnal (P10).
+- Tika ostane na različici 3 in PostgreSQL na 18. S Tiko 4 pisarniške datoteke ne delujejo (P10).
+- Poraba: okoli 1 GB pomnilnika in 6 GB prostora za programe.
+- Skener ima eno geslo in lahko mapo tudi bere, ker mnogi skenerji sicer ne delujejo. Paperless datoteko po nekaj sekundah odstrani iz mape.
+- Kopija (`src/backup_changes.py`): cela mapa storitve gre v shrambo `restic` na vsak cilj posebej, najprej med delovanjem, nato po ustavitvi samo še zadnje spremembe. Arhiv vsebuje samo nastavitve in geslo shrambe. Oznaka kopije je čas arhiva.
+- Tedensko preverjanje prebere shrambo in 2 % vsebine. To nadomešča mesečni preizkus iz B13.
+- Obnova ene take storitve ne potrebuje obnovitvenega ključa in izbira med vsemi shranjenimi kopijami.
+
+
 - Vsebniki: `paperless-ngx`, PostgreSQL, Redis, Gotenberg in Tika za pisarniške datoteke in pošto.
 - Dokument brez lastnika vidijo vsi uporabniki. Zato program ustvari delovni tok, ki vsakemu uvozu določi lastnika ali skupino. Brez ujemanja dobi lastnika `owner`.
 - Vhodne mape po skupinah: `consume/<group>`.
@@ -293,6 +305,7 @@ Tečejo na GitHubu s pravimi vsebniki, na AMD64 in ARM64. Če preizkus ne uspe, 
 - [ ] P4 DNS: zapis na zasebni naslov pri Cloudflare in DuckDNS, zaznava usmerjevalnika, ki ga zavrne. Potrebuje lastnikov račun, zato teče na napravi.
 - [x] P8 Mailpit posreduje pošto Postfixu z geslom in TLS: samo osebam s seznama, napake, datoteke, ki jih zapiše melSanKel.
 - [x] P9 SFTP z različicama `rclone` v Debianu 13 in Ubuntu 26.04: navaden strežnik in NAS (samo SFTP, zaprt v mapo), prstni odtis, odvzet ključ, druga naprava na istem naslovu, prenos na nov strežnik.
+- [x] P10 in P11 Paperless in skener na AMD64 in ARM64: slovenska prepoznava, sken skupine dobi njeno oznako, Wordov dokument, kopija med delovanjem in po kratki ustavitvi, obnova.
 - [ ] P5 Tunnel: objava ene storitve, naslov obiskovalca, datoteka nad 100 MB z odjemalcem, zasebna pot prek Cloudflare One. Teče na napravi.
 
 Ugotovitve (26. 12. 2026, AMD64 in ARM64, Vaultwarden 1.38.0, Nextcloud 32 in 33, PostgreSQL 17, restic 0.16.4):
@@ -320,8 +333,8 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 - [x] G3b Seznam oseb (ime, e-naslov, vloga, skupina), neobvezen
 - [x] G4 Posredovanje pošte (`mlsk mail`)
 - [x] G5a Cilj SFTP (P9), kopija, obnova in vrnitev ene storitve (B23)
-- [ ] G5b Kopija samo sprememb (`restic`), skupaj s Paperlessom, ker je on prvi uporabnik (prej: G5 Kopija samo sprememb, cilj SFTP, obnova ene storitve (B23))
-- [ ] G6 Neobvezne storitve v čarovniku, Paperless, skener
+- [x] G5b Kopija samo sprememb (`restic`), skupaj s Paperlessom, ker je on prvi uporabnik (prej: G5 Kopija samo sprememb, cilj SFTP, obnova ene storitve (B23))
+- [x] G6 Neobvezne storitve v čarovniku, Paperless, skener
 - [ ] G7 Nextcloud
 - [ ] G8 UrBackup
 - [ ] G9 Osebe, skupine, pravice, odhod

@@ -119,6 +119,7 @@ INTERFACES: dict[str, dict] = {
             "EXTRA": str,              # optional service (src/extras.py): the sentence about it where the person chooses
             "EXTRA_OF": str,           # optional service that belongs to another one and has a command of its own
             "OPTION": dict,            # the one question of an extra: key, question, choices ((value, label), ...)
+            "SPACE_GIB": int,          # free disk space that an extra needs before it is added
             "KEEPS": str,              # what a person loses with it ("documents"), asked before it is removed
             "CHANGES_ONLY": bool,      # its folder can be big: it goes into the backup as changes only (backup_changes.py)
             "START_SECONDS": int,      # how long a start may take, default is 180

@@ -29,10 +29,10 @@ refuses a new comparison; the few that are not about a plugin are listed there w
 | `src/providers/` | Domain provider: how a domain is checked and how the HTTPS certificate is proven | in use (Cloudflare, DuckDNS, a name only for this network) |
 | `src/certificate_ways/` | Where the certificate comes from: step 5 of the installation and the renewal | in use (Let's Encrypt, own authority) |
 | `src/access_ways/` | How the services are reached from outside, with `scripts/access-<ID>.sh` for its steps | in use (Cloudflare, Tailscale) |
-| `src/services/` | Core service: its Compose project | in use (the 10 core services) |
+| `src/services/` | Core service: its Compose project | in use (the core services and the extras) |
 | `src/notifiers/` | Notification channel | in use (ntfy, Telegram) |
 | `src/network_systems/` | Who configures the network interface, and how the address is fixed there | in use (netplan, NetworkManager, systemd-networkd, ifupdown) |
-| `src/backup_targets/` | Backup destination besides the local folder (rclone) | in use (Samba) |
+| `src/backup_targets/` | Backup destination besides the local folder (rclone) | in use (Samba, SFTP) |
 | `src/bot_commands/` | Telegram bot command | in use (every `/command` of the bot) |
 | `src/cli/` | `mlsk` commands, one file per area | in use (see below) |
 
@@ -89,6 +89,11 @@ the end (a higher number) unless there is a reason.
 | `extra_monitors(host, domain)` | function, optional | `{file name: monitor}` besides the usual one |
 | `not_ready(env)` | function, optional | `(sentence, command)` when it cannot start yet, or `None` |
 | `before_start()` | function, optional | Runs before every start |
+| `EXTRA`, `EXTRA_OF` | text, optional | A service that is there only when it is chosen (`src/extras.py`): the sentence about it, or the service it belongs to |
+| `OPTION` | dict, optional | The one question of an extra: `key`, `question`, `choices` |
+| `KEEPS`, `SPACE_GIB` | optional | What a person loses with an extra, and the free disk space it needs |
+| `CHANGES_ONLY` | true, optional | A big folder: it goes into the backup as changes only (`src/backup_changes.py`) |
+| `START_SECONDS` | number, optional | How long a start may take (default 180) |
 | `STOP_FIRST` | true, optional | The service is stopped while its data is copied or restored |
 
 Still outside the file: the one-time setup of Kuma, ntfy and Beszel (`mlsk internal ...`), the

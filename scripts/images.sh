@@ -13,7 +13,7 @@ esac
 # The list comes from a plain assignment, so a failing Python stops the script here (R7).
 images="$(python3 "$ROOT/src/core_images.py" list --platform "$platform" --mode "$(cfg images.mode)")"
 [[ -n "$images" ]] || die 'The list of pinned images could not be read, so nothing was downloaded.'
-# About 1 GB. The heading comes with the first download, because everything may be here already.
+# About 1 GB, with Paperless almost 6 GB more. The heading comes with the first download, because everything may be here already.
 listed=0
 while IFS=$'\t' read -r service image name; do
   # A verified image is identified by its digest, so a local copy is enough. The latest tag moves, so it is pulled.

@@ -29,6 +29,7 @@ provider: duckdns
 domain: mylab.duckdns.org
 access: none
 stable_ip: router
+extras: none
 channel: both
 images: verified
 tls: staging
@@ -49,6 +50,8 @@ start: yes
 | `access` | cloudflare, tailscale, none | How the services are reached from outside |
 | `stable_ip` | router, installer | Who keeps the server address |
 | `static_ip` | text | The address melSanKel sets, with `stable_ip: installer` (default: the current one) |
+| `extras` | paperless, none | Extra services, with commas between them |
+| `paperless_languages` | slv, eng, deu, hrv, ita | Languages of your documents in Paperless, with commas between them |
 | `channel` | ntfy, telegram, both | Notification channel |
 | `images` | verified, latest | Which image versions |
 | `start` | yes, no | Start the installation after the settings (no = pause) |

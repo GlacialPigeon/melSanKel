@@ -138,7 +138,7 @@ with patch.object(pin_images, 'fetch', fake_fetch):
         else:
             raise AssertionError('A refused token must raise.')
 assert pin_images.newest_versions(['latest', '1.2.3', 'v1.10.0', '1.9.9', '2', '1.2.3-rc1']) == ['v1.10.0', '1.9.9', '1.2.3']
-assert {s for s, _, _ in pin_images.CORE} >= {item['service'] for item in entries} and len(pin_images.CORE) == 12
+assert {s for s, _, _ in pin_images.CORE} >= {item['service'] for item in entries} and len(pin_images.CORE) == 18
 
 # --- the Bitwarden CLI is pinned (R5) -------------------------------------------------------
 pins = json.loads((ROOT / 'src/package_pins.json').read_text())['bitwarden-cli']

@@ -2,6 +2,7 @@
 import subprocess
 
 import catalogue as c
+import core_images
 
 ID = 'paperless'
 LABEL = 'Paperless'
@@ -17,6 +18,7 @@ FROM_OUTSIDE = ('Everybody on the internet can open the login page of Paperless.
                 'Turn on two-factor authentication in it first: your name, then My Profile.')
 RESTART_ORDER = 20
 START_SECONDS = 600  # the first start prepares the database; a small device needs minutes
+SPACE_GIB = 8  # its programs take almost 6
 CHANGES_ONLY = True  # its documents go into the backup as changes only (backup_changes.py)
 KEEPS = 'documents'  # what a person loses with it
 INCLUDED = ('eng', 'deu', 'ita')  # the image has these; the others are fetched once and stay on the server
@@ -58,10 +60,11 @@ def build(shared):
     redis = a.add('redis', 'redis', net=False)
     redis['command'] = ['redis-server', '--save', '', '--appendonly', 'no']
     redis['healthcheck'] = {'test': ['CMD', 'redis-cli', 'ping'], 'interval': '30s', 'timeout': '5s', 'retries': 5, 'start_period': '60s'}
-    redis['labels']['wud.tag.include'] = r'^8\.\d+\.\d+$$'
+    exact = core_images.MODE == 'verified'  # with the latest versions the tag is only the series
+    redis['labels']['wud.tag.include'] = r'^8\.\d+\.\d+$$' if exact else '^8$$'
     gotenberg = a.add('gotenberg', 'gotenberg/gotenberg', net=False)
     gotenberg['command'] = ['gotenberg', '--chromium-disable-javascript=true', '--chromium-allow-list=^file:///tmp/.*']
-    gotenberg['labels']['wud.tag.include'] = r'^8\.\d+$$'
+    gotenberg['labels']['wud.tag.include'] = r'^8\.\d+$$' if exact else '^8$$'
     a.add('tika', 'apache/tika', net=False)['labels']['wud.tag.include'] = r'^3\.\d+\.\d+\.\d+$$'
 
 
