@@ -164,6 +164,18 @@ Omejitve, ki jih program pove pred vklopom:
 - Podjetje z obstoječo stranjo in pošto naj za strežnik kupi ločeno domeno. Obstoječa ostane, kjer je. Pi-hole namreč odgovarja za celotno domeno strežnika in bi prekril njihovo stran.
 - Testne naprave: ena uporablja celo domeno (z objavo), druge poddomene (brez objave).
 
+### 3.4a Povsem lokalno, brez ponudnika domene (predlog, besedila še niso potrjena)
+
+Preizkus P6 je uspel na AMD64 in ARM64.
+
+- Domena je oblike `NAME.home.arpa` (rezervirana za domača omrežja), storitve `vault.NAME.home.arpa`. Ni registracije, žetona in stroška.
+- Program naredi lastnega izdajatelja certifikatov, ki velja samo za to domeno (name constraints). Tudi če bi mu kdo ukradel ključ, z njim ne more ponarediti drugih strani. Ključ je samo na strežniku in v šifrirani kopiji.
+- NPM dobi certifikat kot naložen (`provider: other`). Podaljša ga program sam; po menjavi je potreben ponoven zagon nginxa.
+- Izdajatelja je treba namestiti na vsako napravo. Kateri programi na telefonu mu zaupajo, potrdi naprava.
+- Imena pozna samo Pi-hole, zato morajo naprave uporabljati strežnik kot DNS (v usmerjevalniku ali na vsaki napravi).
+- Uptime Kuma, WUD, `bw` in preverjanja dobijo izdajatelja z nastavitvijo (`NODE_EXTRA_CA_CERTS`, `cafile`).
+- Dostopa od zunaj prek Cloudflare ni. Domene pozneje ni mogoče zamenjati brez nove namestitve.
+
 ### 3.5 Zasebno od zunaj
 
 - Tailscale: korak 8 ali pozneje `mlsk access`. Brezplačni paket je samo za nekomercialno rabo, program to pove. Koraki, telefoni, `watch`, `selftest`, obnova in odstranitev morajo delovati brez njega.
