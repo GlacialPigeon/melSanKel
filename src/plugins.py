@@ -124,6 +124,8 @@ INTERFACES: dict[str, dict] = {
             "STEP": str,               # installation step that starts it (dns-core, core, monitoring, ...)
             "FROM_OUTSIDE": str,       # it may be opened to the internet; the text is what the person does first, or empty
             "MAIL_SENDER": str,        # it sends mail: the setting in its .env that holds the address of the sender
+            "SETTINGS": tuple,         # folders with settings; files beside compose.yaml always are, other folders are data
+            "after_restore": callable,  # (host) -> None; after the restore of this service alone
             "SERVES_DNS": bool,        # names are not resolved while it stands still
             "logins": callable,        # (name, own .env, read .env of a service, stacks folder) -> [(entry name, (user, password))], when CREDENTIALS cannot say it
             "CHANGED_LOGINS": tuple,   # entries whose password melSanKel itself changes, so the one in Vaultwarden follows
@@ -173,6 +175,13 @@ INTERFACES: dict[str, dict] = {
         "optional": {
             "ORDER": int,
             "CHOICE": str,             # the name in the question where the backups go, when it says more than LABEL
+            "FILES": tuple,            # files in _lab that belong to it and are in every backup
+            "REASONS": tuple,          # ((words of rclone, sentence), ...), looked at before the general ones
+            "SPACE_CAN_BE_UNKNOWN": bool,  # a device that does not tell its free space is no error
+            "refresh": callable,       # (root) -> None; before every backup
+            "RESTORE_CHOICE": str,     # a restore on a new server can fetch the backup from here: the name in its question
+            "RESTORE_PLACE": str,      # "no complete backup was found ..."
+            "open_for_restore": callable,  # (typed before, private folder) -> (rclone section, folder, host, reasons); ValueError says what is wrong
         },
     },
     # Telegram bot command: one file is one command of the bot (/help, /status, /restart ...).

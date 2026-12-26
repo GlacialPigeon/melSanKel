@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory(prefix='melsankel-target-test-') as name:
     samba=base/'samba';samba.mkdir();(samba/'outside.txt').write_text('keep')
     config=root/'_lab/rclone.conf'
     config.write_text(f'[melsankel_samba]\ntype = alias\nremote = {samba}\n')
-    (root/'_lab/backup-targets.json').write_text(json.dumps({'samba_path':'share/backups','samba_folder':'rpi-lab_0a1b2c3d'}))
+    (root/'_lab/backup-targets.json').write_text(json.dumps({'samba_path':'share/backups','folder':'rpi-lab_0a1b2c3d'}))
     (root/'_lab/backup-settings.json').write_text(backup_settings.dump(backup_settings.new_settings(remotes=['samba'],limits={'samba':10*1024**3})))
     key=next(line for line in subprocess.run(['age-keygen'],text=True,capture_output=True,check=True).stdout.splitlines() if line.startswith('AGE-SECRET-KEY-1'))
     public=subprocess.run(['age-keygen','-y','-'],input=key+'\n',text=True,capture_output=True,check=True).stdout.strip()

@@ -99,14 +99,14 @@ with Setup() as s:
     assert (s.home / 'melSanKel_backups').is_dir() and oct((s.home / 'melSanKel_backups').stat().st_mode & 0o777) == '0o700'
     assert data['schedule'] == {'every': 'day', 'time': '03:00'} and data['retain'] == {'local': 7} and data['limits'] == {'local': 0}
     assert data['tested'] == ['local'] and log == ['key', 'test local'], log
-    assert 'Where should it go? [1] Local folder [2] Samba share or NAS [3] Both [4] No backups' in text, text
+    assert 'Where should it go? You can enter more numbers, for example 1 2. [1] Local folder [2] Samba share or NAS [3] Another server or NAS (SFTP) [4] No backups' in text, text
     assert 'If the disk fails, you lose both. ✓ The local folder works' in text.replace('  ', ' '), text
     for word in ('How often', 'time', 'copies', 'maximum', 'rclone', 'encryption'):
         assert word not in text, word
 
 # --- 2. both: every destination is tested right after its details; a wrong folder is explained --------------------------------
 with Setup() as s:
-    result, data, text, log = step(s, '3', 'backups', '')
+    result, data, text, log = step(s, '1 2', 'backups', '')
     assert rules.selected(data) == ['local', 'samba'] and data['retain'] == {'local': 7, 'samba': 30} and data['tested'] == ['local', 'samba']
     assert log == ['key', 'test local', 'details samba', 'test samba'], log
     assert 'starting with /' in text and text.index('LOCAL FOLDER') < text.index('The local folder works') < text.index('SAMBA SHARE') < text.index('The Samba share works')
@@ -130,7 +130,7 @@ with Setup() as s:
     assert log == ['key', 'details samba', 'test samba'] and second['tested'] == ['samba'], log
     # one that worked before is only tested
     half = {**json.loads(rules.dump(rules.new_settings(local={'path': str(s.home / 'b'), 'mount': {}}, remotes=['samba']))), 'tested': ['samba']}
-    _, _, text, log = step(s, '3', '', before=half, connected=True)
+    _, _, text, log = step(s, '1 2', '', before=half, connected=True)
     assert log == ['key', 'test local', 'test samba'] and 'SAMBA SHARE' in text, (log, text)
     # started again, it asks where once more: a share that does not work can be left out
     result, data, text, log = step(s, '1', '', before=data)
@@ -147,7 +147,7 @@ import answers as prepared_answers
 with Setup() as s:
     prepared_answers.install(prepared_answers.Store({'backup_time': '04:15', 'backup_retain_samba': 10, 'backup_limit_samba': 20, 'backup_local_folder': str(s.home / 'b')}))
     try:
-        _, data, _, _ = step(s, '3')
+        _, data, _, _ = step(s, '1 2')
     finally:
         prepared_answers.reset()
     assert data['schedule'] == {'every': 'day', 'time': '04:15'} and data['retain'] == {'local': 7, 'samba': 10}
@@ -297,7 +297,7 @@ for leave in ('Done', 'Back'):
     data = {**rules.new_settings(), 'local': {'path': '/home/rpi/backups', 'mount': {}}, 'remotes': ['samba']}
     with patch.object(wizard, 'choice', lambda allowed, **_: allowed[-1]), patch.object(manager, 'location', lambda name: '//SERVER/share'), redirect_stdout(out):
         wizard.destinations_menu(data, None, {}, leave)
-    assert out.getvalue().endswith(f'\n  [1] Local folder  /home/rpi/backups\n  [2] Samba share   //SERVER/share\n  [3] {leave}\n\n'), out.getvalue()
+    assert out.getvalue().endswith(f'\n  [1] Local folder  /home/rpi/backups\n  [2] Samba share   //SERVER/share\n  [3] SFTP server   not set up\n  [4] {leave}\n\n'), out.getvalue()
 
 # --- 10. mlsk backup configure: the state in columns, the schedule can stay, sudo only when the timer is not right yet
 def configure(s, data, *values, current=False, sudo=0):

@@ -27,11 +27,11 @@ REASONS = (
 )
 
 
-def reason(error, host):
+def reason(error, host, first=()):
     """Why rclone failed, in words. Without this the person sees only that the backup did not arrive."""
     lines = [line.strip() for line in (error or '').splitlines() if line.strip()]
     text = ' '.join(lines).lower()
-    for words, sentence in REASONS:
+    for words, sentence in (*first, *REASONS):
         if any(word in text for word in words):
             found = sentence.format(host=host or 'the share')
             if 'does not answer' in found and _tailscale(host):
@@ -49,6 +49,27 @@ def _tailscale(host):
         return ipaddress.ip_address(host) in ipaddress.ip_network('100.64.0.0/10')
     except ValueError:
         return False
+
+
+def reasons_of(remote):
+    """What the destination behind an rclone address can explain better itself."""
+    name = str(remote).split(':', 1)[0]
+    return next((getattr(target, 'REASONS', ()) for target in plugins.load('backup_targets') if target.REMOTE_NAME == name), ())
+
+
+def section(root, name):
+    """The saved values of one connection, or {}."""
+    config = configparser.ConfigParser(interpolation=None)
+    config.read(config_path(root))
+    return dict(config[name]) if config.has_section(name) else {}
+
+
+def run(root, action, address):
+    """One rclone call as the person who sets the connection up. RuntimeError says why it did not work."""
+    result = subprocess.run(['rclone', '--config', str(config_path(root)), action, address, '--contimeout', '15s', '--timeout', '1m', '--retries', '1'],
+                            capture_output=True, text=True)
+    if result.returncode:
+        raise RuntimeError(reason(result.stderr, host_of(root, address), reasons_of(address)))
 
 
 def host_of(root, target):

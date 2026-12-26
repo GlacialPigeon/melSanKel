@@ -9,13 +9,15 @@ import subprocess
 import tempfile
 from pathlib import Path
 import compose_files
+import plugins
 
 SCHEMA = 2
 EXCLUDES = {}  # core services need no exclusions yet
 CONTROL_FILES = ('apps.json', 'backup-recipient.txt', 'backup-settings.json',
                  'backup-targets.json', 'rclone.conf', 'telegram.json', 'telegram-bot.json', 'watch-settings.json', 'data-mounts.json',
                  # Applications added with the App Manager: the registry, what is wanted running, saved drafts and the journals.
-                 'user-apps.json', 'app-intent.json', 'app-drafts', 'app-transactions', 'devices.json', 'people.yaml')
+                 'user-apps.json', 'app-intent.json', 'app-drafts', 'app-transactions', 'devices.json', 'people.yaml',
+                 *(name for target in plugins.load('backup_targets') for name in getattr(target, 'FILES', ())))
 SYSTEM_BINDS = {'/etc/localtime', '/etc/timezone', '/var/run/docker.sock', '/run/docker.sock', '/run/udev'}
 
 

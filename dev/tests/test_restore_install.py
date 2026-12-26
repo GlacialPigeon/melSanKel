@@ -90,7 +90,7 @@ class Source(unittest.TestCase):
 
         def run(args, **options):
             calls.append((args, options.get('input')))
-            command, rest = args[3], args[4:]
+            command, rest = (args[1], args[2:]) if args[1] == 'obscure' else (args[3], args[4:])
             place = lambda text: self.folder / 'share' / text.split(':', 1)[1]
             if command == 'obscure':
                 out = 'HIDDEN\n'
@@ -103,10 +103,12 @@ class Source(unittest.TestCase):
                 shutil.copy(place(rest[0]), rest[1])
                 out = ''
             return types.SimpleNamespace(returncode=0, stdout=out)
+        import plugins
+        samba = plugins.get('backup_targets', 'samba')
         typed, last = iter(('//192.0.2.9/backup', 'OFFICE\\me', 'secret')), {}
-        with patch.object(r, 'ask', lambda *_, **__: next(typed)), patch.object(r, 'choice', lambda _: '1'), \
+        with patch.object(samba, 'ask', lambda *_, **__: next(typed)), patch.object(r, 'choice', lambda _: '1'), \
                 patch.object(r.subprocess, 'run', run), contextlib.redirect_stdout(io.StringIO()):
-            path = r.from_samba(self.folder, last)
+            path = r.from_target(samba, self.folder, last)
         self.assertEqual(path, self.folder / 'melSanKel_restore' / NAME)
         self.assertEqual(last, {'share': '//192.0.2.9/backup', 'user': 'OFFICE\\me'}, 'offered again after a mistake, the password is not')
         self.assertFalse(any('secret' in ' '.join(args) for args, _ in calls), 'the password is never on a command line')

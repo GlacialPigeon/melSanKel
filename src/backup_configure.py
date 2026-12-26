@@ -16,7 +16,7 @@ import backup_inventory
 import backup_manager as manager
 import backup_settings as rules
 import rclone_config
-from interaction import Paused, ask, ask_back, choice, reject
+from interaction import Paused, ask, ask_back, choice, choices, reject
 from terminal_format import Progress, blank_line, color, columns, command_block, heading, literal, private_screen, status
 from terminal_format import output as print
 
@@ -330,16 +330,17 @@ def describe_state(data):
 
 def ask_where():
     """Where the backups go, in one question. Returns the names of the chosen destinations."""
-    options = [(rules.CHOICES[name], [name]) for name in rules.TARGETS]
-    if len(options) > 1:
-        options.append(('Both' if len(options) == 2 else 'All of them', list(rules.TARGETS)))
-    options.append(('No backups', []))
+    labels = [*(rules.CHOICES[name] for name in rules.TARGETS), 'No backups']
+    none = str(len(labels))
     print('  A backup is an encrypted copy of all data of your services.')
     while True:
-        print('  Where should it go?\n')
-        chosen = options[int(_menu([(str(number), label) for number, (label, _) in enumerate(options, 1)])) - 1][1]
-        if chosen:
-            return chosen
+        print('  Where should it go? You can enter more numbers, for example 1 2.\n')
+        for number, label in enumerate(labels, 1):
+            print(f'  [{number}] {label}')
+        print()
+        picked = choices([str(number) for number in range(1, len(labels) + 1)], alone=(none,))
+        if picked != [none]:
+            return [rules.TARGETS[int(number) - 1] for number in picked]
         blank_line()
         status('', NO_BACKUP_WARNING, 'warning')
         blank_line()

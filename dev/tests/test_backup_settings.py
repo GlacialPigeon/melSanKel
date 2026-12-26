@@ -122,5 +122,5 @@ assert rules.check_copies('1') is None and rules.check_copies('0') and rules.che
 assert rules.check_limit('50') is None and rules.check_limit('0') is None and rules.check_limit('-1') and rules.check_limit('x')
 assert rules.limit_text(0) == 'no size limit' and rules.limit_text(50 * rules.GIB) == 'at most 50 GiB'
 # no internal names in the labels the owner reads
-assert set(rules.LABELS.values()) == {'Local folder', 'Samba share'}
+assert set(rules.LABELS.values()) == {'Local folder', 'Samba share', 'SFTP server'}
 print('BACKUP SETTINGS OK: subsets, v3 format guard, local folder rules, Samba share, schedule, intervals, retention and limits')

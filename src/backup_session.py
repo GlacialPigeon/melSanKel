@@ -10,6 +10,8 @@ it, and `finish` closes the archive. If anything fails, `abort` removes the unfi
     session.write_group('app:blog')                                # then the application
     archive = session.finish(downtimes)                            # the checked, encrypted file
 
+`only`: the copy of a single service (backup_service).
+
 Stopping and starting is not done here: the caller (backup_run) does it, with the machine it has.
 """
 from __future__ import annotations
@@ -52,16 +54,17 @@ def sizes(inventory: dict, groups: list[dict], directory) -> dict[str, int]:
 
 
 class Session:
-    def __init__(self, root_dir=None, destination=None, inspect=True, recipient_key=None):
+    def __init__(self, root_dir=None, destination=None, inspect=True, recipient_key=None, only=None):
         self.root_dir = Path(root_dir) if root_dir else manager.root()
         self.directory = Path(destination) if destination else manager.staging_directory()
         self.stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
-        self.dest = self.directory / f'melsankel-{self.stamp}-full.tar.gz.age'
+        self.dest = self.directory / f"melsankel-{self.stamp}-{'service-' + only if only else 'full'}.tar.gz.age"
         self.tmp = self.dest.with_name('.' + self.dest.name + '.partial')
         if self.dest.exists() or self.tmp.exists():
             raise RuntimeError('Backup filename already exists; existing data was kept.')
         self.recipient_key = recipient_key
-        self.inventory = manager.plan_inventory(self.root_dir, inspect=inspect)
+        self.inventory = manager.plan_inventory(self.root_dir, inspect=inspect, only=only)
+        self.only = only
         self.groups = backup_groups.plan_groups(self.inventory, _user_apps(self.root_dir) if self.inventory.get('apps') else set())
         known = app_registry.names(self.root_dir)
         self.sizes = sizes(self.inventory, self.groups, self.directory)
@@ -86,6 +89,8 @@ class Session:
                       'producer': {'name': 'melSanKel', 'sources': {name: hashlib.sha256((Path(manager.__file__).parent / name).read_bytes()).hexdigest()
                                                                     for name in ('backup_manager.py', 'backup_inventory.py', 'backup_archive.py',
                                                                                  'backup_restore.py', 'backup_session.py', 'catalogue.py')}}}
+            if self.only:
+                header['only'] = self.only  # so that nobody restores everything from the copy of one service
             self.writer = backup_archive.Writer(self.tmp, self.recipient_key or manager.public_path().read_text().strip(), header)
         return self.writer
 

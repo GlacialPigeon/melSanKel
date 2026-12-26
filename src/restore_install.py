@@ -26,7 +26,6 @@ from pathlib import Path
 import access
 import plugins
 import rclone_config
-import samba_name
 import setup_config
 from interaction import Paused, ask, choice
 from terminal_format import Progress, blank_line, columns, command_block, error as show_error, heading, name_list, printed_elsewhere, status
@@ -93,49 +92,29 @@ def label(entry: dict) -> str:
     return f"{made:%Y-%m-%d %H:%M}  {size_text(entry['Size']):>8}" + ('' if folder == '.' else f'  {folder}')
 
 
-def from_samba(home: Path, last: dict) -> Path:
-    """Choose a backup on a share and download it. The login is used once and saved nowhere. `last` holds the share and the username
-    of the try before, so that after a mistake only the wrong part is typed again; never the password."""
-    import backup_settings as rules
+def from_target(target, home: Path, last: dict) -> Path:
+    """Choose a backup on another device and download it (src/backup_targets/). The login is used once and saved nowhere. `last` holds
+    what was typed in the try before, so that after a mistake only the wrong part is typed again; never the password."""
+    with tempfile.TemporaryDirectory(prefix='melsankel-restore-') as folder:
+        private = Path(folder)
+        section, base, host, reasons = target.open_for_restore(last, private)
+        config = private / 'rclone.conf'
+        config.touch(mode=0o600)
+        config.write_text('[share]\n' + ''.join(f'{name} = {value}\n' for name, value in section.items()))
+        base = 'share:' + base
 
-    def check(address):
-        try:
-            rules.check_samba_share(address)
-        except ValueError as error:
-            return str(error)
-        return None
-
-    heading('SAMBA SHARE')
-    print('  It must be in this network. The access from outside is not set up yet.')
-    blank_line()
-    address = ask('share' if last.get('share') else 'share, for example //192.168.1.10/backups', default=last.get('share'), check=check)
-    last['share'] = address
-    host, share, folder = rules.check_samba_share(address)
-    name, host = host, samba_name.find(host)
-    if not host:
-        raise ValueError(f'{name} was not found on this network. Enter the IP address of that computer instead of its name.')
-    typed = last['user'] = ask('username', default=last.get('user') or 'guest')
-    domain, _, user = typed.rpartition('\\')  # a Windows domain is rare: it can stand in front of the name
-    password = ask('password', secret=True, optional=True)
-    with tempfile.TemporaryDirectory(prefix='melsankel-restore-') as private:
-        config = Path(private) / 'rclone.conf'
-
-        def rclone(*args, text=None):
-            result = subprocess.run(['rclone', '--config', str(config), *args], input=text, capture_output=True, text=True)
+        def rclone(*args):
+            result = subprocess.run(['rclone', '--config', str(config), *args], capture_output=True, text=True)
             if result.returncode:
-                raise ValueError(rclone_config.reason(result.stderr, host))
+                raise ValueError(rclone_config.reason(result.stderr, host, reasons))
             return result.stdout
 
-        hidden = rclone('obscure', '-', text=password + '\n').strip() if password else ''
-        config.touch(mode=0o600)
-        config.write_text(f'[share]\ntype = smb\nhost = {host}\nuser = {user}\npass = {hidden}\ndomain = {domain or "WORKGROUP"}\n')
-        base = f'share:{share}' + (f'/{folder}' if folder else '')
         limits = ('--contimeout', '15s', '--timeout', '2m', '--retries', '2')
         with Progress('Looking for backups') as progress:
             found = listing(json.loads(rclone('lsjson', '-R', '--files-only', '--max-depth', '5', base, *limits) or '[]'))
             progress.clear()
         if not found:
-            raise ValueError('no complete backup was found on this share.')
+            raise ValueError(f'no complete backup was found {target.RESTORE_PLACE}.')
         blank_line()
         print('  Which backup do you want to restore?\n')
         for number, entry in enumerate(found[:SHOWN], 1):
@@ -154,17 +133,19 @@ def from_samba(home: Path, last: dict) -> Path:
 
 
 def find(source: str | None, home: Path) -> Path:
-    last = {}
+    places, last = [target for target in plugins.load('backup_targets') if hasattr(target, 'open_for_restore')], {}
     while True:
         try:
             if source:
                 return from_path(source)
             blank_line()
             print('  Where is the backup?\n')
-            print('  [1] On a Samba share or NAS')
-            print('  [2] In a file or folder on this server\n')
-            if choice(('1', '2')) == '1':
-                return from_samba(home, last)
+            for number, place in enumerate(places, 1):
+                print(f'  [{number}] {place.RESTORE_CHOICE}')
+            print(f'  [{len(places) + 1}] In a file or folder on this server\n')
+            number = int(choice([str(n) for n in range(1, len(places) + 2)]))
+            if number <= len(places):
+                return from_target(places[number - 1], home, last.setdefault(number, {}))
             return from_path(ask('backup file, or the folder it is in'))
         except ValueError as error:
             status('', str(error)[:1].upper() + str(error)[1:], 'error')

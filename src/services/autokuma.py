@@ -8,6 +8,7 @@ CHANGELOG='https://github.com/BigBoot/AutoKuma/releases'
 RESTART_ORDER = 7
 STEP = 'kuma-connected'
 STOP_FIRST = True
+SETTINGS = ('monitors',)
 
 
 def not_ready(env):

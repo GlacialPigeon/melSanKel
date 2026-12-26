@@ -22,6 +22,7 @@ import backup_estimate
 import backup_manager as manager
 import backup_note
 import backup_sequence
+import backup_service
 import backup_session
 import backup_settings as rules
 import watch_settings
@@ -254,6 +255,7 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
                 errors[name] = str(exc)[:200]
                 _failed(name, errors)
         known = _known()
+        backup_service.forget_undo()
         backup_note.write([name for name in names if results[name] == 'VERIFIED'], archive.name,
                           [known.get(slug, slug) for group in session.groups for slug in group['slugs']])
         left = {name: archive.name for name in remotes if results[name] != 'VERIFIED'}

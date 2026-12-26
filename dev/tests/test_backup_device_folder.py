@@ -43,15 +43,15 @@ class DeviceFolder(unittest.TestCase):
 
     def test_new_connection_uses_it_and_another_setup_keeps_it(self):
         self.configure()
-        folder = self.saved()['samba_folder']
+        folder = self.saved()['folder']
         self.assertRegex(folder, r'^rpi-lab_[0-9a-f]{8}$')
         self.assertEqual(samba.remote_path(self.root), f'melsankel_samba:share/backups/melSanKel_backups/{folder}')
         self.assertEqual(samba.location(self.root), f'//nas/share/backups/melSanKel_backups/{folder}')
         self.configure(hostname='renamed', share='//nas/other')
-        self.assertEqual(self.saved()['samba_folder'], folder)
+        self.assertEqual(self.saved()['folder'], folder)
         samba.forget(self.root)
         self.configure()
-        self.assertEqual(self.saved()['samba_folder'], folder)
+        self.assertEqual(self.saved()['folder'], folder)
 
     def test_connection_without_the_name_keeps_its_place(self):
         """The connection of an installation or an archive from before this change: its copies are still found."""
@@ -62,7 +62,7 @@ class DeviceFolder(unittest.TestCase):
 
     def test_unsafe_saved_name_is_refused(self):
         for name in ('../x', 'a/b', '..', ''):
-            (self.root / '_lab/backup-targets.json').write_text(json.dumps({'samba_path': 'share', 'samba_folder': name}))
+            (self.root / '_lab/backup-targets.json').write_text(json.dumps({'samba_path': 'share', 'folder': name}))
             with self.assertRaises(ValueError):
                 samba.remote_path(self.root)
 
@@ -125,7 +125,7 @@ class LocalFolder(unittest.TestCase):
         self.assertEqual([p.stat().st_mode & 0o777 for p in (path, path.parent)], [0o700, 0o700])
 
     def test_the_same_name_as_on_the_share(self):
-        (self.root / '_lab/backup-targets.json').write_text(json.dumps({'samba_folder': 'homeserver_0a1b2c3d'}))
+        (self.root / '_lab/backup-targets.json').write_text(json.dumps({'folder': 'homeserver_0a1b2c3d'}))
         self.assertEqual(self.ask().name, 'homeserver_0a1b2c3d')
         self.assertEqual(self.ask('/' + str(self.base / 'disk').strip('/')), self.base / 'disk/homeserver_0a1b2c3d')
 

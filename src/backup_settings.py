@@ -2,7 +2,7 @@
 
 `backup-settings.json` has its own format version (18.2). Everything here is pure: no prompts, no
 subprocesses, so the rules are checked offline. Three destinations are independent of each other:
-a local folder and a Samba share. Any subset is allowed, also none.
+a local folder, a Samba share and an SFTP server. Any subset is allowed, also none.
 """
 from __future__ import annotations
 
@@ -120,7 +120,7 @@ def own_folder(root) -> str:
     """The folder name of this server, the same on every destination. Made once, then read from the saved settings."""
     lab = Path(root) / '_lab'
     names = []
-    for file, read in (('backup-targets.json', lambda data: data.get('samba_folder')),
+    for file, read in (('backup-targets.json', lambda data: data.get('folder')),
                        ('backup-settings.json', lambda data: Path((data.get('local') or {}).get('path', '')).name)):
         try:
             names.append(str(read(json.loads((lab / file).read_text()))))

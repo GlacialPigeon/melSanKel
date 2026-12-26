@@ -19,6 +19,12 @@ def logins(name, env, read, root):
     return [(name, (user, password))] if user and password else []
 
 
+
+def after_restore(host):
+    """A backup is made while the maintenance window is open, so the copy has it too: left open, no alert would ever go out."""
+    host.maintenance(False)
+
+
 def build(shared):
     """Creates the App of this service. `shared` carries values that a later service needs."""
     # K3: a second resolver, so that alerts can still leave when Pi-hole does not answer.

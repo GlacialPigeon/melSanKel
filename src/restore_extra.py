@@ -68,13 +68,14 @@ def external_problem(target: Path) -> str:
     return ''
 
 
-def put_back(manifest, content, slug, project, put, previous: Path, stamp: str, done: set) -> list[str]:
+def put_back(manifest, content, slug, project, put, previous: Path, stamp: str, done: set, changed: list | None = None) -> list[str]:
     """Restore the extra data of one application. Returns notes for the person.
 
     `put(content, manifest, item, target)` copies one root with owner, mode and time (backup_restore). `done` holds the
     roots that are in place already: two applications can share one. When something fails, what this call changed is undone.
+    `changed` gets [(place, what was there before, whether only the content was moved)], for a way back later.
     """
-    notes, changed = [], []
+    notes, changed = [], [] if changed is None else changed
     try:
         for item in roots_of(manifest).get(slug, []):
             if item['archive'] in done:
@@ -104,6 +105,7 @@ def put_back(manifest, content, slug, project, put, previous: Path, stamp: str, 
     except BaseException:
         for target, aside, inside in reversed(changed):
             _undo(target, aside, inside)
+        changed.clear()
         raise
 
 

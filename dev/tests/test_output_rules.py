@@ -725,7 +725,7 @@ class StepTwo(unittest.TestCase):
         text = self.plan(['ca-certificates', 'curl', 'gnupg', 'openssl', 'python3', 'python3-yaml', 'iproute2', 'util-linux', 'e2fsprogs'])
         self.assertEqual(text.strip('\n').splitlines(), [
             '  melSanKel will install these packages:', '',
-            '  System        age, rclone, smartmontools',
+            '  System        age, rclone, openssh-client, smartmontools',
             '  Docker        docker-ce, docker-ce-cli, containerd.io, docker-buildx-plugin,',
             '                docker-compose-plugin (from download.docker.com)',
             '  Node.js       nodejs (from deb.nodesource.com)',

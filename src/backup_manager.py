@@ -222,7 +222,7 @@ def rclone(*args, capture=False):
     result=subprocess.run(rclone_argv(*args),capture_output=True,text=True)
     if result.returncode:
         remote=next((str(arg) for arg in args if str(arg).startswith('melsankel_')),'')
-        raise RuntimeError(rclone_config.reason(result.stderr,rclone_config.host_of(root(),remote)))
+        raise RuntimeError(rclone_config.reason(result.stderr,rclone_config.host_of(root(),remote),rclone_config.reasons_of(remote)))
     return result.stdout if capture else None
 
 
@@ -337,10 +337,14 @@ def upload(path, name):
         size=json.loads(rclone('size',remote,'--json',capture=True))['bytes']
         if size+path.stat().st_size+check.stat().st_size>limit:
             raise RuntimeError(f'{label}: the space limit is reached; existing backups were kept.')
-    quota=json.loads(rclone('about',remote,'--json',capture=True))
-    if quota.get('free') is None:
+    may_be_unknown=getattr(globals()['target'](name),'SPACE_CAN_BE_UNKNOWN',False)
+    try:quota=json.loads(rclone('about',remote,'--json',capture=True))
+    except RuntimeError:
+        if not may_be_unknown:raise
+        quota={}
+    if quota.get('free') is None and not may_be_unknown:
         raise RuntimeError(f'{label}: the free space could not be checked; existing backups were kept.')
-    if quota['free']<path.stat().st_size+check.stat().st_size:
+    if quota.get('free') is not None and quota['free']<path.stat().st_size+check.stat().st_size:
         raise RuntimeError(f'{label}: not enough free space; existing backups were kept.')
     staging=remote+'/.melsankel-'+os.urandom(12).hex()+'.partial'
     try:
@@ -468,10 +472,10 @@ def check_destinations():
 
 # --- The archive --------------------------------------------------------------------------------
 
-def plan_inventory(root_dir, inspect=True):
+def plan_inventory(root_dir, inspect=True, only=None):
     """What a full backup holds, from the registry and Docker: roots, images, applications. Stops and writes nothing."""
     root_dir=Path(root_dir)
-    apps=json.loads((root_dir/'_lab/apps.json').read_text())
+    apps=[entry for entry in json.loads((root_dir/'_lab/apps.json').read_text()) if only in (None,entry['slug'])]
     return backup_inventory.plan(root_dir,apps,configured(),load_config_path(),staging_directory(),inspect=inspect)
 
 

@@ -12,6 +12,13 @@ STEP = 'dns-core'
 HOSTNAME='proxy'  # first part of the address; the domain follows
 
 
+
+def after_restore(host):
+    """Applications that were added after the backup get their address again."""
+    import cli.proxy
+    cli.proxy.proxy_sync()
+
+
 def build(shared):
     """Creates the App of this service. `shared` carries values that a later service needs."""
     a=c.App('nginx-proxy-manager','Nginx Proxy Manager','Network','jc21/nginx-proxy-manager',81,['./data:/data','./letsencrypt:/etc/letsencrypt'],{'INITIAL_ADMIN_EMAIL':c.ADMIN_EMAIL,'INITIAL_ADMIN_PASSWORD':c.password(),'DISABLE_IP_RANGES_FETCH':'true',**({'LE_STAGING':'true'} if c.TLS=='staging' else {})},login='Login for Nginx Proxy Manager: __MLSK_LE_EMAIL__ (this is not a mailbox); password in .env: INITIAL_ADMIN_PASSWORD. Required for automatic proxy and certificate setup.',host='proxy',source='https://github.com/NginxProxyManager/nginx-proxy-manager');a.compose['services']['app'].setdefault('ports',[]).extend(['127.0.0.1:${HOST_PORT}:81','${HOST_IP}:80:80','${HOST_IP}:443:443'])

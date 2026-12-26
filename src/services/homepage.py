@@ -6,6 +6,7 @@ ID='homepage'
 LABEL='Homepage'
 ORDER=100
 CHANGELOG='https://github.com/gethomepage/homepage/releases'
+SETTINGS = ('config',)  # folders that are settings and not data, for the restore of a part
 RESTART_ORDER = 10
 STEP = 'homepage-started'
 HOSTNAME='home'  # first part of the address; the domain follows

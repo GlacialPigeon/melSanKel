@@ -46,7 +46,7 @@ class BackupTargetContract(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "_lab").mkdir()
-            (root / "_lab/backup-targets.json").write_text(json.dumps({"samba_path": "share/backups"}))
+            (root / "_lab/backup-targets.json").write_text(json.dumps({"samba_path": "share/backups", "sftp_path": "/share/backups", "folder": "server_0a1b2c3d"}))
             for m in TARGETS:
                 with self.subTest(target=m.ID):
                     path = m.remote_path(root)

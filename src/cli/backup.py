@@ -3,6 +3,7 @@ import contextlib, json, subprocess, sys, time
 from terminal_format import color, columns, heading as _heading, status as _status, symbol
 from terminal_format import output as print
 import app_registry
+import interaction
 import backup_settings
 import catalogue
 from catalogue import read_env
@@ -120,21 +121,41 @@ def backup_recover():
     _status('  ✓', 'Services recovered after an interrupted backup', 'success')
 
 @backup_manager.operation_lock()
-def backup_now():
-    """One full cold backup (mlsk backup now)."""
+def backup_now(name=None):
+    """One full cold backup (mlsk backup now), or the copy of one service (mlsk backup now NAME)."""
     base.require_root()
+    if name:
+        import backup_service
+        entry=base.app(name)
+        backup_service.backup(BackupHost(),name,entry['name']);return
     import backup_run
     backup_run.run(BackupHost(),reason='manual' if sys.stdin.isatty() else 'scheduled')
 
 @backup_manager.operation_lock()
 def backup_restore_command(archive):
     base.require_root()
-    import backup_restore
+    import backup_restore,backup_service
+    from pathlib import Path
+    given=Path(archive).expanduser().absolute() if archive else None
+    if given and not given.is_file():raise RuntimeError('There is no file '+str(given))
+    alone=bool(given and backup_service.NAME_RE.fullmatch(given.name))
+    if not alone:
+        print('  What do you want to restore?\n\n  [1] Everything\n  [2] One service\n')
+        alone=interaction.choice()=='2'
+        print()
+    if alone:
+        backup_service.restore(BackupHost(),given);return
     if not archive:
         found=backup_restore.default_archive()
         if not found:raise RuntimeError('Give the backup file: sudo mlsk backup restore PATH')
         archive=str(found)
     backup_restore.restore(BackupHost(),archive)
+
+@backup_manager.operation_lock()
+def backup_undo():
+    base.require_root()
+    import backup_service
+    backup_service.undo(BackupHost())
 
 @backup_manager.operation_lock()
 def backup_rotate_key():
@@ -177,22 +198,23 @@ def _run_backup_recover(a):
     backup_recover()
 
 def _setup_backup(q):
-    q.add_argument('action', choices=['now', 'configure', 'targets', 'test', 'verify', 'restore', 'rotate-key', 'timer'])
+    q.add_argument('action', choices=['now', 'configure', 'targets', 'test', 'verify', 'restore', 'undo', 'rotate-key', 'timer'])
     q.add_argument('archive', nargs='?')
     q.add_argument('--source', choices=list(backup_settings.TARGETS))
 
-@registry.command('backup', setup=_setup_backup, rows=[('BACKUP AND MAINTENANCE', 500, 'sudo mlsk backup now', 'Create an encrypted full backup now. All services stop for a few minutes'), ('BACKUP AND MAINTENANCE', 510, 'mlsk backup configure', 'Change destinations, schedule, retention and limits'), ('BACKUP AND MAINTENANCE', 520, 'mlsk backup targets', 'Add, test or remove a backup destination'), ('BACKUP AND MAINTENANCE', 530, 'sudo mlsk backup test [--source ' + '|'.join(backup_settings.TARGETS) + ']', 'Decrypt the newest backup into a separate folder and check it'), ('BACKUP AND MAINTENANCE', 535, 'sudo mlsk backup verify', 'Read the newest copy of every destination back and compare it with its checksum (runs by itself every 7 days). A restore test with your key: sudo mlsk backup test'), ('BACKUP AND MAINTENANCE', 540, 'sudo mlsk backup restore [FILE]', 'Replace all data from a full backup on a clean installation of the same system, domain, user and IP. Type RESTORE to confirm; the backup and check timers are set up again'), ('BACKUP AND MAINTENANCE', 550, 'sudo mlsk backup rotate-key', 'Change the recovery key; the old backups are deleted after the new one is checked everywhere')])
+@registry.command('backup', setup=_setup_backup, rows=[('BACKUP AND MAINTENANCE', 500, 'sudo mlsk backup now', 'Create an encrypted full backup now. All services stop for a few minutes'), ('BACKUP AND MAINTENANCE', 505, 'sudo mlsk backup now SERVICE', 'Copy only one service, for example before an update. The others keep running'), ('BACKUP AND MAINTENANCE', 510, 'mlsk backup configure', 'Change destinations, schedule, retention and limits'), ('BACKUP AND MAINTENANCE', 520, 'mlsk backup targets', 'Add, test or remove a backup destination'), ('BACKUP AND MAINTENANCE', 530, 'sudo mlsk backup test [--source ' + '|'.join(backup_settings.TARGETS) + ']', 'Decrypt the newest backup into a separate folder and check it'), ('BACKUP AND MAINTENANCE', 535, 'sudo mlsk backup verify', 'Read the newest copy of every destination back and compare it with its checksum (runs by itself every 7 days). A restore test with your key: sudo mlsk backup test'), ('BACKUP AND MAINTENANCE', 540, 'sudo mlsk backup restore [FILE]', 'Restore everything or one service from a backup. Everything needs the same system, domain, user and IP; the backup and check timers are set up again'), ('BACKUP AND MAINTENANCE', 545, 'sudo mlsk backup undo', 'Bring back what a service was before its last restore, until the next full backup'), ('BACKUP AND MAINTENANCE', 550, 'sudo mlsk backup rotate-key', 'Change the recovery key; the old backups are deleted after the new one is checked everywhere')])
 def _run_backup(a):
     import backup_configure
     if a.action=='configure':backup_configure.configure()
     elif a.action=='targets':backup_configure.targets()
-    elif a.action=='now':backup_now()
+    elif a.action=='now':backup_now(a.archive)
     elif a.action=='test':
         base.require_root();backup_manager.restore_test(a.archive or 'latest',a.source)
     elif a.action=='verify':
         base.require_root()
         if not backup_verify_now():raise SystemExit(1)
     elif a.action=='restore':backup_restore_command(a.archive)
+    elif a.action=='undo':backup_undo()
     elif a.action=='rotate-key':backup_rotate_key()
     elif a.action=='timer':
         base.require_root()

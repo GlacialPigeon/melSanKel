@@ -260,6 +260,8 @@ def restore(host, archive_path, *, ask_key=None, confirm_word=None):
     try:
         manifest = extract_checked(archive, staging / 'content', ask_key)
         content = staging / 'content'
+        if manifest.get('only'):
+            raise RuntimeError('This is the copy of one service, not a full backup. Its file name must not be changed.')
         here = manager.host_facts()
         difference = mismatches(manifest['host'], here)
         if difference:

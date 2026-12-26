@@ -3,10 +3,12 @@ import configparser
 import json
 import os
 import re
+import subprocess
 from pathlib import Path
 from interaction import ask
 from terminal_format import heading as _heading
-from terminal_format import status
+from terminal_format import blank_line, status
+from terminal_format import output as print
 import rclone_config
 import samba_name
 from rclone_config import _call, _save
@@ -19,6 +21,8 @@ PREPARE = "a Samba share"
 DEFAULT_RETAIN = 30
 ORDER = 20
 REMOTE_NAME = "melsankel_samba"
+RESTORE_CHOICE = "On a Samba share or NAS"
+RESTORE_PLACE = "on this share"
 
 
 def _targets(root):
@@ -27,11 +31,11 @@ def _targets(root):
 
 def _folder(data):
     """The folder of this server under the share. A connection from before it had a name keeps its old place."""
-    if "samba_folder" not in data:
+    if "folder" not in data:
         return "melSanKel_backups"
-    if not re.fullmatch(r"[a-z0-9-]+_[0-9a-f]+", str(data["samba_folder"])):
+    if not re.fullmatch(r"[a-z0-9-]+_[0-9a-f]+", str(data["folder"])):
         raise ValueError("Invalid Samba backup folder.")
-    return "melSanKel_backups/" + data["samba_folder"]
+    return "melSanKel_backups/" + data["folder"]
 
 
 def remote_path(root):
@@ -133,5 +137,33 @@ def configure(root):
     targets.pop('samba_name',None)
     if named and address:targets['samba_name']=host
     targets['samba_path']=share+('/'+subdir if subdir else '')
-    targets.setdefault('samba_folder',rules.own_folder(root))
+    targets.setdefault('folder',rules.own_folder(root))
     path.write_text(json.dumps(targets,indent=2)+'\n');path.chmod(0o600)
+
+
+def open_for_restore(last, _private):
+    """The connection for a restore on a new server."""
+    import backup_settings as rules
+
+    def check(address):
+        try:
+            rules.check_samba_share(address)
+        except ValueError as error:
+            return str(error)
+        return None
+
+    _heading('SAMBA SHARE')
+    print('  It must be in this network. The access from outside is not set up yet.')
+    blank_line()
+    address = ask('share' if last.get('share') else 'share, for example //192.168.1.10/backups', default=last.get('share'), check=check)
+    last['share'] = address
+    host, share, folder = rules.check_samba_share(address)
+    name, host = host, samba_name.find(host)
+    if not host:
+        raise ValueError(f'{name} was not found on this network. Enter the IP address of that computer instead of its name.')
+    typed = last['user'] = ask('username', default=last.get('user') or 'guest')
+    domain, _, user = typed.rpartition('\\')  # a Windows domain is rare: it can stand in front of the name
+    password = ask('password', secret=True, optional=True)
+    hidden = subprocess.run(['rclone', 'obscure', '-'], input=password + '\n', capture_output=True, text=True, check=True).stdout.strip() if password else ''
+    section = {'type': 'smb', 'host': host, 'user': user, 'pass': hidden, 'domain': domain or 'WORKGROUP'}
+    return section, share + (f'/{folder}' if folder else ''), host, ()
