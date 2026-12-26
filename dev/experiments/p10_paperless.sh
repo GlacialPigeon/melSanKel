@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 work="$(mktemp -d)"; chmod 755 "$work"; cd "$work"
-trap 'code=$?; [ $code = 0 ] || { docker compose ps -a; docker compose logs --tail 40 app samba; }; docker compose down -v >/dev/null 2>&1 || true; exit $code' EXIT
+trap 'code=$?; [ $code = 0 ] || { docker compose ps -a; docker compose logs --tail 40 app | grep -v fontTools; }; docker compose down -v >/dev/null 2>&1 || true; exit $code' EXIT
 ok() { echo "OK    $*"; }
 sudo apt-get update -q >/dev/null; sudo apt-get install -yq restic smbclient rclone fonts-dejavu-core imagemagick libreoffice-writer-nogui >/dev/null 2>&1 || sudo apt-get install -yq restic smbclient imagemagick fonts-dejavu-core >/dev/null
 PYTHONPATH="$root/src" python3 -c "
@@ -53,7 +53,10 @@ smb only-for-this-test 'cd accounting; put scan.pdf racun.pdf' ; until_documents
 sleep 3; [ -z "$(ls -A paperless/consume/accounting)" ] && ok 'and disappears from the folder' || ls -laR paperless/consume
 api 'documents/?fields=content,tags,title,owner' | jq -c '.results[0]|{title,tags,owner,content}'; api tags/ | jq -c '[.results[].name]'
 api 'documents/?query=električno' | jq -r '"INFO  found by a Slovenian word: \(.count)"'
-echo '<html><body><p>Ponudba</p></body></html>' >offer.html; if command -v soffice >/dev/null; then soffice --headless --convert-to docx offer.html >/dev/null 2>&1; smb only-for-this-test 'put offer.docx'; until_documents 2 && ok 'a Word document works'; fi
+echo 'Ponudba za popravilo strehe' >offer.txt
+if command -v soffice >/dev/null && soffice --headless --convert-to 'docx:MS Word 2007 XML' offer.txt >/dev/null 2>&1 && [ -f offer.docx ]; then
+  smb only-for-this-test 'put offer.docx'; if until_documents 2; then ok 'a Word document works'; else echo 'INFO  a Word document does not work'; fi
+else echo 'INFO  no Word document could be made here'; fi
 docker stats --no-stream --format 'INFO  memory {{.Name}} {{.MemUsage}}'
 
 export RESTIC_PASSWORD=only-for-this-test RESTIC_REPOSITORY="$work/repo" RESTIC_CACHE_DIR="$work/cache"; r() { sudo -E restic -q "$@"; }
