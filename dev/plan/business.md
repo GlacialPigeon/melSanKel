@@ -1,6 +1,6 @@
 # melSanKel: načrt za podjetja (veja `feat/business`)
 
-Stanje: 26. 12. 2026. Preizkusi P1 do P3 so uspeli (`dev/experiments/`), kode programa še ni. Veja `main` se ne spreminja, združitev je samo na izrecen ukaz lastnika.
+Stanje: 26. 12. 2026. Preizkusi P1 do P3 so uspeli (`dev/experiments/`), G2 (ponudnik Cloudflare) je napisan. Veja `main` se ne spreminja, združitev je samo na izrecen ukaz lastnika.
 
 Cilj: oseba, ki postavlja strežnike malim podjetjem, klonira repozitorij, odgovori na vprašanja in dobi delujoč strežnik z gesli, datotekami, dokumenti, kopijami računalnikov, računi za zaposlene in pravicami. Isto mora ostati uporabno doma. Raspberry Pi je podprta naprava, ni pa merilo za zasnovo.
 
@@ -218,6 +218,19 @@ Omejitve, ki jih program pove pred vklopom:
 - Obnova na čistem sistemu: najprej arhiv jedra, nato `restic`. Obnova ene aplikacije: `mlsk backup restore APP`.
 - `mlsk backup rotate-key` mora zamenjati tudi geslo shrambe.
 
+### Obnova in kopija ene storitve (B23, predlog, čaka potrditev)
+
+Zahteva lastnika: obnoviti samo eno storitev, da se novejše spremembe drugih ne prepišejo, in ločiti podatke od nastavitev.
+
+- Vsaka kopija ostane popolna. Izbira je pri obnovi: vse, ena storitev, in pri njej `Everything`, `Data only` ali `Settings only`. Arhiv je že razdeljen po mapah storitev, zato to deluje tudi iz navadne nočne kopije.
+- `sudo mlsk backup now NAME` naredi kopijo ene storitve, na primer pred posodobitvijo. Ustavi se samo ta storitev. Te kopije se štejejo posebej in ne izrinejo nočnih.
+- `sudo mlsk backup restore` brez poti vpraša: iz katere kopije, kaj in kateri del. Pred potrditvijo pokaže čas kopije in kaj se bo izgubilo.
+- Ustavi se samo ta storitev. Sedanje stanje se prej umakne na stran in se vrne samo, če obnovljena storitev ne deluje. Po uspehu ostane na voljo za `mlsk backup undo` do naslednje nočne kopije.
+- `Settings only` so `compose.yaml`, `.env` in nastavitvene datoteke. Samih vsebnikov ni treba shranjevati, ker nastanejo iz njih.
+- Podatki in nastavitve se morajo ujemati. Program zavrne delno obnovo, če se je med tem spremenila različica slike ali geslo baze, in ponudi `Everything`.
+- Posebnosti: Vaultwarden (izgubijo se vsa gesla po času kopije), NPM (po obnovi se dodajo naslovi storitev, ki jih kopija ne pozna), Pi-hole (vmes DNS ne odgovarja), Kuma (izgubi se zgodovina).
+- Za `restic` velja isto, dodatno še obnova posamezne mape ali datoteke.
+
 ## 7. Čarovnik in predaja
 
 - Novo vprašanje: `Which extras do you want?` (Nextcloud, Paperless, UrBackup, nič). Več izbir hkrati. Pozneje `mlsk extra add NAME` in `remove NAME`.
@@ -255,10 +268,10 @@ Ugotovitve (26. 12. 2026, AMD64 in ARM64, Vaultwarden 1.38.0, Nextcloud 32 in 33
 Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira na koncu, naenkrat.
 
 - [x] G1 Preizkusi P1 do P3
-- [ ] G2 Ponudnik Cloudflare in izbira ponudnika
+- [x] G2 Ponudnik Cloudflare in izbira ponudnika (`src/providers/cloudflare.py`; pravi žeton in certifikat potrdi naprava)
 - [ ] G3 Zapisi DNS, Tailscale kot možnost, novi koraki
 - [ ] G4 Posredovanje pošte
-- [ ] G5 Kopija samo sprememb, cilj SFTP
+- [ ] G5 Kopija samo sprememb, cilj SFTP, obnova ene storitve (B23)
 - [ ] G6 Neobvezne storitve v čarovniku, Paperless, skener
 - [ ] G7 Nextcloud
 - [ ] G8 UrBackup
