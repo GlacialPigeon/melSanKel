@@ -214,7 +214,8 @@ for each of them; that script skips what is finished and gets `restore` as its s
 | `MANUAL_STEP` | text | What nobody can do for the person, for `--answers` |
 | `PROVIDER` | text, optional | The only domain provider it works with |
 | `step()` | function, optional | The part of the script that is written in Python: `mlsk internal access-way ID` |
-| `removal(domain)` | function, optional | What the person deletes there after an uninstall |
+| `turn_off()` | function, optional | Stops it on this server, for `mlsk access`. Needs `removal` too |
+| `removal(domain)` | function, optional | What the person deletes there when it is not used any more |
 | `ACCOUNT` | text, optional | The account the person needs before the installation |
 | `LINK` | tuple, optional | Name, icon and address of the link on the Homepage |
 

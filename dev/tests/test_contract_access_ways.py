@@ -80,15 +80,20 @@ class Script(unittest.TestCase):
 
 
 class Command(unittest.TestCase):
-    def show(self, outside, typed):
+    def show(self, outside, typed, provider='duckdns'):
         from cli import access as command
         config, ran, out = sample_config(), [], io.StringIO()
         config['access'] = {'outside': outside}
+        if provider == 'cloudflare':
+            config['domain'] = {'name': 'example.com', 'provider': provider}
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / 'private/config.toml'
             setup_config.save(path, config)
             with patch.object(setup_config, 'config_path', lambda: path), patch.object(setup_config, 'load', lambda _p=None, _load=setup_config.load: _load(path)), \
-                    patch.object(command, '_set_up', lambda way: ran.append(way.ID)), patch('builtins.input', lambda _p='': typed.pop(0)), \
+                    patch.object(command, '_set_up', lambda way: ran.append(way.ID)), \
+                    patch.object(command, '_script', lambda name: (name, '/clone')), patch.object(command.subprocess, 'run', lambda argv, **_k: ran.append(' '.join(argv))), \
+                    patch.object(command.base, 'compose', lambda *a: ran.append(' '.join(a))), patch.object(command.base, 'env_update', lambda slug, values: ran.append(values)), \
+                    patch('builtins.input', lambda _p='': typed.pop(0)), \
                     patch.dict(os.environ, {'COLUMNS': '80', 'NO_COLOR': '1', 'LC_ALL': 'C.UTF-8'}), contextlib.redirect_stdout(out):
                 command.show()
                 return out.getvalue(), ran, access.saved(setup_config.load())
@@ -104,6 +109,14 @@ class Command(unittest.TestCase):
         self.assertIn('[1] Set up Tailscale again', text)
         self.assertEqual((ran, saved), (['tailscale'], 'tailscale'))
         self.assertEqual(self.show('none', ['2'])[1:], ([], 'none'))
+
+    def test_turning_cloudflare_off(self):
+        text, ran, saved = self.show('cloudflare,tailscale', ['2'], 'cloudflare')
+        self.assertIn('  [1] Set up Cloudflare again\n  [2] Turn off Cloudflare\n  [3] Set up Tailscale again\n  [4] Change nothing\n', text)
+        self.assertEqual(ran, ['cloudflared down', {'TUNNEL_TOKEN': ''}, 'sudo bash generate.sh /clone'], 'it stops first')
+        self.assertEqual(saved, 'tailscale')
+        self.assertIn('✓ Your services can no longer be reached through Cloudflare In Cloudflare, delete the tunnel melSanKel example.com and the records that lead to it.', ' '.join(text.split()))
+        self.assertEqual(self.show('cloudflare', ['2'], 'cloudflare')[2], 'none')
 
 
 if __name__ == '__main__':

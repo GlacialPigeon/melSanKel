@@ -36,10 +36,11 @@ if [[ "$tailscale" == 1 && "$channel" == telegram ]]; then
   msg 'A phone needs Tailscale to reach your services.'
 elif [[ "$tailscale" == 1 ]]; then
   msg 'A phone needs Tailscale to reach your services, and ntfy for the alerts.'
-elif [[ "$channel" == telegram ]]; then
-  msg 'A phone in your network reaches your services by itself.'
 else
-  msg 'A phone in your network reaches your services by itself. For the alerts it needs ntfy.'
+  reach='A phone in your network reaches your services by itself.'
+  [[ -z "$certificate" ]] || reach='A phone in your network needs the certificate and the DNS of this server.'
+  [[ "$channel" == telegram ]] || reach+=' For the alerts it needs ntfy.'
+  msg "$reach"
 fi
 msg 'Which phones do you want to connect?'
 choose '  [1] iPhone' '  [2] Android' '  [3] Both' '  [4] Not now'
@@ -63,7 +64,10 @@ checks+=('The phone has internet, over Wi-Fi or mobile data')
 if [[ -n "$certificate" ]]; then
   open_steps+=("Install the certificate from $certificate")
   checks+=('The certificate is installed and trusted')
-  [[ "$tailscale" == 1 ]] || checks+=("The DNS server of your Wi-Fi is $(cfg network.host_ip)")
+  [[ "$tailscale" == 1 ]] || checks+=("The DNS server of your Wi-Fi is $(cfg network.host_ip)"
+    '  Best: set it in your router, then turn Wi-Fi off and on'
+    '  iPhone: Settings > Wi-Fi > (i) > Configure DNS > Manual'
+    '  Android: Wi-Fi network > IP settings > Static > DNS 1')
 fi
 number=0
 for line in "${open_steps[@]}" 'Open this address:'; do printf '  %s. %s\n' "$((++number))" "$line"; done | terminal_text

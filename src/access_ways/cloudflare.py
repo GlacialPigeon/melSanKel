@@ -130,6 +130,13 @@ def wait_until_open(host, sleep=time.sleep):
     return opens(host)
 
 
+def turn_off():
+    """The container goes and the token of the tunnel is forgotten, so nothing connects again."""
+    import cli.base as base
+    base.compose(SERVICE, 'down')
+    base.env_update(SERVICE, {'TUNNEL_TOKEN': ''})
+
+
 def step():
     """The whole way: the services, the token, the tunnel, the records, and a look from outside."""
     import catalogue

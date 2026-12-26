@@ -160,15 +160,15 @@ def next_steps(cfg,start_page,bot):
     print('  Your logins are in Vaultwarden, in the folder melSanKel.')
     print('  Turn on two-step login there: Settings > Security > Two-step login')
     _heading('PHONES')
-    tailscale=access.uses(cfg,'tailscale')
+    tailscale,local=access.uses(cfg,'tailscale'),hasattr(provider_of(cfg),'ONLY_PIHOLE')
     alerts=channels.uses(channel,'ntfy')
     if tailscale:print('  A phone needs Tailscale to reach your services'+(', and ntfy for the alerts.' if alerts else '.'))
-    else:print('  A phone in your network reaches your services by itself.'+(' For the alerts it needs ntfy.' if alerts else ''))
+    else:print('  A phone in your network '+('needs the certificate and the DNS of this server.' if local else 'reaches your services by itself.')+(' For the alerts it needs ntfy.' if alerts else ''))
     _commands('bash install.sh phones')
     _heading('YOUR OWN APPS')
     print('  melSanKel starts the app and gives it an address and monitoring.')
     _commands('sudo mlsk app wizard')
-    if not hasattr(provider_of(cfg),'ONLY_PIHOLE'):  # there it is a must, and done in step 5
+    if not local:  # there it is a must, and done in step 5
         _heading('AD BLOCKING')
         print('  Pi-hole can block ads on every device at home.')
         print(f"  In your router, set the DNS server to {cfg['network']['host_ip']}.")

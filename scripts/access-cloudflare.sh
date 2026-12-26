@@ -4,7 +4,7 @@ source "${1:?}/scripts/common.sh"
 need_user
 # A restored server has the token of its tunnel already, and Cloudflare still knows the names.
 [[ "${2:-}" != restore ]] || exit 0
-if [[ ! -f "$LAB_DIR/cloudflared/compose.yaml" ]]; then  # chosen later with `mlsk access`
+if ! grep -q '"slug": "cloudflared"' "$LAB_DIR/_lab/apps.json"; then  # chosen later with `mlsk access`
   ensure_sudo
   sudo bash "$ROOT/scripts/generate.sh" "$ROOT"
 fi

@@ -122,7 +122,9 @@ class Summary(unittest.TestCase):
         self.assertIn('  Allow new Vaultwarden accounts for 15 minutes:\n\n    sudo mlsk vault signups open\n', text)
 
     def test_the_dns_of_a_local_domain_is_no_choice(self):
-        self.assertNotIn('AD BLOCKING', self.show(provider='lan')[1])
+        text = self.show(provider='lan', outside='none')[1]
+        self.assertNotIn('AD BLOCKING', text)
+        self.assertIn('A phone in your network needs the certificate and the DNS of this server. For the alerts it needs ntfy.', ' '.join(text.split()))
 
     def test_colours_do_not_move_the_columns(self):
         with patch.dict(os.environ):

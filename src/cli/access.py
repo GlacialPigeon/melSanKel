@@ -10,15 +10,37 @@ import setup_config
 import cli.registry as registry
 import cli.base as base
 
-def _set_up(way):
-    """Runs the scripts of the clone, as the installation does. They skip what is finished."""
+def _script(name):
+    """A script of the clone, as the installation runs it. (path, clone)"""
     clone=events.clone_root()
-    script=clone/'scripts/access.sh' if clone else None
+    script=clone/'scripts'/name if clone else None
     if not script or not script.is_file():
         base.abort('The folder of the installation was not found. Get it again, then run mlsk access once more:','git clone '+release.REPOSITORY)
-    code=subprocess.run(['bash',str(script),str(clone)]).returncode
+    return str(script),str(clone)
+
+def _save(config,outside):
+    config['access']={'outside':outside}
+    setup_config.save(setup_config.config_path(),config,replace=True)
+
+def _set_up(way):
+    """The scripts skip what is finished."""
+    code=subprocess.run(['bash',*_script('access.sh')]).returncode
     if code:raise SystemExit(code)
     _status('',f'Your services can be reached from outside with {way.LABEL}','success')
+
+def _add(config,way):
+    _save(config,ways.with_added(ways.saved(config),way.ID))
+    _set_up(way)
+
+def _turn_off(config,way):
+    """First it stops, then the settings and the list of services follow. What is left at the provider is deleted by the person."""
+    generate=_script('generate.sh')
+    way.turn_off()
+    _save(config,ways.without(ways.saved(config),way.ID))
+    subprocess.run(['sudo','bash',*generate],check=True)
+    _status('',f'Your services can no longer be reached through {way.LABEL}','success')
+    blank_line()
+    print(f"  In {way.LABEL}, {way.removal(config['domain']['name'])}.")
 
 def show():
     config=setup_config.load()
@@ -28,21 +50,21 @@ def show():
     if used:columns([(way.LABEL,'on') for way in used])
     else:print('  Your services work only in this network.')
     blank_line()
-    labels=[*(f'Set up {way.LABEL} again' for way in used),*(f'Add {way.LABEL}' for way in others),'Change nothing']
-    for number,label in enumerate(labels,1):
+    actions=[]  # (text, explanation, what it does)
+    for way in used:
+        actions.append((f'Set up {way.LABEL} again','',lambda way=way:_set_up(way)))
+        if hasattr(way,'turn_off'):actions.append((f'Turn off {way.LABEL}','',lambda way=way:_turn_off(config,way)))
+    actions+=[(f'Add {way.LABEL}',way.NOTE,lambda way=way:_add(config,way)) for way in others]
+    actions.append(('Change nothing','',None))
+    for number,(label,note,_) in enumerate(actions,1):
         print(f'  [{number}] {label}')
-        if len(used)<number<=len(used)+len(others):
-            for line in others[number-1-len(used)].NOTE.split('\n'):print('      '+line)
+        for line in note.splitlines():print('      '+line)
     blank_line()
-    try:selected=int(interaction.choice(tuple(str(n) for n in range(1,len(labels)+1))))
+    try:selected=int(interaction.choice(tuple(str(n) for n in range(1,len(actions)+1))))
     except EOFError:return
-    if selected==len(labels):return
-    way=[*used,*others][selected-1]
-    if way in others:
-        config['access']={'outside':ways.with_added(ways.saved(config),way.ID)}
-        setup_config.save(setup_config.config_path(),config,replace=True)
-    blank_line()
-    _set_up(way)
+    action=actions[selected-1][2]
+    if action:
+        blank_line();action()
 
 @registry.command('access-way', internal=True, setup=lambda q: q.add_argument('name'))
 def _run_access_way(a):

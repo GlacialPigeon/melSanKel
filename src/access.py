@@ -36,6 +36,10 @@ def with_added(value: str, name: str) -> str:
     return ','.join([*names, name]) if name not in names else value
 
 
+def without(value: str, name: str) -> str:
+    return ','.join(item for item in value.split(',') if item != name) or NONE
+
+
 if __name__ == '__main__':  # the line below the heading of step 8, for the Bash part
     import setup_config
     print(' '.join(way.STEP_NOTE for way in chosen(setup_config.load())))

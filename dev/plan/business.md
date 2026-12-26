@@ -36,6 +36,8 @@ Potrjene 26. 12. 2026:
 | B22 | SFTP je dodaten cilj kopij za napravo na drugi lokaciji. Dostop do te naprave uredi njen lastnik na svoji strani. melSanKel potrebuje samo naslov, vrata, uporabnika, mapo in ključ. Samba ostane za lokalno omrežje in VPN. |
 | B23 | Obnova in kopija ene storitve: kopija je vedno popolna, del (vse, podatki, nastavitve) se izbere pri obnovi (razdelek 6). |
 | B24 | Ena stvar je v eni datoteki, skupna koda ne vpraša po imenu (razdelek 7a). |
+| B25 | Lastna aplikacija (na primer Gitea) je lahko dostopna od zunaj prek domene. Lastnik to vklopi za vsako posebej in pred tem vidi opozorilo. Upravljalne strani melSanKel ostanejo zaprte (dopolni B19). |
+| B26 | Seznam oseb in pošta sta neobvezna in se lahko dodata kadarkoli po namestitvi. Pošta ima svojo skupino ukazov `mlsk mail`, sporočila gredo samo osebam s seznama. |
 
 ## 2. Vloge in pravice
 
@@ -140,7 +142,7 @@ Kako deluje: vsebnik `cloudflared` sam odpre odhodno povezavo do Cloudflare. Vho
 | ntfy | da, na izbiro | obvestila zunaj hiše ali pisarne; prijava je obvezna, teme niso javne |
 | NPM, Pi-hole, Kuma, WUD, Beszel, Mailpit, Homepage, UrBackup, SSH | nikoli | upravljanje ali brez prijave |
 
-Narejeno 26. 12. 2026: korak 8 in `mlsk access` (`src/access_ways/cloudflare.py`, `src/services/cloudflared.py`). Storitev, ki se sme objaviti, ima v svoji datoteki `FROM_OUTSIDE`. Izbira v `mlsk access` se lahko ponovi, kar ni več izbrano, se zapre. Popoln izklop še manjka. Preizkus P7 (hitri tunel brez računa) je potrdil pot do NPM, pravi naslov obiskovalca in stanje zdravja; pravi račun, žeton in zapise potrdi naprava.
+Narejeno 26. 12. 2026: korak 8 in `mlsk access` (`src/access_ways/cloudflare.py`, `src/services/cloudflared.py`). Storitev, ki se sme objaviti, ima v svoji datoteki `FROM_OUTSIDE`. Izbira v `mlsk access` se lahko ponovi, kar ni več izbrano, se zapre. Popoln izklop je v `mlsk access`. Preizkus P7 (hitri tunel brez računa) je potrdil pot do NPM, pravi naslov obiskovalca in stanje zdravja; pravi račun, žeton in zapise potrdi naprava.
 
 Zasnova:
 - `cloudflared` kaže na NPM prek HTTPS z imenom storitve kot `originServerName`. Preverjanje certifikata ostane vklopljeno, NPM ostane edini vhod.
@@ -300,21 +302,24 @@ Ugotovitve (26. 12. 2026, AMD64 in ARM64, Vaultwarden 1.38.0, Nextcloud 32 in 33
 
 ## 9. Vrstni red gradnje
 
-Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira na koncu, naenkrat.
+Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira na koncu, naenkrat, brez vmesne namestitve (potrjeno 26. 12. 2026). Zato se vsaka točka pred zaključkom preizkusi s pravimi vsebniki na GitHubu, Cloudflare pa s posnemano domeno `example.com`.
 
 - [x] G1 Preizkusi P1 do P3
 - [x] G2 Ponudnik Cloudflare in izbira ponudnika (`src/providers/cloudflare.py`; pravi žeton in certifikat potrdi naprava)
 - [x] G2a Preureditev po 7a, pred novimi storitvami
 - [x] G3 Zapisi DNS, Tailscale kot možnost, novi koraki (pravi zapisi in usmerjevalnik se potrdijo na napravi)
 - [x] G3a Povsem lokalni način z lastnim certifikatom (`src/providers/lan.py`, `src/certificate_ways/own.py`; naprave in usmerjevalnik se potrdijo na napravi)
-- [ ] G4 Posredovanje pošte
+- [ ] G3b Seznam oseb (ime, e-naslov, vloga, skupina), neobvezen
+- [ ] G4 Posredovanje pošte (`mlsk mail`)
 - [ ] G5 Kopija samo sprememb, cilj SFTP, obnova ene storitve (B23)
 - [ ] G6 Neobvezne storitve v čarovniku, Paperless, skener
 - [ ] G7 Nextcloud
 - [ ] G8 UrBackup
 - [ ] G9 Osebe, skupine, pravice, odhod
 - [x] G10 Tunnel za Vaultwarden in ntfy (B18, B19); Nextcloud in Paperless se dodata z njima (G6, G7)
-- [ ] G10a Izklop tunela, nato zasebni dostop (B20)
+- [x] G10a Izklop tunela (`mlsk access`)
+- [ ] G10b Lastna aplikacija prek Cloudflare (B25)
+- [ ] G10c Zasebni dostop (B20)
 - [ ] G11 `mlsk handover`, obnova in odstranitev z vsem vklopljenim
 - [ ] G12 Čista namestitev na Debian VM, nato Raspberry Pi; zapis v `dev/device-tests/`
 
