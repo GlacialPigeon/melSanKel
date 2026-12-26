@@ -17,8 +17,8 @@ from _sample_config import sample_config
 with tempfile.TemporaryDirectory(prefix='melsankel-policies-') as d:
     base=Path(d);apps=render(base,permissions=False,config=sample_config())
     assert len(apps)==10
-    assert len(ALWAYS)==13 and 'autokuma' in ALWAYS
-    assert {a['slug'] for a in apps}==ALWAYS-{'cloudflared','paperless','scanner'}  # only when they are chosen
+    assert len(ALWAYS)==14 and 'autokuma' in ALWAYS
+    assert {a['slug'] for a in apps}==ALWAYS-{'cloudflared','paperless','scanner','nextcloud'}  # only when they are chosen
     for app in apps:
         env=read_env(base/app['slug']/'.env')
         c=yaml.safe_load((base/app['slug']/'compose.yaml').read_text())

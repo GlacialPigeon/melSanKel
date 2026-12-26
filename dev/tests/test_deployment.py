@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory(prefix='melsankel-deployment-') as tmp:
     assert run.returncode == 0, run.stderr
     # Every .py file under src/ (sub-folders included) and the three data files are deployed.
     expected = {str(p.relative_to(root/'src')) for p in (root/'src').rglob('*.py') if '__pycache__' not in p.parts}
-    expected |= {'image_audit.json', 'supported_systems.json', 'apt_keys.json'}
+    expected |= {'image_audit.json', 'supported_systems.json', 'apt_keys.json', 'ocr_languages.json'}
     found = {str(p.relative_to(destination)) for p in destination.rglob('*') if p.is_file()}
     assert found == expected, (sorted(found ^ expected))
     check = subprocess.run([sys.executable, str(destination/'labctl.py'), '--help'],

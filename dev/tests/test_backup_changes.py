@@ -213,7 +213,7 @@ class OneDestination(Base):
         mocked = patch.object(changes, 'READ_BACK', '100%')
         mocked.start()
         self.addCleanup(mocked.stop)
-        self.assertEqual(changes.store('local').check(), ('critical', 'Local folder: a part of the saved documents is damaged'))
+        self.assertEqual(changes.store('local').check(), ('critical', 'Local folder: a part of the saved files is damaged'))
         self.assertEqual(manager.check_destinations()['local'][0], 'critical')
 
     def test_a_removed_destination_loses_its_store_too(self):

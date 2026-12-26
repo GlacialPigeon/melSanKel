@@ -12,3 +12,4 @@ Pravi vsebniki na GitHubu, AMD64 in ARM64. Vsa gesla so naključna in veljajo sa
 - `p9_sftp.sh`: kopije prek SFTP na navaden strežnik in na napravo NAS, v Debianu 13 in Ubuntuju
 - `p10_paperless.sh`: Paperless, slovenska prepoznava, mapa za skener, pomnilnik, kopija samo sprememb in obnova
 - `p11_extras.sh`: datoteke melSanKel za Paperless in skener, prijava, sken skupine, kopija sprememb in obnova
+- `p12_nextcloud.sh`: datoteke melSanKel za Nextcloud, skupne mape, neuspela in uspela nadgradnja, kopija in obnova

@@ -78,6 +78,7 @@ def start(slug,show_address=True):
     ensure_images(slug)
     if hasattr(service,'before_start'):service.before_start()
     base.network();base.compose(slug,'up','-d','--wait','--wait-timeout',str(getattr(service,'START_SECONDS',180)),'--pull','never')
+    if hasattr(service,'after_start'):service.after_start()
     _remember_intent(a,True)
     kuma.monitor(slug,True)
     if not CORE_BOOTSTRAPPING and slug not in _of_step('dns-core') and is_running('nginx-proxy-manager'):

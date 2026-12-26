@@ -72,8 +72,8 @@ def _extras(value):
 
 
 def _paperless_languages(value):
-    import extras
-    return extras.option_problem(next(module for module in extras.offered() if module.OPTION['key'] == 'paperless_languages'), value)
+    import ocr_languages
+    return ocr_languages.read(value)[1]
 
 
 SPECS = {
@@ -87,7 +87,7 @@ SPECS = {
     'domain': Spec(doc='Domain name of the provider'),
     'access': Spec('enum', 'access_ways+none', doc='Access from outside your network'),
     'extras': Spec(check=_extras, doc='Extra services with commas between them, or none'),
-    'paperless_languages': Spec(check=_paperless_languages, doc='Languages of the documents in Paperless: slv, eng, deu, hrv, ita with commas'),
+    'paperless_languages': Spec(check=_paperless_languages, doc='Languages of the documents in Paperless with commas between them, names or codes'),
     'stable_ip': Spec('enum', ('router', 'installer'), doc='Who keeps the server address'),
     'static_ip': Spec(check=_ipv4, doc='The address melSanKel sets, with stable_ip: installer (default: the current one)'),
     'channel': Spec('enum', 'notifiers+both', doc='Notification channel'),

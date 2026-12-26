@@ -83,6 +83,8 @@ def add(name):
     _set_up(config,module,answers)
     entry=base.app(module.ID)
     _status('',f'{module.LABEL} is installed: '+entry['url'].rstrip('/'),'success')
+    if hasattr(module,'installed_note'):
+        blank_line();print('  '+module.INSTALLED_TITLE);blank_line();columns(module.installed_note(base.ROOT),indent='    ')
     blank_line();print('  Save its login in Vaultwarden:');blank_line();command_block('mlsk vault sync')
 
 def _forget_copies(module):
@@ -132,7 +134,7 @@ def remove(name):
     if answer==3:
         print('  Nothing was changed.');return
     if answer==2:
-        print(f'  This cannot be undone: every document in {module.LABEL} is deleted.')
+        print(f'  This cannot be undone: every {keeps.rstrip('s')} in {module.LABEL} is deleted.')
         word=interaction.ask(f'type {module.LABEL} to continue (Enter cancels)',optional=True)
         blank_line()
         if (word or '').strip().lower()!=module.LABEL.lower():
@@ -191,10 +193,10 @@ def scanner_off():
         with backup_manager.operation_lock():_take_away(config,_scanner(),True)
     _status('','Scanners cannot save to this server any more. The documents in Paperless stay','success')
 
-def _failed(action,*arguments):
+def _failed(action,*arguments,service='paperless'):
     """One sentence instead of a trace."""
     try:action(*arguments)
-    except subprocess.CalledProcessError:base.abort('That did not work. The log says why:','mlsk logs paperless')
+    except subprocess.CalledProcessError:base.abort('That did not work. The log says why:','mlsk logs '+service)
     except RuntimeError as error:base.abort(str(error))
 
 def _setup_extra(q):
@@ -205,7 +207,7 @@ def _run_extra(a):
     if not a.action:return show()
     base.require_root()
     if not sys.stdin.isatty():base.abort('Run this in an interactive terminal:',f'sudo mlsk extra {a.action} NAME')
-    _failed(add if a.action=='add' else remove,a.name)
+    _failed(add if a.action=='add' else remove,a.name,service=(a.name or 'SERVICE').lower())
 
 def _setup_scanner(q):q.add_argument('action',nargs='?',choices=['on','off'])
 

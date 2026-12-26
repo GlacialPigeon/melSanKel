@@ -90,7 +90,7 @@ the end (a higher number) unless there is a reason.
 | `not_ready(env)` | function, optional | `(sentence, command)` when it cannot start yet, or `None` |
 | `before_start()` | function, optional | Runs before every start |
 | `EXTRA`, `EXTRA_OF` | text, optional | A service that is there only when it is chosen (`src/extras.py`): the sentence about it, or the service it belongs to |
-| `OPTION` | dict, optional | The one question of an extra: `key`, `question`, `choices` |
+| `OPTION` | dict, optional | The one question of an extra: `key`, `question`, `link_text`, `link`, `ask`, `called` and `read(text)`, which gives the value and what is wrong |
 | `KEEPS`, `SPACE_GIB` | optional | What a person loses with an extra, and the free disk space it needs |
 | `CHANGES_ONLY` | true, optional | A big folder: it goes into the backup as changes only (`src/backup_changes.py`) |
 | `START_SECONDS` | number, optional | How long a start may take (default 180) |

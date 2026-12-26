@@ -118,7 +118,7 @@ INTERFACES: dict[str, dict] = {
             "ORDER": int,              # position; the order also gives the local port numbers
             "EXTRA": str,              # optional service (src/extras.py): the sentence about it where the person chooses
             "EXTRA_OF": str,           # optional service that belongs to another one and has a command of its own
-            "OPTION": dict,            # the one question of an extra: key, question, choices ((value, label), ...)
+            "OPTION": dict,            # the one question of an extra: key, question, link_text, link, ask, called, read (text -> (value, problem))
             "SPACE_GIB": int,          # free disk space that an extra needs before it is added
             "KEEPS": str,              # what a person loses with it ("documents"), asked before it is removed
             "CHANGES_ONLY": bool,      # its folder can be big: it goes into the backup as changes only (backup_changes.py)
@@ -140,6 +140,12 @@ INTERFACES: dict[str, dict] = {
             "monitor": callable,       # (address) -> what differs from the usual monitor of Uptime Kuma
             "extra_monitors": callable,  # (host, domain) -> {file name: monitor} besides the usual one
             "not_ready": callable,     # (own .env) -> (sentence, command) when it cannot start yet, or None
+            "after_start": callable,   # () -> None; after every start with `mlsk start` and at the installation; skips what is done
+            "people_changed": callable,  # (root) -> None; the list of people was saved (`mlsk people`)
+            "installed_note": callable,  # (root) -> [(name, text)] below INSTALLED_TITLE after `mlsk extra add`
+            "INSTALLED_TITLE": str,
+            "EXTRA_ORDER": int,        # position in the question of the extras, default is ORDER
+            "watch": callable,         # (root, now, Reading) -> readings of its own for `mlsk watch`; the group is in watch.TEXT
             "before_start": callable,  # () -> None; runs before every start
             "STOP_FIRST": bool,        # stops before the others during a backup or restore
         },

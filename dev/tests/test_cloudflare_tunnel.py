@@ -104,7 +104,7 @@ class Tunnel(unittest.TestCase):
     def test_only_what_may_be_open_is_offered(self):
         text, *_ = self.run_step(Cloudflare(), ['1'], opens=(True,), apps=APPS[:2])
         self.assertIn('  [1] Vaultwarden\n  [2] Pause installation\n', text)
-        self.assertEqual({m.ID for m in plugins.load('services') if hasattr(m, 'FROM_OUTSIDE')}, {'vaultwarden', 'ntfy', 'paperless'}, 'nothing that manages the server')
+        self.assertEqual({m.ID for m in plugins.load('services') if hasattr(m, 'FROM_OUTSIDE')}, {'vaultwarden', 'ntfy', 'paperless', 'nextcloud'}, 'nothing that manages the server')
 
     def test_an_application_of_the_user(self):
         own = [{'slug': 'gitea', 'name': 'Gitea', 'hostname': 'git.example.com', 'deployment': 'deployed'},

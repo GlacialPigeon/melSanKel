@@ -167,7 +167,7 @@ class Store:
             return 'ok', ''
         reason = self.reason(result.stderr)
         damaged = any(word in result.stderr.lower() for word in ('pack ', 'damaged', 'does not match', 'contains errors', 'repository contains'))
-        return ('critical', f'{self.label}: a part of the saved documents is damaged') if damaged else ('warning', f'{self.label}: {reason}')
+        return ('critical', f'{self.label}: a part of the saved files is damaged') if damaged else ('warning', f'{self.label}: {reason}')
 
     def size(self, copy_id: str) -> int:
         return int(json.loads(self.call('stats', '--json', '--mode', 'restore-size', copy_id)).get('total_size', 0))
@@ -175,7 +175,7 @@ class Store:
     def fetch(self, copy_id: str, target: Path) -> None:
         target.mkdir(mode=0o700, parents=True, exist_ok=True)
         if shutil.disk_usage(target).free < self.size(copy_id) * 1.05 + 1024 ** 3:
-            raise RuntimeError('There is not enough free space on this server for the documents of the backup')
+            raise RuntimeError('There is not enough free space on this server for the files of the backup')
         self.call('restore', copy_id, '--quiet', '--target', str(target))
 
 

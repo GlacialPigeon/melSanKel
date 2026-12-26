@@ -22,10 +22,16 @@ def _refresh_mail():
     import cli.mail as mail
     mail.refresh()
 
-def _refresh_scanner():
-    """A new group gets its folder for scans."""
+def _refresh_services():
+    """A new group gets its folders in the services that have them. The list itself is saved already."""
     import plugins
-    plugins.get('services','scanner').group_folders(base.ROOT)
+    try:installed={app['slug'] for app in base.apps()}
+    except OSError:installed=set()
+    for module in plugins.load('services'):
+        if module.ID in installed and hasattr(module,'people_changed'):
+            try:
+                with base.no_line(f'Changing {module.LABEL}'):module.people_changed(base.ROOT)
+            except (OSError,RuntimeError,ValueError) as error:_status('',f'{module.LABEL} does not have the new groups yet: {error}','warning')
 
 def _save(data,done):
     """Saves and says so, or says why not. True when it was saved."""
@@ -34,7 +40,7 @@ def _save(data,done):
         for found in problems.found:
             _status('',found+('. Make somebody else the owner first' if found=='The list needs an owner' else ''),'error')
         return False
-    _refresh_mail();_refresh_scanner()
+    _refresh_mail();_refresh_services()
     _status('',done,'success')
     return True
 
@@ -180,7 +186,7 @@ def edit():
                 for found in problems.found:_status('',found,'error')
                 if _menu('Correct it','Leave the list as it was')==0:continue
                 return
-            people.save(base.ROOT,data);_refresh_mail()
+            people.save(base.ROOT,data);_refresh_mail();_refresh_services()
             n=len(data['people'])
             _status('','1 person is on the list' if n==1 else f'{n} people are on the list','success')
             return

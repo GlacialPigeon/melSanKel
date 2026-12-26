@@ -100,7 +100,7 @@ def run_wizard(answers, *, system='netplan', memory=4 * 1024**3, storage=('/opt/
     return cfg, flat(text), asked.call_count
 
 
-cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '3', '2', '1'])
+cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '3', '3', '1'])
 assert asked == 7, 'only the provider, the domain, the access from outside, the address, the notification channel, the extras and the service versions are asked'
 assert cfg['images']['mode'] == 'verified' and 'Versions Verified versions' in text and 'Verified versions (recommended)' not in text.split('SUMMARY')[1]
 assert 'Which versions of the services do you want to install?' in text and 'You cannot change this choice later' in text
@@ -121,7 +121,7 @@ assert 'Server address 192.0.2.20, reserved in the router' in text
 ready_list = text.split('HAVE READY')[1]
 for part in ('Your DuckDNS and Tailscale accounts', 'the settings of your router', 'The Telegram app', 'Vaultwarden master password and the recovery key', 'A Samba share'):
     assert part in ready_list, part
-cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '2', '', '2', '1', '1 2', '2'])
+cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '2', '', '2', '2', 'Slovenian, english', '2'])
 assert cfg['extras'] == {'services': 'paperless', 'paperless_languages': 'slv,eng'} and 'Extras Paperless' in text
 assert 'Do you want any extras? You can add them later with: mlsk extra' in text and 'In which languages are your documents?' in text
 assert cfg['network']['stable_ip'] == 'installer' and cfg['notifications']['channel'] == 'telegram' and cfg['images']['mode'] == 'latest'
@@ -129,10 +129,10 @@ ready_list = text.split('HAVE READY')[1]
 assert 'The Telegram app' in ready_list and 'settings of your router' not in ready_list and 'ntfy' not in ready_list
 assert 'Server address 192.0.2.20, set on this server' in text
 # Without a supported network system the question is not asked: only the router reservation is possible.
-cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '2', '1'], system='')
+cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '3', '1'], system='')
 assert asked == 6 and cfg['network']['stable_ip'] == 'router' and 'melSanKel cannot set it, so it has to be reserved in your router' in text
 # Memory (17.4) and disks (16.2) are repeated where the owner confirms.
-cfg, text, _ = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1', '2', '1'], memory=int(1.5 * 1024**3))
+cfg, text, _ = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1', '3', '1'], memory=int(1.5 * 1024**3))
 assert 'at least 2 GiB is recommended' in text.split('SUMMARY')[1]
 try:
     run_wizard(['2', 'mylab.duckdns.org', '1'], memory=512 * 1024**2)
@@ -143,9 +143,9 @@ else:
 small = ('/mnt/melsankel/melSanKel', {'mountpoint': '/mnt/melsankel', 'fstype': 'pending', 'prepare_action': 'format',
                                       'format_device': '/dev/disk/by-id/usb-test-part1', 'expected_device': '/dev/sda1',
                                       'expected_fstype': 'vfat', 'expected_uuid': 'B4A0-4B25', 'expected_size': 32 * 1000**3})
-cfg, text, _ = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1', '2', '1'], storage=small)
+cfg, text, _ = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1', '3', '1'], storage=small)
 # No domain provider: a short name is enough, no account is asked for, and the router is needed for the DNS.
-cfg, lan_text, asked = run_wizard(['3', 'Office', '2', '2', '', '1', '2', '1'])
+cfg, lan_text, asked = run_wizard(['3', 'Office', '2', '2', '', '1', '3', '1'])
 assert cfg['domain'] == {'name': 'office.home.arpa', 'provider': 'lan'} and cfg['access'] == {'outside': 'none'}, cfg
 assert 'Choose a short name for this server, for example office. Your services get addresses such as vault.office.home.arpa.' in lan_text
 assert 'account' not in lan_text.split('SUMMARY')[1].split('Vaultwarden')[0] and 'Access to the settings of your router' in lan_text, lan_text

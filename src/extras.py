@@ -14,7 +14,7 @@ def modules() -> list:
 
 def offered() -> list:
     """Those that a person chooses in a list. One with EXTRA_OF has a command of its own."""
-    return [module for module in modules() if hasattr(module, 'EXTRA')]
+    return sorted((module for module in modules() if hasattr(module, 'EXTRA')), key=lambda module: getattr(module, 'EXTRA_ORDER', module.ORDER))
 
 
 def saved(config) -> dict:
@@ -37,9 +37,13 @@ def without(config, *names) -> dict:
 
 
 def option_problem(module, value) -> str | None:
-    known = [name for name, _ in module.OPTION['choices']]
-    names = value.split(',') if isinstance(value, str) else ['']
-    return None if len(names) == len(set(names)) and set(names) <= set(known) else 'one or more of ' + ', '.join(known) + ' with commas between them is expected.'
+    """What is wrong with a saved or prepared answer; it has to be in the form that `read` makes."""
+    found, wrong = module.OPTION['read'](value if isinstance(value, str) else '')
+    return wrong
+
+
+def option_value(module, text: str) -> str:
+    return module.OPTION['read'](text)[0]
 
 
 def problem(config) -> str | None:
@@ -59,16 +63,15 @@ def problem(config) -> str | None:
 def ask_option(module) -> dict:
     """The one question of a service, as {key: value}."""
     import interaction
-    from terminal_format import blank_line
+    from terminal_format import blank_line, command_block
     from terminal_format import output as print
     if not hasattr(module, 'OPTION'):
         return {}
     option = module.OPTION
     print('  ' + option['question'])
-    print('  You can enter more numbers, for example 1 2.')
+    print('  ' + option['link_text'])
     blank_line()
-    for number, (_, label) in enumerate(option['choices'], 1):
-        print(f'  [{number}] {label}')
+    command_block(option['link'], indent='  ')
     blank_line()
-    picked = interaction.choices([str(number) for number in range(1, len(option['choices']) + 1)])
-    return {option['key']: ','.join(option['choices'][int(number) - 1][0] for number in picked)}
+    typed = interaction.ask(option['ask'], called=option['called'], check=lambda text: option['read'](text)[1])
+    return {option['key']: option['read'](typed)[0]}

@@ -40,11 +40,12 @@ def _read(prompt, secret=False):
     return value
 
 
-def ask(what, *, default=None, secret=False, optional=False, check=None, strip=True, key=None):
+def ask(what, *, default=None, secret=False, optional=False, check=None, strip=True, key=None, called=None):
     """Ask for one value in the shared form and return it.
 
     `check(value)` returns None when the value is acceptable, otherwise a short
     statement of what was checked. Secrets are read hidden and never echoed.
+    `called`: what a wrong answer is called, when the question is longer than that.
     End of input raises EOFError, which callers treat as a pause.
 
     `key` names the question for prepared answers (answers.py): a value given there is used without
@@ -77,11 +78,11 @@ def ask(what, *, default=None, secret=False, optional=False, check=None, strip=T
         if not value and default not in (None, ''):
             value = str(default)
         if not value and not optional:
-            reject(what, 'a value is required.')
+            reject(called or what, 'a value is required.')
             continue
         reason = check(value) if (check and value) else None
         if reason:
-            reject(what, reason)
+            reject(called or what, reason)
             continue
         if key and not secret:
             import answers

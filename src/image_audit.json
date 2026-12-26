@@ -232,5 +232,63 @@
     ],
     "verified": true,
     "note": "Read from the registry on 2026-12-26."
+  },
+  {
+    "service": "nextcloud/app",
+    "repository": "nextcloud",
+    "tag": "35.0.4",
+    "digest": "sha256:8c1f902eaa3790823facb734357a6697d606ef483a19a9db2b4999635085cfe1",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-12-26."
+  },
+  {
+    "service": "nextcloud/cron",
+    "repository": "nextcloud",
+    "tag": "35.0.4",
+    "digest": "sha256:8c1f902eaa3790823facb734357a6697d606ef483a19a9db2b4999635085cfe1",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-12-26."
+  },
+  {
+    "service": "nextcloud/db",
+    "repository": "postgres",
+    "tag": "18",
+    "digest": "sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc",
+    "platforms": [
+      "linux/386",
+      "linux/amd64",
+      "linux/arm",
+      "linux/arm64",
+      "linux/ppc64le",
+      "linux/riscv64",
+      "linux/s390x"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-12-26."
+  },
+  {
+    "service": "nextcloud/redis",
+    "repository": "redis",
+    "tag": "8.12.2",
+    "digest": "sha256:1a83f8503a70bf0197c8a1dbf96a12ade5954714e9170955cc6e9159431b7a71",
+    "platforms": [
+      "linux/386",
+      "linux/amd64",
+      "linux/arm",
+      "linux/arm64",
+      "linux/ppc64le",
+      "linux/riscv64",
+      "linux/s390x"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-12-26."
   }
 ]

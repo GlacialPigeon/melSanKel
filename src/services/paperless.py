@@ -3,6 +3,7 @@ import subprocess
 
 import catalogue as c
 import core_images
+import ocr_languages
 
 ID = 'paperless'
 LABEL = 'Paperless'
@@ -10,7 +11,8 @@ ORDER = 120
 CHANGELOG = 'https://github.com/paperless-ngx/paperless-ngx/releases'
 EXTRA = 'Keeps your documents and finds text in them, also in scans.\nIt needs about 1 GB of memory and 6 GB of disk space.'
 OPTION = {'key': 'paperless_languages', 'question': 'In which languages are your documents?',
-          'choices': (('slv', 'Slovenian'), ('eng', 'English'), ('deu', 'German'), ('hrv', 'Croatian'), ('ita', 'Italian'))}
+          'link_text': 'All languages are listed here:', 'link': ocr_languages.PAGE,
+          'ask': 'Languages, for example Slovenian, English', 'called': 'Languages', 'read': ocr_languages.read}
 HOMEPAGE = ('Files & documents', 'paperless-ngx', 'Documents', 20)
 CREDENTIALS = ('PAPERLESS_ADMIN_USER', 'PAPERLESS_ADMIN_PASSWORD', None)
 MAIL_SENDER = 'PAPERLESS_EMAIL_FROM'
@@ -21,7 +23,7 @@ START_SECONDS = 600  # the first start prepares the database; a small device nee
 SPACE_GIB = 8  # its programs take almost 6
 CHANGES_ONLY = True  # its documents go into the backup as changes only (backup_changes.py)
 KEEPS = 'documents'  # what a person loses with it
-INCLUDED = ('eng', 'deu', 'ita')  # the image has these; the others are fetched once and stay on the server
+INCLUDED = ('eng', 'deu', 'fra', 'ita', 'spa')  # the image has these; the others are fetched once and stay on the server
 TESSDATA = '/usr/share/tesseract-ocr/5/tessdata/'
 
 
@@ -68,6 +70,25 @@ def build(shared):
     a.add('tika', 'apache/tika', net=False)['labels']['wud.tag.include'] = r'^3\.\d+\.\d+\.\d+$$'
 
 
+SCAN_WAITS = 3600
+
+
+def watch(root, now, Reading):
+    """A scan leaves its folder a few seconds after it arrived. One that stays was not taken."""
+    waiting = []
+    for path in (root / ID / 'consume').rglob('*'):
+        try:
+            if path.is_file() and not path.name.startswith('.') and now - path.stat().st_ctime > SCAN_WAITS:
+                waiting.append(path.name)
+        except OSError:
+            continue  # taken at this moment
+    if not waiting:
+        return [Reading('scans', 'scans', 'Scans', 'ok', 'no scan is waiting')]
+    waiting.sort()
+    more = f' and {len(waiting) - 1} more' if len(waiting) > 1 else ''
+    return [Reading('scans', 'scans', 'Scans', 'warning', f'Paperless has not taken {waiting[0]}{more} for an hour.', advice='Look at: mlsk logs paperless')]
+
+
 def before_start():
     """The files for the text recognition of the chosen languages, once. Paperless itself would fetch them again for every new container,
     and then it does not start without the internet."""
@@ -79,7 +100,7 @@ def before_start():
     missing = [name for name in wanted if not (folder / 'languages' / f'{name}.traineddata').is_file()]
     if not missing:
         return
-    packages = ' '.join('tesseract-ocr-' + name for name in missing)
+    packages = ' '.join('tesseract-ocr-' + name.replace('_', '-') for name in missing)
     files = ' '.join(f'{TESSDATA}{name}.traineddata' for name in missing)
     with base.one_line('Downloading the languages of your documents', 'Downloaded the languages of your documents'):
         done = subprocess.run(['docker', 'run', '--rm', '--entrypoint', 'sh', '-v', f'{folder}/languages:/out', app['image'], '-c',

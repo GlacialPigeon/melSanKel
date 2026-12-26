@@ -56,11 +56,15 @@ def sizes(inventory: dict, groups: list[dict], directory) -> dict[str, int]:
     return result
 
 
+def new_stamp():
+    return dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+
+
 class Session:
     def __init__(self, root_dir=None, destination=None, inspect=True, recipient_key=None, only=None):
         self.root_dir = Path(root_dir) if root_dir else manager.root()
         self.directory = Path(destination) if destination else manager.staging_directory()
-        self.stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+        self.stamp = new_stamp()
         self.dest = self.directory / f"melsankel-{self.stamp}-{'service-' + only if only else 'full'}.tar.gz.age"
         self.tmp = self.dest.with_name('.' + self.dest.name + '.partial')
         if self.dest.exists() or self.tmp.exists():

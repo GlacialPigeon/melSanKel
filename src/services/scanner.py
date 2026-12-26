@@ -34,6 +34,10 @@ def build(shared):
     a.file('password', password, 0o600)
 
 
+def people_changed(root):
+    group_folders(root)
+
+
 def group_folders(root):
     """A folder for every group of `mlsk people`, so that the documents of a department get its name as a tag. Folders are only added."""
     import people

@@ -954,7 +954,7 @@ def _extras_choice() -> dict:
             key = module.OPTION["key"]
             value = answers.lookup(key)
             blank_line()
-            result.update({key: value} if value is not None else extras.ask_option(module))
+            result.update({key: extras.option_value(module, value)} if value is not None else extras.ask_option(module))
             answers.record(key, result[key])
     return result
 

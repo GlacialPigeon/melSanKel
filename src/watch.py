@@ -25,6 +25,7 @@ from pathlib import Path
 import certificates
 import channels
 import mail_relay
+import plugins
 import raspberry_pi
 import watch_settings
 from terminal_format import format_age, format_time
@@ -70,6 +71,7 @@ TEXT = {
     'smart': ('A disk reports first errors', 'A disk is failing', 'The disk reports no errors any more'),
     'wud': ("What's Up Docker was updated", "What's Up Docker was updated", ''),
     'mail': ('Mail could not be sent', 'Mail could not be sent', 'No new mail errors'),
+    'scans': ('A scan is waiting', 'A scan is waiting', 'No scan is waiting any more'),
     'apps': ('An application is not healthy', 'An application is not healthy', 'Applications are healthy again'),
 }
 
@@ -909,8 +911,14 @@ def check_mail(ctx):
     return [Reading('mail', 'mail', 'Mail', 'ok', 'no mail was refused in the last hour', lines=('no mail was refused',))]
 
 
+def check_services(ctx):
+    """What only one service can go wrong with (`watch` in its file)."""
+    installed = {entry['slug'] for entry in json.loads(ctx.host.read(ctx.host.root / '_lab/apps.json') or '[]')}
+    return [reading for module in plugins.load('services') if hasattr(module, 'watch') and module.ID in installed for reading in module.watch(ctx.host.root, ctx.now, Reading)]
+
+
 CHECKS = (check_disk_and_inodes, check_temperature, check_memory, check_limits, check_units, check_restarts, check_io_errors,
-          check_backup, check_backup_copies, check_release, check_certificate, check_time, check_reboot, check_tailscale, check_address, check_tailscale_key, check_split_dns, check_sleep, check_ntfy, check_signups, check_smart, check_wud_update, check_mail, check_apps)
+          check_backup, check_backup_copies, check_release, check_certificate, check_time, check_reboot, check_tailscale, check_address, check_tailscale_key, check_split_dns, check_sleep, check_ntfy, check_signups, check_smart, check_wud_update, check_mail, check_services, check_apps)
 
 
 def collect(ctx):

@@ -19,7 +19,7 @@ class LabSources(unittest.TestCase):
         base = Path(self.temp.name)
         self.clone, self.dest = base / 'clone', base / '_lab'
         (self.clone / 'src/backup_targets').mkdir(parents=True)
-        for name in ('image_audit.json', 'supported_systems.json', 'apt_keys.json'):
+        for name in ('image_audit.json', 'supported_systems.json', 'apt_keys.json', 'ocr_languages.json'):
             (self.clone / 'src' / name).write_text('{}')
         (self.clone / 'src/labctl.py').write_text('x = 1\n')
         (self.clone / 'src/backup_targets/samba.py').write_text('ID = "samba"\n')

@@ -40,9 +40,15 @@ class Choice(unittest.TestCase):
         self.assertEqual((extras.chosen({'extras': both}), extras.problem(config(both))), (['paperless', 'scanner'], None))
         self.assertEqual(extras.without(config(both), 'scanner', 'paperless'), {'services': 'none', 'paperless_languages': 'slv'}, 'the answer waits for the next time')
 
+    def test_languages_as_a_person_types_them(self):
+        import ocr_languages
+        for typed, codes in (('Slovenian, English', 'slv,eng'), ('slv,ENG', 'slv,eng'), ('greek', 'ell'), ('Serbian Latin', 'srp_latn'), ('chi_sim', 'chi_sim'), ('Dutch', 'nld'), ('German, deu', 'deu')):
+            self.assertEqual(ocr_languages.read(typed), (codes, None))
+        self.assertIsNotNone(ocr_languages.read(' , ')[1])
+
     def test_what_is_wrong(self):
         for wrong in ({'services': 'other'}, {'services': 'paperless'}, {'services': 'scanner'}, {'services': 'paperless,paperless', 'paperless_languages': 'slv'},
-                      {'services': 'paperless', 'paperless_languages': 'xyz'}, {'services': 'paperless', 'paperless_languages': 'slv,slv'}):
+                      {'services': 'paperless', 'paperless_languages': 'xyz'}, {'services': 'paperless', 'paperless_languages': ''}):
             self.assertIsNotNone(extras.problem(config(wrong)), wrong)
             with self.assertRaises(ValueError):
                 setup_config.validate(config(wrong))
@@ -150,9 +156,11 @@ class Installed(unittest.TestCase):
 
     def test_adding(self):
         (self.root / 'mailpit/.env').write_text('MP_SMTP_RELAY_HOST="smtp.example.com"\nMP_SMTP_RELAY_PORT="587"\nMP_SMTP_RELAY_USERNAME="u"\nMAIL_SENDER="office@example.com"\n')
-        text, error = self.go(command.add, 'paperless', typed=['1 2'])
+        text, error = self.go(command.add, 'paperless', typed=['Slovenan', 'Klingon', 'Tagalog', 'Slovenian, english'])
         self.assertIsNone(error, text)
-        self.assertIn('  In which languages are your documents?\n  You can enter more numbers, for example 1 2.\n\n  [1] Slovenian\n  [2] English\n  [3] German\n  [4] Croatian\n  [5] Italian\n', text)
+        self.assertIn('  In which languages are your documents?\n  All languages are listed here:\n\n  https://tesseract-ocr.github.io/tessdoc/Data-Files-in-different-versions.html\n', text)
+        for line in ('Languages: Slovenan is not known. Did you mean Slovenian?', 'Languages: Klingon is not on the list.', 'Languages: Tagalog cannot be used in Paperless.'):
+            self.assertIn(line, text)
         self.assertIn(f'✓ Paperless is installed: https://paperless.{catalogue.DOMAIN}\n\n  Save its login in Vaultwarden:\n\n    mlsk vault sync\n', text)
         self.assertEqual(setup_config.load(self.file)['extras'], ON)
         self.assertEqual(self.calls, [('start', 'paperless')])
@@ -161,7 +169,7 @@ class Installed(unittest.TestCase):
 
     def test_a_start_that_fails_takes_the_choice_back(self):
         self.broken = True
-        text, error = self.go(command.add, 'paperless', typed=['1'])
+        text, error = self.go(command.add, 'paperless', typed=['slv'])
         self.assertEqual((error, extras.chosen(setup_config.load(self.file))), (1, []))
         self.assertIn('It did not start', text)
 
@@ -172,7 +180,7 @@ class Installed(unittest.TestCase):
         self.assertIn('Paperless needs 8 GB of free disk space', text)
 
     def test_an_unknown_name(self):
-        self.assertIn("There is no extra 'other'. The extras are: paperless", self.go(command.add, 'other')[0])
+        self.assertIn("There is no extra 'other'. The extras are: nextcloud, paperless", self.go(command.add, 'other')[0])
 
     def test_removing_and_keeping_the_documents(self):
         self.render({**ON, 'services': 'paperless,scanner'})

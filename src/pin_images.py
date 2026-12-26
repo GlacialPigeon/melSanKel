@@ -46,6 +46,10 @@ CORE = (
     ('paperless/gotenberg', 'gotenberg/gotenberg', '8.38'),
     ('paperless/tika', 'apache/tika', '3.3.1.0'),
     ('scanner/app', 'crazymax/samba', 'latest'),
+    ('nextcloud/app', 'nextcloud', '35'),
+    ('nextcloud/cron', 'nextcloud', '35'),
+    ('nextcloud/db', 'postgres', '18'),
+    ('nextcloud/redis', 'redis', '8'),
 )
 VERSION = re.compile(r'v?(\d+)\.(\d+)\.(\d+)')
 ACCEPT = ', '.join((

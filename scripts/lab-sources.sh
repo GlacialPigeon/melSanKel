@@ -9,7 +9,7 @@
 lab_install_sources() {
   local clone="${1:?}" dest="${2:?}" source rel name
   shift 2
-  for name in image_audit.json supported_systems.json apt_keys.json; do
+  for name in image_audit.json supported_systems.json apt_keys.json ocr_languages.json; do
     [[ -f "$clone/src/$name" ]] || { die "Missing source file: $clone/src/$name"; }
     "$@" install -m 0644 "$clone/src/$name" "$dest/$name"
   done
