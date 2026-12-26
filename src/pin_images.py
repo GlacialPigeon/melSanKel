@@ -38,6 +38,7 @@ CORE = (
     ('beszel/app', 'henrygd/beszel', 'latest'),
     ('beszel/agent', 'henrygd/beszel-agent', 'latest'),
     ('homepage/app', 'ghcr.io/gethomepage/homepage', 'latest'),
+    ('cloudflared/app', 'cloudflare/cloudflared', 'latest'),
 )
 VERSION = re.compile(r'v?(\d+)\.(\d+)\.(\d+)')
 ACCEPT = ', '.join((
