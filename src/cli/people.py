@@ -22,6 +22,11 @@ def _refresh_mail():
     import cli.mail as mail
     mail.refresh()
 
+def _refresh_scanner():
+    """A new group gets its folder for scans."""
+    import plugins
+    plugins.get('services','scanner').group_folders(base.ROOT)
+
 def _save(data,done):
     """Saves and says so, or says why not. True when it was saved."""
     try:people.save(base.ROOT,data)
@@ -29,7 +34,7 @@ def _save(data,done):
         for found in problems.found:
             _status('',found+('. Make somebody else the owner first' if found=='The list needs an owner' else ''),'error')
         return False
-    _refresh_mail()
+    _refresh_mail();_refresh_scanner()
     _status('',done,'success')
     return True
 

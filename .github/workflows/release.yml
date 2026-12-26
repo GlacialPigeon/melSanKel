@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install the tools the tests use
-        run: sudo apt-get update && sudo apt-get install -y python3-yaml age rclone
+        run: sudo apt-get update && sudo apt-get install -y python3-yaml age rclone restic
       - name: The tag is the version of the code
         run: |
           python3 - <<'PY'

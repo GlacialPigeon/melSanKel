@@ -28,13 +28,16 @@ import backup_archive
 import backup_groups
 import backup_inventory
 import backup_manager as manager
+import extras
 from backup_estimate import label, size_text
 from terminal_format import Progress
 
 
 def _user_apps(root_dir: Path) -> set[str]:
     apps = json.loads((root_dir / '_lab/apps.json').read_text())
-    return {entry['slug'] for entry in apps if app_registry.is_user_app(entry)}
+    # An extra service stops on its own too, so the core is not away for it.
+    optional = {module.ID for module in extras.modules()}
+    return {entry['slug'] for entry in apps if app_registry.is_user_app(entry) or entry['slug'] in optional}
 
 
 def sizes(inventory: dict, groups: list[dict], directory) -> dict[str, int]:
@@ -65,6 +68,7 @@ class Session:
         self.recipient_key = recipient_key
         self.inventory = manager.plan_inventory(self.root_dir, inspect=inspect, only=only)
         self.only = only
+        self.changes = None  # backup_changes.Run, when there are big services and destinations for them
         self.groups = backup_groups.plan_groups(self.inventory, _user_apps(self.root_dir) if self.inventory.get('apps') else set())
         known = app_registry.names(self.root_dir)
         self.sizes = sizes(self.inventory, self.groups, self.directory)
@@ -109,6 +113,8 @@ class Session:
         with Progress('Copying ' + what) as progress:
             self._writer().add_part(name, files, selected)
             progress.done(True, 'Copied ' + what)
+        if self.changes:
+            self.changes.finish(group['slugs'])
         self.done.append(name)
         return {'name': name, 'files': len(files), 'size': group['size']}
 

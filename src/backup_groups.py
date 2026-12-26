@@ -24,7 +24,7 @@ def _users(root: dict) -> set[str]:
 
 
 def plan_groups(inventory: dict, user_apps) -> list[dict]:
-    """[{name, core, slugs, roots}] in the order they are backed up. `user_apps` are the slugs that are not core.
+    """[{name, core, slugs, roots}] in the order they are backed up. `user_apps` are the slugs that stop on their own, not with the core.
 
     A group of one user application is named `app:SLUG`; several that share data `app:A+B`.
     """

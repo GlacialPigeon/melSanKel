@@ -74,10 +74,10 @@ def start(slug,show_address=True):
     if waits:base.abort(*waits)
     if shutil.disk_usage(base.ROOT).free<2*1024**3:raise SystemExit('Less than 2 GiB available: free space first.')
     pin_restored_images(slug)
-    if hasattr(service,'before_start'):service.before_start()
     # Pull only active-profile images that are absent locally; never refresh a tag.
     ensure_images(slug)
-    base.network();base.compose(slug,'up','-d','--wait','--wait-timeout','180','--pull','never')
+    if hasattr(service,'before_start'):service.before_start()
+    base.network();base.compose(slug,'up','-d','--wait','--wait-timeout',str(getattr(service,'START_SECONDS',180)),'--pull','never')
     _remember_intent(a,True)
     kuma.monitor(slug,True)
     if not CORE_BOOTSTRAPPING and slug not in _of_step('dns-core') and is_running('nginx-proxy-manager'):

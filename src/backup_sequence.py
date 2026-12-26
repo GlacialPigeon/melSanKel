@@ -34,6 +34,8 @@ def copy_groups(host, session, running: dict, down: dict, *, first=()):
     for group in session.groups:
         blank_line()
         members = {slug: running[slug] for slug in group['slugs'] if slug in running}
+        if getattr(session, 'changes', None):
+            session.changes.ahead(group['slugs'])
         started = time.monotonic()
         if members:
             down.update(members)

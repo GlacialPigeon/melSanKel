@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 import app_registry
+import backup_changes
 import backup_manager as manager
 import backup_restore as full
 import backup_session
@@ -23,7 +24,7 @@ import restore_extra
 import restore_images
 from catalogue import read_env
 from interaction import choice
-from terminal_format import blank_line, command_block, heading, status
+from terminal_format import Progress, blank_line, command_block, heading, status
 from terminal_format import output as print
 
 NAME_RE = re.compile(r'^melsankel-(\d{8}T\d{6}Z)-service-([a-z0-9][a-z0-9-]*)\.tar\.gz\.age$')
@@ -165,7 +166,7 @@ def _start(host, slug):
         after(host)
 
 
-def replace(host, manifest, content, slug, name, part, when):
+def replace(host, manifest, content, slug, name, part, when, documents=None):
     """Stop the service, put the chosen part in place, start it. When it does not run, everything is as it was."""
     root, stamp = manager.root(), time.strftime('%Y%m%dT%H%M%S')
     folder, images = root / slug, manifest['inventory'].get('images') or {}
@@ -177,6 +178,10 @@ def replace(host, manifest, content, slug, name, part, when):
     try:
         _move(folder, aside / 'files', wanted)
         full._put(content, {'files': selection(manifest, slug, part)}, {'archive': slug}, folder)
+        if documents:
+            for child in list(folder.iterdir()):
+                shutil.rmtree(child) if child.is_dir() and not child.is_symlink() else child.unlink()
+            _move(documents, folder, lambda _name, _directory: True)
         if part != SETTINGS and slug in restore_extra.roots_of(manifest) and app_registry.is_user_app(_entry(slug)):
             host.create(slug)
             restore_extra.put_back(manifest, content, slug, app_registry.project_name(slug), full._put, aside / 'extra', stamp, set(), changed)
@@ -238,6 +243,8 @@ def restore(host, archive=None, *, ask_key=None):
     name = dict(listed).get(slug)
     if not name:
         raise RuntimeError(f'{slug} is not installed on this server, so it cannot be restored alone')
+    if not archive and backup_changes.services([slug]):
+        return _restore_from_store(host, slug, name)
     archive = archive or _choose_backup(slug)
     manager.verify_checksum(archive)
     staging = manager.root() / '_lab/staging' / ('service-' + time.strftime('%Y%m%dT%H%M%S'))
@@ -251,7 +258,14 @@ def restore(host, archive=None, *, ask_key=None):
         if slug not in manifest['inventory'].get('apps', []) or slug not in manifest['files']:
             raise RuntimeError(f'This backup does not hold {name}')
         blank_line()
-        available, part = parts_of(manifest, slug), EVERYTHING
+        documents = None
+        if slug in manifest['inventory'].get('changes', []):
+            missing = backup_changes.fetch_for(manifest, content, backup_changes.stamp_of(archive.name), archive.parent, staging / 'changes')
+            if missing:
+                raise RuntimeError(f'The {backup_changes.names()[slug][1]} of {name} for this backup were not found' + (f': {missing[slug]}' if missing[slug] else ''))
+            documents = staging / 'changes' / slug
+            blank_line()
+        available, part = (EVERYTHING,) if documents else parts_of(manifest, slug), EVERYTHING
         if len(available) > 1:
             print('  Which part?')
             part = available[_menu(['Everything of this service', 'Only its data', 'Only its settings'])]
@@ -261,12 +275,51 @@ def restore(host, archive=None, *, ask_key=None):
             part = EVERYTHING
             blank_line()
         when = when_made(archive.name)
-        print(f'  {name} goes back to {when}. What changed in it since then is lost. The other services stay as they are.')
-        if _menu(['Restore it', 'Cancel']):
-            raise RuntimeError('Nothing was changed.')
-        replace(host, manifest, content, slug, name, part, when)
+        _agree(name, when)
+        replace(host, manifest, content, slug, name, part, when, documents)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+    _restored(name)
+
+
+def _agree(name, when):
+    print(f'  {name} goes back to {when}. What changed in it since then is lost. The other services stay as they are.')
+    if _menu(['Restore it', 'Cancel']):
+        raise RuntimeError('Nothing was changed.')
+
+
+def _restore_from_store(host, slug, name):
+    """A big service has its copies outside the archives, and they go further back. The recovery key is not needed on this server."""
+    found, said = {}, []
+    for place in manager.selected():
+        try:
+            store = backup_changes.store(place)
+            for item in store.copies(slug) if store.exists() else ():
+                found.setdefault(item['stamp'], (store, item['id']))
+        except (OSError, RuntimeError, ValueError) as error:
+            said.append(str(error))
+    if not found:
+        raise RuntimeError(f'There is no backup of {name}' + (': ' + '; '.join(said) if said else ''))
+    print('  From which backup?')
+    stamps = sorted(found, reverse=True)
+    dates = {stamp: manager.archive_time(f'melsankel-{stamp}-full.tar.gz.age') for stamp in stamps}
+    stamp = stamps[_menu([dates[stamp] for stamp in stamps])]
+    _agree(name, dates[stamp])
+    staging = manager.root() / '_lab/staging' / ('service-' + time.strftime('%Y%m%dT%H%M%S'))
+    try:
+        store, copy_id = found[stamp]
+        with Progress(f'Bringing the backup of {name}') as progress:
+            store.fetch(copy_id, staging / slug)
+            progress.done(True, f'Brought the backup of {name}')
+        # The Compose file in the copy names the exact images, so nothing else is needed.
+        restore_images.fetch_all(staging, [slug], {}, host.platform(), core=[slug])
+        replace(host, {'files': {}, 'inventory': {'roots': []}}, staging, slug, name, EVERYTHING, dates[stamp], staging / slug)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    _restored(name)
+
+
+def _restored(name):
     status('', f'{name} is restored', 'success')
     print('  Something is wrong? Bring back what was there before:')
     blank_line()

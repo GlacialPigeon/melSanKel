@@ -174,14 +174,15 @@ class TestWizardInputs(unittest.TestCase):
   [3] Monitoring
   [4] Passwords & mail
   [5] Notifications
-  [6] A new group
+  [6] Files & documents
+  [7] A new group
 
   Icons and their names: https://dashboardicons.com""")
         # a group that another application made is there for the next one, the others only once
-        found, text = answered(("7",), ("Media", "jellyfin", "Films"), ["Documents", "Applications", None])
-        self.assertIn("  [6] Documents\n  [7] A new group\n", text)
+        found, text = answered(("8",), ("Media", "jellyfin", "Films"), ["Documents", "Applications", None])
+        self.assertIn("  [7] Documents\n  [8] A new group\n", text)
         self.assertEqual(found, {"group": "Media", "icon": "jellyfin", "description": "Films"})
-        self.assertEqual(answered(("6",), ("", ""), ["Documents"])[0]["group"], "Documents")
+        self.assertEqual(answered(("7",), ("", ""), ["Documents"])[0]["group"], "Documents")
         # without a link on Homepage there is nothing to ask
         result, *_ = run_collect(("1", "1", "2", "1", "2", "1", "1", "1"), ("Site", "site", "nginx:1.27", "", "", "80", "site"))
         self.assertIsNone(result["homepage"])

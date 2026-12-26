@@ -67,7 +67,7 @@ phase() {
   if has_completed "$name"; then
     [[ "$verified" == 0 ]] || return 0
     case "$name" in
-      generate|dns-core|core|monitoring|ntfy-started|wud-started|beszel-started|homepage-started|kuma-connected|domain-cert|vault-cli|backup-ready|first-backup|backup-timer|watch-timer)
+      generate|dns-core|core|monitoring|ntfy-started|wud-started|beszel-started|extras-started|homepage-started|kuma-connected|domain-cert|vault-cli|backup-ready|first-backup|backup-timer|watch-timer)
         run_action sudo python3 "$ROOT/src/phase_state.py" verify-live "$name" ;;
     esac
   else
@@ -82,7 +82,7 @@ phase() {
       stable-ip|outside|domain-cert|vault-account|vault-signups-closed|vault-connected) quiet=(--quiet) ;;
       backup-ready|first-backup|backup-timer|watch-timer) quiet=(--quiet) ;;
       telegram-connected|ntfy-ready|wud-connected|kuma-channels) quiet=(--quiet) ;;
-      vault-cli|images|generate|dns-core|core|monitoring|ntfy-started|ntfy-initialized|kuma-connected|wud-started|beszel-started|homepage-started) quiet=(--quiet) ;;
+      vault-cli|images|generate|dns-core|core|monitoring|ntfy-started|ntfy-initialized|kuma-connected|wud-started|beszel-started|extras-started|homepage-started) quiet=(--quiet) ;;
     esac
     [[ -n "${PHASE_QUIET:-}" ]] || python3 "$ROOT/src/steps.py" phase-done --root "$ROOT" --phase "$name" --seconds "$((SECONDS - started))" ${quiet[@]+"${quiet[@]}"}
   fi
@@ -189,7 +189,7 @@ phase domain-cert bash "$ROOT/scripts/domain-cert.sh" "$ROOT"
 
 # --- Step 6: the core services start without the owner.
 step6_ran=0
-step6=(core monitoring kuma-connected wud-started beszel-started homepage-started)
+step6=(core monitoring kuma-connected wud-started beszel-started extras-started homepage-started)
 if [[ "$channel" != telegram ]]; then step6+=(ntfy-started ntfy-initialized); fi
 if pending_any "${step6[@]}"; then
   step_heading 6 'About 3 minutes. You do not need to do anything.'
@@ -211,6 +211,8 @@ phase kuma-connected mlsk kuma-setup
 phase wud-started mlsk start wud
 # Beszel: the hub, then the account, the system and the agent, all without a manual step (B2).
 phase beszel-started mlsk internal beszel-setup
+# The extras of the owner, or nothing.
+phase extras-started mlsk internal extras-start
 # Homepage last: it lists the services that now exist.
 phase homepage-started mlsk start homepage
 unset MLSK_SERVICE_LIST

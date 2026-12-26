@@ -410,6 +410,16 @@ def retain_remote(name,count=None,*,keep=None):
         rclone('deletefile',remote+'/'+archive+'.sha256')
 
 
+def delete_changes(name):
+    """The store of the big services on a destination (backup_changes)."""
+    import backup_changes
+    if not (root()/'_lab'/backup_changes.PASSWORD).exists():return
+    place=backup_changes.store(name)
+    if not place.exists():return
+    if place.local:shutil.rmtree(place.address)
+    else:rclone('purge',place.address.removeprefix('rclone:'))
+
+
 def delete_remote_copies(name,*,keep=None):
     """Delete every copy on a destination, except the one named `keep` (a key rotation or a removal)."""
     remote=remote_path(name)
@@ -446,6 +456,14 @@ def finished_archives(directory=None):
     return sorted((p.name for p in folder.glob('melsankel-*.tar.gz.age') if ARCHIVE_RE.fullmatch(p.name) and Path(str(p)+'.sha256').is_file()),reverse=True)
 
 
+def changes_state(name):
+    """The same for the big services, whose copies are not in the archive."""
+    import backup_changes
+    if not (root()/'_lab'/backup_changes.PASSWORD).exists():return 'ok',''
+    place=backup_changes.store(name)
+    return place.check() if place.exists() else ('ok','')
+
+
 def check_destinations():
     """The check that needs no key (40.2 point 9): a destination answers and its newest copy matches its checksum.
 
@@ -461,10 +479,12 @@ def check_destinations():
         try:
             if name=='local':
                 result[name]=_newest_copy(label,finished_archives(),local_whole)
-                continue
-            place=remote_path(name)
-            result[name]=_newest_copy(label,remote_archives(name),
-                                      lambda archive:remote_digest(place+'/'+archive)==rclone('cat',place+'/'+archive+'.sha256',capture=True).split()[0])
+            else:
+                place=remote_path(name)
+                result[name]=_newest_copy(label,remote_archives(name),
+                                          lambda archive:remote_digest(place+'/'+archive)==rclone('cat',place+'/'+archive+'.sha256',capture=True).split()[0])
+            state=changes_state(name)
+            if state[0]!='ok' and result[name][0]!='critical':result[name]=state
         except (OSError,ValueError,RuntimeError,json.JSONDecodeError) as error:
             result[name]=('warning',f'{label}: {error}. To change the connection, run: mlsk backup configure')
     return result
@@ -476,7 +496,10 @@ def plan_inventory(root_dir, inspect=True, only=None):
     """What a full backup holds, from the registry and Docker: roots, images, applications. Stops and writes nothing."""
     root_dir=Path(root_dir)
     apps=[entry for entry in json.loads((root_dir/'_lab/apps.json').read_text()) if only in (None,entry['slug'])]
-    return backup_inventory.plan(root_dir,apps,configured(),load_config_path(),staging_directory(),inspect=inspect)
+    import backup_changes
+    big=[] if only else backup_changes.services([entry['slug'] for entry in apps])  # the copy of one service holds all of it
+    if big:backup_changes.ensure_password(root_dir/'_lab')
+    return backup_inventory.plan(root_dir,apps,configured(),load_config_path(),staging_directory(),inspect=inspect,changes=big)
 
 
 def file_plan(root_dir, inspect=True):

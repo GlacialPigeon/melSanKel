@@ -64,6 +64,18 @@ def _device(value):
         return 'a path such as /dev/disk/by-id/... or a UUID is expected.'
 
 
+def _extras(value):
+    import extras
+    known = [module.ID for module in extras.offered()]
+    if value != extras.NONE and (not set(value.split(',')) <= set(known) or len(value.split(',')) != len(set(value.split(',')))):
+        return 'none, or ' + ', '.join(known) + ' with commas between them is expected.'
+
+
+def _paperless_languages(value):
+    import extras
+    return extras.option_problem(next(module for module in extras.offered() if module.OPTION['key'] == 'paperless_languages'), value)
+
+
 SPECS = {
     'storage': Spec('enum', ('system', 'external'), doc='Where Docker data lives'),
     'storage_disk': Spec('text', check=_device, doc='The external disk: /dev/disk/by-id/... or UUID'),
@@ -74,6 +86,8 @@ SPECS = {
     'provider': Spec('enum', 'providers', doc='Domain provider'),
     'domain': Spec(doc='Domain name of the provider'),
     'access': Spec('enum', 'access_ways+none', doc='Access from outside your network'),
+    'extras': Spec(check=_extras, doc='Extra services with commas between them, or none'),
+    'paperless_languages': Spec(check=_paperless_languages, doc='Languages of the documents in Paperless: slv, eng, deu, hrv, ita with commas'),
     'stable_ip': Spec('enum', ('router', 'installer'), doc='Who keeps the server address'),
     'static_ip': Spec(check=_ipv4, doc='The address melSanKel sets, with stable_ip: installer (default: the current one)'),
     'channel': Spec('enum', 'notifiers+both', doc='Notification channel'),

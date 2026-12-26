@@ -16,7 +16,7 @@ EXCLUDES = {}  # core services need no exclusions yet
 CONTROL_FILES = ('apps.json', 'backup-recipient.txt', 'backup-settings.json',
                  'backup-targets.json', 'rclone.conf', 'telegram.json', 'telegram-bot.json', 'watch-settings.json', 'data-mounts.json',
                  # Applications added with the App Manager: the registry, what is wanted running, saved drafts and the journals.
-                 'user-apps.json', 'app-intent.json', 'app-drafts', 'app-transactions', 'devices.json', 'people.yaml',
+                 'user-apps.json', 'app-intent.json', 'app-drafts', 'app-transactions', 'devices.json', 'people.yaml', 'restic-password',
                  *(name for target in plugins.load('backup_targets') for name in getattr(target, 'FILES', ())))
 SYSTEM_BINDS = {'/etc/localtime', '/etc/timezone', '/var/run/docker.sock', '/run/docker.sock', '/run/udev'}
 
@@ -131,7 +131,8 @@ def _inside(path, parent):
     return path == parent or parent in path.parents
 
 
-def plan(root, apps, cfg, config_file, backup_dir, inspect=True):
+def plan(root, apps, cfg, config_file, backup_dir, inspect=True, changes=()):
+    """`changes`: services whose folder goes elsewhere (backup_changes); only their settings files are in the archive."""
     root, backup_dir = Path(root).resolve(), Path(backup_dir).resolve()
     # A saved user application has no project folder yet; prepared and deployed ones are backed up.
     from app_registry import with_project
@@ -172,7 +173,8 @@ def plan(root, apps, cfg, config_file, backup_dir, inspect=True):
         if not re.fullmatch(r'[a-z0-9][a-z0-9-]*', slug):
             raise RuntimeError('Unsafe application slug')
         folder = root / slug
-        add(folder, slug, app=slug, exclude=[*EXCLUDES.get(slug, ()), *left_out[slug]])
+        add(folder, slug, app=slug, exclude=[*EXCLUDES.get(slug, ()), *left_out[slug],
+                                                       *(sorted(p.name for p in folder.iterdir() if p.is_dir() and not p.is_symlink()) if slug in changes else ())])
     for name in CONTROL_FILES:
         p = root / '_lab' / name
         if p.exists():
@@ -325,7 +327,7 @@ def plan(root, apps, cfg, config_file, backup_dir, inspect=True):
     save_mounts(root,roots)
     if registry.exists() and not any(r['source']==str(registry) for r in roots):
         add(registry,'_lab/data-mounts.json','control')
-    return {'version': SCHEMA, 'roots': roots, 'images': images, 'apps': [a['slug'] for a in apps], 'stacks_dir': str(root), 'backup_excludes':[v for k,v in external.items() if k.startswith('backup:')]}
+    return {'version': SCHEMA, **({'changes': [a['slug'] for a in apps if a['slug'] in changes]} if changes else {}), 'roots': roots, 'images': images, 'apps': [a['slug'] for a in apps], 'stacks_dir': str(root), 'backup_excludes':[v for k,v in external.items() if k.startswith('backup:')]}
 
 
 def entries(plan, backup_dir, only=None):

@@ -27,8 +27,9 @@ assert core_images.reference(item, 'latest') == item['repository'] + ':latest'
 kuma = next(entry for entry in entries if entry['service'] == 'uptime-kuma/app')
 assert core_images.reference(kuma, 'latest') == 'louislam/uptime-kuma:2', 'the latest tag of Kuma is version 1, AutoKuma needs 2'
 assert core_images.reference(kuma, 'verified') == f"louislam/uptime-kuma:{kuma['tag']}@{kuma['digest']}" and kuma['tag'].startswith('2.')
-others = [core_images.reference(e, 'latest') for e in entries if e['service'] != 'uptime-kuma/app']
-assert others and all(ref.endswith(':latest') for ref in others)
+others = [core_images.reference(e, 'latest') for e in entries if e['repository'] not in core_images.LATEST_TAG]
+assert core_images.reference(next(e for e in entries if e['service'] == 'paperless/db'), 'latest') == 'postgres:18', 'a newer one cannot read the data'
+assert len(others) > 10 and all(ref.endswith(':latest') for ref in others)
 try:
     core_images.set_mode('newest')
 except ValueError:
@@ -77,7 +78,7 @@ assert core_images.MODE == 'verified'
 # --- 3. The list for the download of step 2 ------------------------------------------------------------------------------
 out = subprocess.run([sys.executable, str(ROOT / 'src/core_images.py'), 'list', '--platform', 'linux/arm64', '--mode', 'latest'],
                      capture_output=True, text=True)
-assert out.returncode == 0 and out.stdout.count('\n') == 12 and all(line.split('\t')[1].endswith((':latest', ':2')) for line in out.stdout.splitlines())
+assert out.returncode == 0 and out.stdout.count('\n') == 18 and all(line.split('\t')[1].endswith((':latest', ':2', ':18', ':8', ':3.3.1.0')) for line in out.stdout.splitlines())
 out = subprocess.run([sys.executable, str(ROOT / 'src/core_images.py'), 'list', '--platform', 'linux/arm64'], capture_output=True, text=True)
 assert all('@sha256:' in line for line in out.stdout.splitlines())
 script = (ROOT / 'scripts/images.sh').read_text()

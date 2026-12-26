@@ -18,6 +18,7 @@ import subprocess
 import time
 
 import app_registry
+import backup_changes
 import backup_estimate
 import backup_manager as manager
 import backup_note
@@ -171,6 +172,8 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
     try:
         data, names = preflight(host)
         session = backup_session.Session(manager.root(), recipient_key=public)
+        if getattr(session, 'inventory', {}).get('changes'):
+            session.changes = backup_changes.Run(names, session.stamp)
         limit = watch_settings.load(manager.root())['backup.downtime']
     except (OSError, ValueError, RuntimeError) as exc:
         write_json('backup-result.json', {**previous, 'time': time.time(), 'failed': str(exc)[:200]})
@@ -254,11 +257,13 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
                 results[name] = 'FAILED'
                 errors[name] = str(exc)[:200]
                 _failed(name, errors)
+        if getattr(session, 'changes', None):
+            finish_changes(session.changes, names, results, errors, last_success, previous, retain)
         known = _known()
         backup_service.forget_undo()
         backup_note.write([name for name in names if results[name] == 'VERIFIED'], archive.name,
                           [known.get(slug, slug) for group in session.groups for slug in group['slugs']])
-        left = {name: archive.name for name in remotes if results[name] != 'VERIFIED'}
+        left = {name: archive.name for name in remotes if results[name] != 'VERIFIED' and name not in getattr(getattr(session, 'changes', None), 'errors', {})}
         manager.save_pending(left)
         if not keep:
             clean_staging(left)
@@ -279,6 +284,23 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
     if any(state != 'VERIFIED' for state in results.values()):
         raise RuntimeError('The backup did not reach every destination. The next run tries again.')
     return record
+
+
+def finish_changes(changes, names, results, errors, last_success, previous, retain):
+    """A destination has the whole backup only when it has the big services too."""
+    for name in names:
+        try:
+            if results[name] == 'VERIFIED' and retain:
+                changes.clean(name, manager.finished_archives() if name == 'local' else manager.remote_archives(name))
+        except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
+            changes.errors.setdefault(name, str(exc)[:200])
+        if name in changes.errors and results[name] == 'VERIFIED':
+            results[name] = 'FAILED'
+            errors[name] = changes.errors[name]
+            last_success.pop(name, None)
+            if name in previous.get('last_success', {}):
+                last_success[name] = previous['last_success'][name]
+            _failed(name, errors)
 
 
 def report(host, previous, record, data, failure):

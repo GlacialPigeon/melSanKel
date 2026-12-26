@@ -39,6 +39,13 @@ CORE = (
     ('beszel/agent', 'henrygd/beszel-agent', 'latest'),
     ('homepage/app', 'ghcr.io/gethomepage/homepage', 'latest'),
     ('cloudflared/app', 'cloudflare/cloudflared', 'latest'),
+    # Paperless and what it needs, in the versions that belong together.
+    ('paperless/app', 'ghcr.io/paperless-ngx/paperless-ngx', 'latest'),
+    ('paperless/db', 'postgres', '18'),
+    ('paperless/redis', 'redis', '8'),
+    ('paperless/gotenberg', 'gotenberg/gotenberg', '8.38'),
+    ('paperless/tika', 'apache/tika', '3.3.1.0'),
+    ('scanner/app', 'crazymax/samba', 'latest'),
 )
 VERSION = re.compile(r'v?(\d+)\.(\d+)\.(\d+)')
 ACCEPT = ', '.join((

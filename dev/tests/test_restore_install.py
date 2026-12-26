@@ -97,7 +97,7 @@ class Source(unittest.TestCase):
             elif command == 'lsjson':
                 self.assertEqual(os.stat(args[2]).st_mode & 0o777, 0o600)
                 self.assertIn('pass = HIDDEN', Path(args[2]).read_text())
-                base = place(rest[4])
+                base = place(rest[rest.index('restic/**') + 1])
                 out = json.dumps([{'Path': str(p.relative_to(base)), 'Name': p.name, 'Size': p.stat().st_size} for p in base.rglob('*') if p.is_file()])
             else:
                 shutil.copy(place(rest[0]), rest[1])

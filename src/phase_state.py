@@ -96,7 +96,7 @@ def finished() -> list[str]:
 
 
 # The finished phases whose result can still be seen, in the order they are looked at.
-OBSERVED=('dns-core','domain-cert','core','monitoring','ntfy-started','kuma-connected','wud-started','beszel-started','homepage-started',
+OBSERVED=('dns-core','domain-cert','core','monitoring','ntfy-started','kuma-connected','wud-started','beszel-started','extras-started','homepage-started',
           'backup-ready','first-backup','backup-timer','watch-timer')
 
 

@@ -100,7 +100,7 @@ class Destinations(unittest.TestCase):
     """`backup_manager.check_destinations` with the copies faked: what the weekly read-back sees."""
 
     def check(self, **patches):
-        with patch.object(backup_manager, 'selected', return_value=patches.get('selected', ['samba'])), \
+        with patch.object(backup_manager, 'changes_state', return_value=('ok', '')), patch.object(backup_manager, 'selected', return_value=patches.get('selected', ['samba'])), \
                 patch.object(backup_manager, 'remote_archives', return_value=patches.get('names', ['melsankel-20261225T115327Z-full.tar.gz.age'])), \
                 patch.object(backup_manager, 'remote_path', return_value='remote:melSanKel_backups'), \
                 patch.object(backup_manager, 'rclone', return_value=patches.get('checksum', 'a' * 64 + '  melsankel-20261225T115327Z-full.tar.gz.age')), \
@@ -137,7 +137,7 @@ class Local(unittest.TestCase):
             (self.folder / (name + '.sha256')).write_text(hashlib.sha256(name.encode()).hexdigest() + '  ' + name + '\n')
 
     def check(self):
-        with patch.object(backup_manager, 'selected', return_value=['local']), patch.object(backup_manager, 'local_directory', return_value=self.folder), \
+        with patch.object(backup_manager, 'changes_state', return_value=('ok', '')), patch.object(backup_manager, 'selected', return_value=['local']), patch.object(backup_manager, 'local_directory', return_value=self.folder), \
                 patch.dict(os.environ, {'TZ': 'Europe/Ljubljana'}):
             time.tzset()
             return backup_manager.check_destinations()['local']

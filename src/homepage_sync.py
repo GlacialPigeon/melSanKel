@@ -24,7 +24,7 @@ STATE_NAME = '.melsankel-generated.json'
 DIAGNOSTICS = '_lab/homepage-sync.json'
 _SERVICES = plugins.load('services')
 SKIP = {m.ID for m in _SERVICES if not hasattr(m, 'HOMEPAGE')}  # the page itself; AutoKuma has no web interface
-GROUPS = ('Network', 'Monitoring', 'Passwords & mail', 'Notifications')
+GROUPS = ('Network', 'Monitoring', 'Passwords & mail', 'Notifications', 'Files & documents')
 # slug: (group, icon from Dashboard Icons or Simple Icons, short description); every core service declares its own in src/services/
 PRESENTATION = {m.ID: m.HOMEPAGE[:3] for m in sorted((m for m in _SERVICES if hasattr(m, 'HOMEPAGE')), key=lambda m: m.HOMEPAGE[3])}
 

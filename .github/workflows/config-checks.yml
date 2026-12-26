@@ -30,7 +30,7 @@ jobs:
       - name: Install test tools
         run: |
           sudo apt-get update
-          sudo apt-get install --yes age rclone
+          sudo apt-get install --yes age rclone restic
           python3 -m pip install --disable-pip-version-check PyYAML ruff
       - name: Static checks
         run: |
@@ -54,7 +54,7 @@ jobs:
       - name: Install test tools
         run: |
           sudo apt-get update
-          sudo apt-get install --yes age rclone
+          sudo apt-get install --yes age rclone restic
           python3 -m pip install --disable-pip-version-check PyYAML
       - name: Python syntax
         run: python3 -m compileall -q src dev/tests
@@ -84,7 +84,7 @@ jobs:
       - name: Install test tools
         run: |
           sudo apt-get update
-          sudo apt-get install --yes age rclone
+          sudo apt-get install --yes age rclone restic
           python -m pip install --disable-pip-version-check PyYAML
       - name: Python syntax
         run: python -m compileall -q src dev/tests
@@ -105,7 +105,7 @@ jobs:
       - name: Install tools
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install --yes git sudo bash python3 python3-yaml gnupg nodejs age rclone iproute2 ca-certificates e2fsprogs curl
+          DEBIAN_FRONTEND=noninteractive apt-get install --yes git sudo bash python3 python3-yaml gnupg nodejs age rclone restic iproute2 ca-certificates e2fsprogs curl
       - uses: actions/checkout@v4
       - name: Which system is this
         run: python3 src/os_support.py check && python3 src/os_support.py source repository

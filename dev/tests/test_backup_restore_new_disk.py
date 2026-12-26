@@ -78,7 +78,7 @@ class NewDisk(unittest.TestCase):
 
     def test_the_restore_calls_it_after_the_data_is_in_place(self):
         import inspect
-        source = inspect.getsource(backup_restore.replace)
+        source = inspect.getsource(backup_restore._replace)
         self.assertLess(source.index('record_ownership(manifest, root)'), source.index('adopt_disks(root)'))
         self.assertLess(source.index('adopt_disks(root)'), source.index('finish(host, new_device)'))
 

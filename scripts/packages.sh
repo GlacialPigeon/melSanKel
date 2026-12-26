@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The packages of step 2, in one place: system.sh installs them and package_plan shows them before anything is installed.
-base_packages=(ca-certificates curl gnupg openssl python3 python3-yaml iproute2 util-linux e2fsprogs age rclone openssh-client smartmontools)
+base_packages=(ca-certificates curl gnupg openssl python3 python3-yaml iproute2 util-linux e2fsprogs age rclone restic openssh-client smartmontools)
 docker_packages=(docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin)
 
 # The only place of the Bash part that knows apt and dpkg (the Python part: src/packages.py).

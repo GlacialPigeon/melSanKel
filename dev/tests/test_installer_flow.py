@@ -105,7 +105,7 @@ exec "{python}" "$@"
     code,output=terminal(command,env,'')
     looks=(root/'looks').read_text().splitlines()
     assert code==0 and looks[0].strip()=='verify-finished' and looks[1:]==['verify-live '+name for name in (
-        'beszel-started','homepage-started','backup-ready','first-backup','backup-timer','watch-timer')],looks
+        'beszel-started','extras-started','homepage-started','backup-ready','first-backup','backup-timer','watch-timer')],looks
 print('INSTALLER FLOW TEST OK: required manual pause, service order, partial backup blocks timers, safe continuation')
 
 import re,subprocess

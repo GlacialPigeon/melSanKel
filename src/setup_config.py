@@ -25,10 +25,11 @@ import answers
 import access
 import channels
 import config_home
+import extras
 import os_support
 import packages
 import plugins
-from interaction import Paused, ask, choice as choose_number, confirm, paused
+from interaction import Paused, ask, choice as choose_number, choices as chosen_numbers, confirm, paused
 from terminal_format import blank_line, color as _color, columns, command_block, error as _error, heading as _format_heading, status as _status
 from terminal_format import output as print
 
@@ -284,6 +285,8 @@ def validate(config: dict) -> None:
         raise ValueError("Unknown notification channel.")
     if not access.valid(access.saved(config)):
         raise ValueError("Unknown way to reach the services from outside.")
+    if extras.problem(config):
+        raise ValueError(extras.problem(config))
 
 
 def _heading(title: str) -> None:
@@ -476,7 +479,7 @@ def ensure_tools(required, target):
 
 class _InitialSetupProgress:
     """Persist only completed, non-secret initial choices for this host identity."""
-    KEYS={'storage','interface','host_ip','gateway','domain','provider','access','stable_ip','move_to','reserve','channel','images'}
+    KEYS={'storage','interface','host_ip','gateway','domain','provider','access','stable_ip','move_to','reserve','channel','images','extras'}
 
     def __init__(self,target,system):
         self.path=target.parent/'setup-progress.json'
@@ -670,6 +673,7 @@ def _summary(config: dict) -> None:
     _field("From outside", _access_text(config))
     _field("Server address", _address_text(config["network"]))
     _field("Notifications", NOTIFICATION_LABELS[NOTIFICATION_VALUES.index(config["notifications"]["channel"])])
+    _field("Extras", _extras_text(config))
     _field("Versions", IMAGE_LABELS[IMAGE_VALUES.index(config["images"]["mode"])])
     _field("Data folder", config["paths"]["stacks_dir"])
     storage = config.get("storage")
@@ -751,6 +755,7 @@ def _setup_once(path: Path | None = None, fresh: bool = False) -> dict:
     choice=progress.menu('channel',NOTIFICATION_LABELS,
         NOTIFICATION_QUESTION, NOTIFICATION_NOTES, values=NOTIFICATION_VALUES, recommended=NOTIFICATION_RECOMMENDED)
     channel=NOTIFICATION_VALUES[int(choice)-1]
+    chosen_extras = progress.remember("extras", _extras_choice)
     _heading("SERVICE VERSIONS")
     images=progress.menu('images',IMAGE_LABELS,IMAGE_QUESTION,IMAGE_NOTES,values=IMAGE_VALUES,recommended=IMAGE_RECOMMENDED)
     tls = answers.lookup('tls') or 'production'
@@ -760,6 +765,7 @@ def _setup_once(path: Path | None = None, fresh: bool = False) -> dict:
               "tls": {"mode": tls},
               "paths": {"stacks_dir": stacks_dir},
               "access": {"outside": outside},
+              "extras": chosen_extras,
               "notifications": {"channel": channel},
               "images": {"mode": IMAGE_VALUES[int(images)-1]}}
     if storage:config['storage']=storage
@@ -847,6 +853,7 @@ def reconfigure(path: Path | None = None) -> int:
               f"From outside: {_access_text(config)}",
               f"Server address: {_address_text(config['network'])}",
               f"Notifications: {NOTIFICATION_LABELS[NOTIFICATION_VALUES.index(config.get('notifications',{}).get('channel','ntfy'))]}",
+              f"Extras: {_extras_text(config)}",
               f"Versions: {current_images}",
               "Answer all questions again",
               "Nothing, go back")
@@ -869,9 +876,11 @@ def reconfigure(path: Path | None = None) -> int:
         choice = _menu(NOTIFICATION_LABELS, NOTIFICATION_QUESTION, NOTIFICATION_NOTES, NOTIFICATION_RECOMMENDED)
         config.setdefault("notifications", {})["channel"] = NOTIFICATION_VALUES[int(choice) - 1]
     elif selected == "5":
+        config["extras"] = _extras_choice()
+    elif selected == "6":
         choice = _menu(IMAGE_LABELS, IMAGE_QUESTION, IMAGE_NOTES, IMAGE_RECOMMENDED)
         config["images"] = {"mode": IMAGE_VALUES[int(choice) - 1]}
-    elif selected == "6":
+    elif selected == "7":
         target.unlink()
         return 5
     else:
@@ -915,6 +924,41 @@ def _access_choice(progress, provider) -> str:
     return values[int(choice) - 1]
 
 
+def _extras_text(config: dict) -> str:
+    return ", ".join(module.LABEL for module in extras.modules() if module.ID in extras.chosen(config)) or "none"
+
+
+def _extras_choice() -> dict:
+    """The optional services, and the one question that some of them have."""
+    _heading("EXTRAS")
+    offered = extras.offered()
+    prepared = answers.lookup("extras")
+    if prepared is not None:
+        names = [] if prepared == extras.NONE else prepared.split(",")
+        _field("Extras", ", ".join(module.LABEL for module in offered if module.ID in names) or "none")
+    else:
+        print("  Do you want any extras? You can add them later with: mlsk extra")
+        blank_line()
+        for number, (label, note) in enumerate([*((module.LABEL, module.EXTRA) for module in offered), ("No extras", "")], 1):
+            print(f"  [{number}] {label}")
+            for line in note.splitlines():
+                print("      " + line)
+        blank_line()
+        last = str(len(offered) + 1)
+        picked = chosen_numbers([str(number) for number in range(1, len(offered) + 2)], alone=(last,))
+        names = [offered[int(number) - 1].ID for number in picked if number != last]
+    answers.record("extras", ",".join(names) or extras.NONE)
+    result = {"services": ",".join(names) or extras.NONE}
+    for module in offered:
+        if module.ID in names and hasattr(module, "OPTION"):
+            key = module.OPTION["key"]
+            value = answers.lookup(key)
+            blank_line()
+            result.update({key: value} if value is not None else extras.ask_option(module))
+            answers.record(key, result[key])
+    return result
+
+
 def _domain_checker(provider):
     def check(s: str) -> str:
         s = getattr(provider, "full_name", str)(s.lower().rstrip("."))
@@ -955,7 +999,7 @@ def save(path: Path, config: dict, *, replace: bool = False) -> None:
     fd, tmp = tempfile.mkstemp(prefix=".config-", dir=path.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as out:
-            for section in ("meta", "system", "network", "domain", "tls", "paths", "access", "notifications", "images", "storage"):
+            for section in ("meta", "system", "network", "domain", "tls", "paths", "access", "extras", "notifications", "images", "storage"):
                 if section not in config:
                     continue
                 out.write(f"[{section}]\n")

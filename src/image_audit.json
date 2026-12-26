@@ -142,5 +142,95 @@
     ],
     "verified": true,
     "note": "Read from the registry on 2026-12-26."
+  },
+  {
+    "service": "paperless/app",
+    "repository": "ghcr.io/paperless-ngx/paperless-ngx",
+    "tag": "3.6.3",
+    "digest": "sha256:51992fd0d2b070a52c55b389025ee13d80991f05828f3c07b360e15d6a58b517",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-12-26."
+  },
+  {
+    "service": "paperless/db",
+    "repository": "postgres",
+    "tag": "18",
+    "digest": "sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc",
+    "platforms": [
+      "linux/386",
+      "linux/amd64",
+      "linux/arm",
+      "linux/arm64",
+      "linux/ppc64le",
+      "linux/riscv64",
+      "linux/s390x"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-12-26."
+  },
+  {
+    "service": "paperless/redis",
+    "repository": "redis",
+    "tag": "8.12.2",
+    "digest": "sha256:1a83f8503a70bf0197c8a1dbf96a12ade5954714e9170955cc6e9159431b7a71",
+    "platforms": [
+      "linux/386",
+      "linux/amd64",
+      "linux/arm",
+      "linux/arm64",
+      "linux/ppc64le",
+      "linux/riscv64",
+      "linux/s390x"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-12-26."
+  },
+  {
+    "service": "paperless/gotenberg",
+    "repository": "gotenberg/gotenberg",
+    "tag": "8.38",
+    "digest": "sha256:aa552cc115db488e0f0bcb07446aac13071ad51505b642c84bb894500907b42b",
+    "platforms": [
+      "linux/386",
+      "linux/amd64",
+      "linux/arm",
+      "linux/arm64",
+      "linux/ppc64le"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-12-26."
+  },
+  {
+    "service": "paperless/tika",
+    "repository": "apache/tika",
+    "tag": "3.3.1.0",
+    "digest": "sha256:90b7fa1dc018434075fce9e1d9b88b1e3d0ea6979d0cf86e116c79a8073ae973",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm64",
+      "linux/s390x"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-12-26."
+  },
+  {
+    "service": "scanner/app",
+    "repository": "crazymax/samba",
+    "tag": "4.23.15",
+    "digest": "sha256:d66989d317fcff49f28f8d88427db186fbe38162bb2ca2e08aba4ee125767801",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm",
+      "linux/arm64",
+      "linux/ppc64le",
+      "linux/riscv64",
+      "linux/s390x"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-12-26."
   }
 ]

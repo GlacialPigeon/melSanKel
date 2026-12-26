@@ -34,7 +34,7 @@ step_number() {
     generate|dns-core) echo 3 ;;
     stable-ip) echo 4 ;;
     domain-cert) echo 5 ;;
-    core|monitoring|ntfy-started|ntfy-initialized|kuma-connected|wud-started|beszel-started|homepage-started) echo 6 ;;
+    core|monitoring|ntfy-started|ntfy-initialized|kuma-connected|wud-started|beszel-started|extras-started|homepage-started) echo 6 ;;
     vault-account|vault-signups-closed|telegram-connected|ntfy-ready|wud-connected|kuma-channels|vault-connected) echo 7 ;;
     outside|tailscale|tailscale-route) echo 8 ;;
     backup-ready|first-backup|backup-timer|watch-timer) echo 9 ;;

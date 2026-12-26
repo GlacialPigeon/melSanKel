@@ -565,6 +565,7 @@ def remove_destination(data, name, changed):
             raise RuntimeError('Nothing was removed.')
     if delete:
         (manager.delete_local_copies if name == 'local' else lambda: manager.delete_remote_copies(name))()
+        manager.delete_changes(name)
     if name == 'local':
         data['local'] = None
     else:

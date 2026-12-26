@@ -58,7 +58,7 @@ class ServiceContract(unittest.TestCase):
                 cfg = sample_config()
                 cfg["notifications"] = {"channel": channel}
                 catalogue.configure(cfg)
-                expected = {m.ID for m in SERVICES if getattr(m, "enabled", lambda c, o: True)(channel, ["tailscale"])}
+                expected = {m.ID for m in SERVICES if not hasattr(m, "EXTRA") and not hasattr(m, "EXTRA_OF") and getattr(m, "enabled", lambda c, o: True)(channel, ["tailscale"])}
                 self.assertEqual(catalogue.core_slugs(), expected)
         catalogue.configure(sample_config())
 

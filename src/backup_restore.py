@@ -19,11 +19,13 @@ from pathlib import Path
 import access
 import app_registry
 import backup_archive
+import backup_changes
 import backup_inventory
 import backup_manager as manager
 import backup_restore_missing as missing
 import backup_settings as rules
 import change_journal
+import extras
 import restore_extra
 import restore_images
 from interaction import ask, choice
@@ -151,11 +153,13 @@ def _put(content, manifest, item, target):
         _restore_meta(target / relative if relative.parts else target, meta)
 
 
-def replace_data(manifest, content, root, previous):
+def replace_data(manifest, content, root, previous, skip=()):
     """Move what is there aside and put the archive in its place. Returns the list of (target, aside) moves."""
     moved = []
     try:
         for item, target in _targets(manifest, root):
+            if item['archive'] in skip:
+                continue
             aside = previous / item['archive']
             aside.parent.mkdir(parents=True, exist_ok=True)
             if target.exists() or target.is_symlink():
@@ -286,7 +290,7 @@ def restore(host, archive_path, *, ask_key=None, confirm_word=None):
         word = (confirm_word or (lambda: ask('type RESTORE to continue (Enter cancels)', optional=True, check=restore_word)))()
         if word != 'RESTORE':
             raise RuntimeError('Nothing was changed.')
-        replace(host, manifest, content, root, archive.name, stamp)
+        replace(host, manifest, content, root, archive.name, stamp, beside=archive.parent)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
 
@@ -308,7 +312,44 @@ def applications(content):
     return core, running, stopped
 
 
-def replace(host, manifest, content, root, name, stamp, new_device=False):
+def _bring_documents(manifest, content, root, name, stamp, beside):
+    """(folder, services that stay without their data). Everything is here before a service stops."""
+    folder = root / '_lab/staging' / ('changes-' + stamp)
+    if not manifest['inventory'].get('changes'):
+        return folder, set()
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    while True:
+        missing_ones = backup_changes.fetch_for(manifest, content, backup_changes.stamp_of(name), beside, folder)
+        if not missing_ones:
+            return folder, set()
+        for slug, why in missing_ones.items():
+            label, keeps = backup_changes.names().get(slug, (slug, 'data'))
+            status('', f'The {keeps} of {label} were not found' + (f': {why}' if why else ''), 'warning')
+        blank_line()
+        print('  They are in the folder restic, in the same place as the backups. Connect that disk or device first.')
+        blank_line()
+        print('  [1] Try again')
+        print('  [2] Restore everything else, without them')
+        print('  [3] Cancel')
+        blank_line()
+        picked = choice(('1', '2', '3'))
+        blank_line()
+        if picked == '2':
+            return folder, set(missing_ones)
+        if picked == '3':
+            raise RuntimeError('Nothing was changed.')
+
+
+def replace(host, manifest, content, root, name, stamp, new_device=False, beside=None):
+    """The documents of the big services are brought first, then everything is replaced (`_replace`)."""
+    documents, without = _bring_documents(manifest, content, root, name, stamp, beside)
+    try:
+        return _replace(host, manifest, content, root, name, stamp, new_device, documents, without)
+    finally:
+        shutil.rmtree(documents, ignore_errors=True)
+
+
+def _replace(host, manifest, content, root, name, stamp, new_device, documents, without):
     """Stop, put the data of the backup in place and start. `host` provides running(), stop(), up(), healthy(), create().
 
     The core comes first and as a whole: when it does not run, everything goes back to what it was. After it every user
@@ -317,11 +358,16 @@ def replace(host, manifest, content, root, name, stamp, new_device=False):
     apps = manifest['inventory'].get('apps', [])
     incomplete = missing.find(manifest)
     core, running_apps, stopped_apps = ([slug for slug in group if slug in apps] for group in applications(content))
+    big = [slug for slug in manifest['inventory'].get('changes') or [] if slug in apps]
+    # An extra service is no reason to undo a restore: it starts after the core, like an application.
+    optional = {module.ID for module in extras.modules()}
+    core, late = [slug for slug in core if slug not in optional], [slug for slug in core if slug in optional]
+    stays = () if new_device else without  # a server that has the service keeps what is there
     started = [slug for slug in running_apps if slug not in incomplete]
     extra = restore_extra.roots_of(manifest)
     running = host.running()
     blank_line()
-    failed = restore_images.fetch_all(content, [*core, *started, *(slug for slug in stopped_apps if slug in extra)],
+    failed = restore_images.fetch_all(content, [*core, *late, *started, *(slug for slug in stopped_apps if slug in extra)],
                                       manifest['inventory'].get('images') or {}, host.platform(), core=core,
                                       notice=lambda: _missing_programs(running))
     previous = root / '_lab' / ('restore-previous-' + stamp)
@@ -330,7 +376,10 @@ def replace(host, manifest, content, root, name, stamp, new_device=False):
     host.stop(sorted(running, key=lambda slug: 0 if slug in _STOP_FIRST else 1))
     moved = []
     try:
-        moved = replace_data(manifest, content, root, previous)
+        moved = replace_data(manifest, content, root, previous, stays)
+        for slug in big:
+            if slug not in without:
+                backup_changes.put(documents / slug, root / slug)
         missing.mark_prepared(root, incomplete)
         host.up(core)
         if not host.healthy(core):
@@ -357,6 +406,14 @@ def replace(host, manifest, content, root, name, stamp, new_device=False):
                 missing.mark_prepared(root, {slug: []})
                 continue
         if slug in started and slug not in failed:
+            try:
+                host.up([slug])
+            except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+                failed[slug] = 'it did not start: ' + str(exc).splitlines()[0]
+    for slug in late:
+        if slug in without and slug not in stays:
+            failed[slug] = f"its {backup_changes.names()[slug][1]} were not found"
+        elif slug not in failed:
             try:
                 host.up([slug])
             except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
@@ -494,6 +551,7 @@ def rotate_key(host, *, create_key, confirm_word=None, run=None):
     if word != 'ROTATE':
         raise RuntimeError('Nothing was changed.')
     new_key, public = create_key()
+    backup_changes.add_password(names)
     record = run(host, reason='rotate-key', public=public, retain=False, keep=True)
     archive = record['archive']
     with_temp = manager.staging_directory() / ('.melsankel-rotate-' + os.urandom(6).hex())
@@ -509,6 +567,11 @@ def rotate_key(host, *, create_key, confirm_word=None, run=None):
             manager.delete_local_copies(keep=archive)
         else:
             manager.delete_remote_copies(name, keep=archive)
+    for name in names:
+        place = backup_changes.store(name)
+        if place.exists():
+            place.clean([archive], keep_all=False)
+    backup_changes.remove_old_passwords(names)
     if not data.get('local'):
         for leftover in (source, Path(str(source) + '.sha256')):
             leftover.unlink(missing_ok=True)

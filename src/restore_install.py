@@ -51,6 +51,11 @@ def saved_name() -> str:
     return state().get('archive', 'the backup')
 
 
+def place() -> Path | None:
+    """The folder of the backup file: the documents of the big services can be next to it."""
+    return Path(state()['place']) if state().get('place') else None
+
+
 def _root(*args, **options):
     return subprocess.run(['sudo', sys.executable, str(Path(__file__).resolve()), *map(str, args)], check=False, **options)
 
@@ -111,7 +116,7 @@ def from_target(target, home: Path, last: dict) -> Path:
 
         limits = ('--contimeout', '15s', '--timeout', '2m', '--retries', '2')
         with Progress('Looking for backups') as progress:
-            found = listing(json.loads(rclone('lsjson', '-R', '--files-only', '--max-depth', '5', base, *limits) or '[]'))
+            found = listing(json.loads(rclone('lsjson', '-R', '--files-only', '--max-depth', '5', '--exclude', 'restic/**', base, *limits) or '[]'))
             progress.clear()
         if not found:
             raise ValueError(f'no complete backup was found {target.RESTORE_PLACE}.')
@@ -185,7 +190,7 @@ def settings(facts: dict, found: dict) -> dict:
                            'then run: sudo mlsk backup restore FILE')
     return {'meta': {'format_version': setup_config.FORMAT_VERSION}, 'system': found['system'], 'network': dict(found['network']),
             'domain': old['domain'], 'tls': old.get('tls') or {'mode': 'production'}, 'paths': {'stacks_dir': setup_config.DEFAULT_STACKS},
-            'access': old['access'], 'notifications': old['notifications'], 'images': old['images']}
+            'access': old['access'], 'extras': old.get('extras') or {'services': 'none'}, 'notifications': old['notifications'], 'images': old['images']}
 
 
 def prepare(source: str | None) -> int:
@@ -241,7 +246,7 @@ def prepare(source: str | None) -> int:
         if ask('type RESTORE to continue (Enter cancels)', optional=True, check=restore_word) != 'RESTORE':
             raise RuntimeError('Nothing was changed.')
         setup_config.save(target, config)
-        marker().write_text(json.dumps({'archive': archive.name, 'downloaded': str(archive.parent) if downloaded else ''}) + '\n')
+        marker().write_text(json.dumps({'archive': archive.name, 'place': str(archive.parent), 'downloaded': str(archive.parent) if downloaded else ''}) + '\n')
         marker().chmod(0o600)
         confirmed = True
         return 0

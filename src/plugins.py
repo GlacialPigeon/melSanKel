@@ -87,6 +87,7 @@ INTERFACES: dict[str, dict] = {
             "step": callable,          # () -> the part of its script that is written in Python (`mlsk internal access-way ID`)
             "turn_off": callable,      # () -> stops it on this server, returns a note or nothing; needs `removal` too
             "removal": callable,       # (domain) -> what a person deletes there when it is not used any more
+            "publishable": callable,   # (apps, domain) -> what it can open to the internet, chosen one by one
             "ACCOUNT": str,            # the account to have ready, when it is another one than that of the domain
             "LINK": tuple,             # (name, icon, address) for the Homepage
         },
@@ -115,6 +116,12 @@ INTERFACES: dict[str, dict] = {
         },
         "optional": {
             "ORDER": int,              # position; the order also gives the local port numbers
+            "EXTRA": str,              # optional service (src/extras.py): the sentence about it where the person chooses
+            "EXTRA_OF": str,           # optional service that belongs to another one and has a command of its own
+            "OPTION": dict,            # the one question of an extra: key, question, choices ((value, label), ...)
+            "KEEPS": str,              # what a person loses with it ("documents"), asked before it is removed
+            "CHANGES_ONLY": bool,      # its folder can be big: it goes into the backup as changes only (backup_changes.py)
+            "START_SECONDS": int,      # how long a start may take, default is 180
             "HOSTNAME": str,           # first part of the address, default is ID
             "enabled": callable,       # (channel, IDs of the chosen ways from outside) -> bool; False when the service is not part of the core
             "HOMEPAGE": tuple,         # (group, icon, description, position) of its entry on the Homepage; none = no entry

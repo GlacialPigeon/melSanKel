@@ -30,7 +30,7 @@ def step_phases(channel: str) -> list[list[str]]:
         ["generate", "dns-core"],
         ["stable-ip"],
         ["domain-cert"],
-        ["core", "monitoring"] + (["ntfy-started", "ntfy-initialized"] if ntfy else []) + ["kuma-connected", "wud-started", "beszel-started", "homepage-started"],
+        ["core", "monitoring"] + (["ntfy-started", "ntfy-initialized"] if ntfy else []) + ["kuma-connected", "wud-started", "beszel-started", "extras-started", "homepage-started"],
         ["vault-account", "vault-signups-closed", "vault-connected"] + (["telegram-connected"] if telegram else [])
         + (["ntfy-ready"] if ntfy else []) + ["wud-connected", "kuma-channels"],
         ["outside"],

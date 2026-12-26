@@ -135,7 +135,7 @@ exec "{sys.executable}" "$@"
         (root / 'scripts/permissions.sh').write_text('exit 0\n')
         for name in ('preflight', 'system', 'vault-cli', 'images', 'generate', 'dns-core', 'stable-ip', 'outside',
                      'domain-cert', 'core', 'monitoring', 'ntfy-started', 'ntfy-initialized', 'kuma-connected',
-                     'wud-started', 'beszel-started', 'homepage-started'):
+                     'wud-started', 'beszel-started', 'extras-started', 'homepage-started'):
             (root / f'state/{name}.done').touch()
         for name in done:
             (root / f'state/{name}.done').touch()

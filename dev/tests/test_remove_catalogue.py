@@ -21,12 +21,12 @@ import selftest
 from _sample_config import sample_config
 
 CORE = {'vaultwarden', 'uptime-kuma', 'autokuma', 'ntfy', 'wud', 'pihole', 'nginx-proxy-manager', 'mailpit', 'beszel', 'homepage'}
-CHOSEN = {'cloudflared'}  # only with the access from outside through Cloudflare
+CHOSEN = {'cloudflared', 'paperless', 'scanner'}  # only when a person chooses them
 
 # --- 1. The definitions: exactly the core services, no dashboards, nothing optional ------------
 catalogue.configure(sample_config())
 apps = catalogue.build()
-assert {a.slug for a in apps} == CORE | CHOSEN and len(apps) == 11
+assert {a.slug for a in apps} == CORE | CHOSEN and len(apps) == 13
 assert catalogue.ALWAYS == set(selftest.CORE_SERVICES) == CORE | CHOSEN and catalogue.core_slugs() == CORE
 assert all(a.env['RESTART_POLICY'] == 'unless-stopped' for a in apps)
 for name in ('DASHBOARD', 'CATEGORY_MERGES', 'category', 'laravel'):

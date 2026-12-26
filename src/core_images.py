@@ -27,7 +27,8 @@ MODE = 'verified'
 # The newest version of the series the services are built for. For nearly every image that is `latest`. The `latest`
 # tag of Uptime Kuma is still version 1 on Docker Hub (found on a test VM: 1.23.17), while AutoKuma and the monitors
 # need version 2, which is published under `2`.
-LATEST_TAG = {'louislam/uptime-kuma': '2'}
+# Paperless does not work with Tika 4, and a newer PostgreSQL cannot read the data of an older one.
+LATEST_TAG = {'louislam/uptime-kuma': '2', 'postgres': '18', 'redis': '8', 'gotenberg/gotenberg': '8', 'apache/tika': '3.3.1.0'}
 
 
 def set_mode(mode: str) -> None:

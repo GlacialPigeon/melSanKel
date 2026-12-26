@@ -4,6 +4,7 @@ import json, secrets, re, os, string
 
 import access
 import core_images
+import extras
 import plugins
 from setup_config import derived_email, load, validate
 
@@ -12,6 +13,7 @@ USER_UID = USER_GID = 0
 CONFIGURED = False
 PLATFORM = 'linux/arm64'
 CHANNEL = 'ntfy'
+EXTRAS = {'services': extras.NONE}  # the optional services and their answers (extras.py)
 ACCESS = []  # the chosen ways to reach the services from outside (src/access_ways/)
 PROVIDER = 'duckdns'  # the domain provider plugin (src/providers/)
 TLS = 'production'  # 'staging' asks Let's Encrypt for a test certificate (no weekly limit, not trusted by browsers)
@@ -25,7 +27,7 @@ NTFY_TEMPLATE_MIN = (2, 14, 0)
 
 def configure(cfg):
     """Set all runtime values from a validated, locally stored configuration."""
-    global HOST, ROUTER, DOMAIN, EMAIL, ADMIN_EMAIL, TZ, USER, USER_UID, USER_GID, PROXY_CIDR, CONFIGURED, PLATFORM, CHANNEL, ACCESS, STACKS, PROVIDER, TLS
+    global HOST, ROUTER, DOMAIN, EMAIL, ADMIN_EMAIL, TZ, USER, USER_UID, USER_GID, PROXY_CIDR, CONFIGURED, PLATFORM, CHANNEL, ACCESS, EXTRAS, STACKS, PROVIDER, TLS
     validate(cfg)
     HOST = cfg["network"]["host_ip"]
     ROUTER = cfg["network"]["gateway"]
@@ -39,6 +41,7 @@ def configure(cfg):
     PROXY_CIDR = os.environ.get("MLSK_DOCKER_CIDR", "172.16.0.0/12")
     PLATFORM='linux/'+{'aarch64':'arm64','arm64':'arm64','x86_64':'amd64','amd64':'amd64'}[cfg['system']['architecture']]
     ACCESS=access.chosen(cfg)
+    EXTRAS=extras.saved(cfg)
     CHANNEL=cfg.get('notifications',{}).get('channel','ntfy')
     PROVIDER=cfg['domain']['provider']
     TLS=cfg.get('tls',{}).get('mode','production')
@@ -90,7 +93,8 @@ ALWAYS={m.ID for m in _SERVICES}
 FALLBACK_DNS='9.9.9.9'
 BESZEL_SOCKET='/beszel_socket/beszel.sock'
 def core_slugs():
-    return {m.ID for m in _SERVICES if getattr(m,'enabled',lambda channel,outside:True)(CHANNEL,[way.ID for way in ACCESS])}
+    optional={m.ID for m in extras.modules()}-set(extras.chosen({'extras':EXTRAS}))
+    return {m.ID for m in _SERVICES if m.ID not in optional and getattr(m,'enabled',lambda channel,outside:True)(CHANNEL,[way.ID for way in ACCESS])}
 def category_id(group):
     return 'category-'+re.sub(r'[^a-z0-9]+','-',group.lower()).strip('-')
 APPS=[]
