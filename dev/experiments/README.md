@@ -1,0 +1,7 @@
+# Preizkusi pred gradnjo (načrt `dev/plan/business.md`, razdelek 8)
+
+Pravi vsebniki na GitHubu, AMD64 in ARM64. Vsa gesla so naključna in veljajo samo med tekom. Program teh datotek ne uporablja.
+
+- `p1_vaultwarden.py`: povabilo, zbirka na osebo, geslo pred sprejemom, potrditev z `bw`, odvzem dostopa
+- `p2_restic.sh`: `restic` prek `rclone` na Sambo in SFTP, prekinitev, obnova, čiščenje
+- `p3_nextcloud.sh`: osebe, skupine, kopija med delom, obnova, nadgradnja

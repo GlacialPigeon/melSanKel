@@ -1,0 +1,37 @@
+name: Experiments for the business plan
+# Real containers, see dev/experiments/README.md. Never runs on main.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'feat/business'
+    paths:
+      - 'dev/experiments/**'
+      - '.github/workflows/experiments.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  experiment:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        name: [p1_vaultwarden, p2_restic, p3_nextcloud]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools for Vaultwarden
+        if: matrix.name == 'p1_vaultwarden'
+        run: |
+          python3 -m pip install --disable-pip-version-check --break-system-packages cryptography
+          sudo npm install --global --silent @bitwarden/cli
+      - name: Tools for the copies
+        if: matrix.name != 'p1_vaultwarden'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq restic rclone samba openssh-server
+      - name: Run
+        run: bash "dev/experiments/${{ matrix.name }}.sh"
