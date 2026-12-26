@@ -84,7 +84,9 @@ for user, folder, writable in (('backup1', 'backups', True), ('nas', '/volume1/b
             assert got.name.startswith('melsankel-20261203'), got
             print('OK    a new server finds and downloads the newest one, with a key of its own')
             other(': >/etc/ssh/keys/' + user)
-            print('INFO  key taken away:', fails(manager.rclone, 'lsf', manager.remote_path('sftp')))
+            refused = fails(manager.rclone, 'lsf', manager.remote_path('sftp'))
+            print('INFO  key taken away:', refused)
+            assert refused.startswith('The other device does not accept the key'), refused
             other(f"echo '{json.loads((root / 'key.json').read_text())}' >/etc/ssh/keys/{user}; rm /etc/ssh/ssh_host_*; ssh-keygen -A; kill -HUP 1")
             import time
             time.sleep(2)

@@ -31,7 +31,9 @@ CHANGED = "The other device has a new fingerprint. The backup was stopped, someb
 # What rclone says, in words; asked before the general reasons (src/rclone_config.py).
 REASONS = (
     (("key mismatch", "key is unknown", "knownhosts"), CHANGED),
-    (("unable to authenticate", "no supported methods remain"), "The other device does not accept the key yet"),
+    # A server that knows no other way to sign in hangs up, and a new OpenSSH shuts an address out for a while after several tries.
+    (("unable to authenticate", "no supported methods remain", "handshake failed: read tcp", "handshake failed: eof", "connection reset"),
+     "The other device does not accept the key yet. If you have just allowed it, try again in a minute"),
     (("permission denied", "operation not permitted", "sftp: \"failure\"", "read-only file system"), "The folder cannot be written to"),
     (("no space left", "disk quota"), "The other device is full"),
 )
