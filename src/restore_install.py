@@ -321,7 +321,7 @@ def facts() -> dict:
 def complete(backed_up: bool) -> None:
     """The last screen: what applies now, and what is left to do."""
     import docker_access
-    import kernel_memory
+    import raspberry_pi
     config = setup_config.load()
     connect = docker_access.reconnect(config['system']['username'], config['network']['host_ip'])
     older = docker_access.session_is_older()
@@ -329,8 +329,8 @@ def complete(backed_up: bool) -> None:
     columns([('Passwords', 'those of the backup, sign in everywhere as before'), ('Recovery key', 'the one of the backup applies again'),
              ('Split DNS', 'stays as it is in Tailscale')])
     steps = []
-    memory = kernel_memory.waiting()
-    if memory or kernel_memory.RESTART.exists():
+    memory = raspberry_pi.waiting()
+    if memory or raspberry_pi.RESTART.exists():
         # One restart does all of it: the updates, the memory of the containers on a Raspberry Pi and the access to Docker.
         if memory:
             why = 'Restart the server. Beszel can then show the memory of your services' + (', and your SSH session gets access to Docker:' if older else ':')

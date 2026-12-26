@@ -6,7 +6,8 @@ import os
 import re
 import shutil
 import subprocess
-import kernel_memory
+import raspberry_pi
+import packages as package_system
 from change_journal import _events, apt_extras, created_dirs
 
 
@@ -165,7 +166,7 @@ def purge_candidates(events):
 def _installed(names):
     found=[]
     for name in names:
-        ok,out=run(["dpkg-query","-W","-f=${db:Status-Status}",name])
+        ok,out=run(package_system.state(name))
         if ok and out.strip()=="installed":
             found.append(name)
     return found
@@ -244,7 +245,7 @@ def undo_host(allow_foreign=False,step=_silent):
             results.append({"sysctl":"net.ipv4.ip_forward","status":"REVERTED" if ok else "MANUAL_REVIEW"})
         else:
             results.append({"sysctl":"net.ipv4.ip_forward","status":"PRESERVED_CHANGED"})
-    results.extend(kernel_memory.undo(events))
+    results.extend(raspberry_pi.undo(events))
     if shutil.which("tailscale") and ("tailscale" in managed_packages(events) or any(e.get("kind")=="tailscale_prefs" for e in events)):
         with step('Tailscale') as found:
             found.extend(undo_tailscale(events))
@@ -285,14 +286,14 @@ def _undo_packages(events,foreign,bitwarden):
                             "reason":"Docker data in use or SSH through Tailscale"})
         else:
             # The repositories are back as they were; apt must know that before it plans anything.
-            run(["apt-get","-o","DPkg::Lock::Timeout=300","update"])
+            run(package_system.UPDATE)
             # The packages melSanKel installed and, apart from them, exactly what its apt runs pulled in (U2).
             # apt plans first: it may remove nothing else. No autoremove.
             for wanted in (packages+_installed(extras),packages):
-                ok,preview=run(["apt-get","-s","purge",*wanted])
-                removes=set(re.findall(r"^(?:Remv|Purg)\s+(\S+)",preview,re.M))
+                ok,preview=run(package_system.purge_plan(*wanted))
+                removes=package_system.removed_by_plan(preview)
                 if ok and removes.issubset(set(wanted)):
-                    done,_=run(["apt-get","-y","purge",*wanted])
+                    done,_=run(package_system.purge(*wanted))
                     results.append({"packages":wanted,"status":"REVERTED" if done else "MANUAL_REVIEW"})
                     if done and "docker-ce" in packages:
                         results.extend(remove_docker_leftovers())
@@ -300,7 +301,7 @@ def _undo_packages(events,foreign,bitwarden):
                         # Packages that were there before and only got the "manual" mark back to "automatic" (R16).
                         again=_installed(marked)
                         if again:
-                            fixed,_=run(["apt-mark","auto",*again])
+                            fixed,_=run(package_system.mark_automatic(*again))
                             results.append({"apt_mark":again,"status":"REVERTED" if fixed else "MANUAL_REVIEW"})
                     break
             else:

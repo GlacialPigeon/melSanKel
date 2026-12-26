@@ -13,6 +13,7 @@ from interaction import choice as choose_number
 
 import change_journal as journal
 import config_home
+import packages
 from rollback_host import managed_packages
 from setup_config import config_path, load
 
@@ -20,12 +21,6 @@ ROUTING_FILE=Path('/etc/sysctl.d/90-melsankel-routing.conf')
 
 STATUS=Path("/var/lib/melsankel-status")
 DOCKER_PATHS=("/var/lib/docker","/var/lib/containerd","/etc/docker")
-
-
-def _installed(name):
-    p=subprocess.run(["dpkg-query","-W","-f=${db:Status-Status}",name],
-                     capture_output=True,text=True,check=False)
-    return p.returncode==0 and p.stdout.strip()=="installed"
 
 
 def _clear_setup_state(config: Path, expected_uid: int) -> None:
@@ -174,7 +169,7 @@ def pending() -> list[str]:
         if shutil.which("bw"):
             errors.append("The Bitwarden CLI is still installed")
     for name in sorted(applied):
-        if not ownership.get(name,True) and _installed(name):
+        if not ownership.get(name,True) and packages.is_installed(name):
             errors.append(f"The package {name} is still installed")
     groups={}
     for e in events:

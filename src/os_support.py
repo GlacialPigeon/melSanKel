@@ -24,6 +24,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import packages
+
 HERE = Path(__file__).resolve().parent
 MACHINES = {'aarch64': 'arm64', 'arm64': 'arm64', 'x86_64': 'amd64', 'amd64': 'amd64'}
 FAMILIES = ('ubuntu', 'debian')
@@ -59,7 +61,7 @@ def read(path: str = '/etc/os-release') -> dict[str, str]:
 def userland_architecture() -> str:
     """The architecture of the installed packages (`dpkg`), not of the kernel: a 64-bit kernel can run a 32-bit system."""
     try:
-        return subprocess.run(['dpkg', '--print-architecture'], capture_output=True, text=True,
+        return subprocess.run(packages.ARCHITECTURE, capture_output=True, text=True,
                               timeout=10).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         return ''
@@ -152,6 +154,12 @@ def key_fingerprints(path: str) -> list[str]:
 
 def key_matches(name: str, path: str) -> bool:
     return fingerprint(name) in key_fingerprints(path)
+
+
+def model() -> str:
+    """The name of the board, for example "Raspberry Pi 4 Model B"; empty on an ordinary computer."""
+    path = Path('/proc/device-tree/model')
+    return path.read_bytes().rstrip(b'\0').decode(errors='replace') if path.exists() else ''
 
 
 def main(argv=None) -> int:

@@ -17,6 +17,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import packages as package_system
+
 GIB = 1024 ** 3
 MEMORY_BLOCK = 1 * GIB
 MEMORY_WARN = 2 * GIB
@@ -217,19 +219,6 @@ def _run(args):
     return result.returncode, result.stdout
 
 
-# --- cgroup memory on a Raspberry Pi (R18, 17.2): src/kernel_memory.py turns it on ----
-
-def cgroup_memory_available(controllers: str, proc_cgroups: str) -> bool:
-    """True when the kernel can enforce memory limits (cgroup v2 controller, or an enabled v1 entry)."""
-    if 'memory' in controllers.split():
-        return True
-    for line in proc_cgroups.splitlines():
-        fields = line.split()
-        if len(fields) >= 4 and fields[0] == 'memory':
-            return fields[3] == '1'
-    return False
-
-
 def _read(path: str) -> str:
     try:
         return Path(path).read_text()
@@ -247,16 +236,10 @@ class Probe:
 
     def installed_packages(self, names) -> list[str]:
         try:
-            result = subprocess.run(['dpkg-query', '-W', '-f=${db:Status-Status} ${Package}\n', *names],
-                                    capture_output=True, text=True, check=False)
+            result = subprocess.run([*package_system.LIST, *names], capture_output=True, text=True, check=False)
         except FileNotFoundError:
             return []  # not a Debian-family system: nothing of dpkg is installed
-        found = []
-        for line in result.stdout.splitlines():
-            state, _, package = line.partition(' ')
-            if state == 'installed' and package in names:
-                found.append(package)
-        return found
+        return [package for package in package_system.versions(result.stdout) if package in names]
 
     def snaps(self) -> list[str]:
         if not shutil.which('snap'):
@@ -357,7 +340,7 @@ def clean_system_message(found: list[tuple[str, str]]):
     packages = [what for group, what in found if group in ('package', 'conflict')]
     commands = []
     if packages:
-        commands.append('sudo apt-get purge ' + ' '.join(packages))
+        commands.append(package_system.purge_by_hand(*packages))
     commands.extend(f'sudo snap remove --purge {what}' for group, what in found if group == 'snap')
     if any(what == 'k3s' for _, what in found):
         commands.append('sudo /usr/local/bin/k3s-uninstall.sh')
@@ -441,11 +424,6 @@ def listening_ports() -> str:
 
 
 # --- the preflight --------------------------------------------------------------------
-
-def _model() -> str:
-    path = Path('/proc/device-tree/model')
-    return path.read_bytes().rstrip(b'\0').decode(errors='replace') if path.exists() else ''
-
 
 def preflight(root: str, confirm=None) -> int:
     sys.path.insert(0, str(Path(root) / 'src'))

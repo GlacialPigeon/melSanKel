@@ -60,8 +60,8 @@ with tempfile.TemporaryDirectory() as temp:
     line.write_text("console=tty1 rootwait cgroup_enable=memory\n")
     changed = snapshot.compare(take(files=first), take(files=snapshot.walk((), (str(line),))), [])
     assert list(changed) == ["Files with another size"] and str(line) in changed["Files with another size"][0], changed
-    import kernel_memory
-    assert str(kernel_memory.CMDLINE) in snapshot.FILES
+    import raspberry_pi
+    assert str(raspberry_pi.CMDLINE) in snapshot.FILES
 # Nothing changed: no difference, exit code 0 and the exceptions are named.
 allowed = snapshot.exceptions("/home/gregor/melsankel", "/home/gregor")
 report = snapshot.compare(before, take(), allowed)

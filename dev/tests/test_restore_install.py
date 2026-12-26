@@ -257,10 +257,10 @@ class LastScreen(unittest.TestCase):
 
     def shown(self, backed_up, older, memory=False, updates=False):
         import docker_access
-        import kernel_memory
+        import raspberry_pi
         out = io.StringIO()
         with patch.object(setup_config, 'load', return_value=self.CONFIG), patch.object(docker_access, 'session_is_older', return_value=older), \
-                patch.object(kernel_memory, 'waiting', return_value=memory), patch.object(kernel_memory, 'RESTART', types.SimpleNamespace(exists=lambda: updates)), \
+                patch.object(raspberry_pi, 'waiting', return_value=memory), patch.object(raspberry_pi, 'RESTART', types.SimpleNamespace(exists=lambda: updates)), \
                 contextlib.redirect_stdout(out):
             r.complete(backed_up)
         return out.getvalue()

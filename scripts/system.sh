@@ -57,7 +57,7 @@ for pkg in "${base_packages[@]}"; do
     packages_new+=("$pkg")
   fi
 done
-run_step --hidden "Updating package lists" apt-get -o DPkg::Lock::Timeout=300 update
+package_update
 if ((${#packages_new[@]})); then package_label='Installing system packages'; else package_label='Checking system packages'; fi
 # No service of these packages may start while they are installed: smartmontools would start `smartd` at once, which sends
 # SMART commands to every disk, and some USB bridges stop answering them (the system disk then drops out, found on a
@@ -70,7 +70,7 @@ if [[ ! -e $policy_rc ]]; then
   policy_created=1
   trap 'rm -f "$policy_rc"' EXIT
 fi
-apt_install_step "$package_label" apt-get -o DPkg::Lock::Timeout=300 install -y --no-install-recommends "${base_packages[@]}"
+package_install "$package_label" "${base_packages[@]}"
 if ((policy_created)); then rm -f "$policy_rc"; trap - EXIT; fi
 for pkg in "${base_packages[@]}"; do journal package-applied "$pkg"; done
 # smartmontools would start its own background check; `mlsk watch` reads the disk every six hours instead (36.5).
@@ -101,7 +101,7 @@ if [[ -e "$docker_source" ]]; then
   owned_apt_file "$docker_source" || docker_source_not_ours
 else
   journal file-before "$docker_source"
-  deb_arch="$(dpkg --print-architecture)"
+  deb_arch="$(package_architecture)"
   cat >/etc/apt/sources.list.d/docker.sources <<SOURCES
 Types: deb
 URIs: https://download.docker.com/linux/$os_family
@@ -126,9 +126,9 @@ done
 for dir in /etc/docker /etc/containerd /etc/systemd/system/docker.service.d /etc/systemd/system/containerd.service.d; do
   journal dir-before "$dir"
 done
-run_step --hidden "Updating package lists" apt-get -o DPkg::Lock::Timeout=300 update
+package_update
 if ((${#docker_new[@]})); then package_label='Installing Docker'; else package_label='Checking Docker packages'; fi
-apt_install_step "$package_label" apt-get -o DPkg::Lock::Timeout=300 install -y --no-install-recommends "${docker_packages[@]}"
+package_install "$package_label" "${docker_packages[@]}"
 for pkg in "${docker_packages[@]}"; do
   journal package-applied "$pkg"
 done
@@ -139,6 +139,6 @@ run_step --hidden 'Checking Docker' bash -c 'docker info && docker compose versi
 # Membership is recorded before change. A new SSH session is needed.
 bash "$ROOT/scripts/permissions.sh" "$ROOT" --add-docker-group >/dev/null
 # Some boards count the memory of containers only when the boot line says so. It needs the restart that follows.
-python3 "$ROOT/src/kernel_memory.py" enable
+python3 "$ROOT/src/raspberry_pi.py" enable
 complete system
 

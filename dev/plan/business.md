@@ -1,6 +1,6 @@
 # melSanKel: načrt za podjetja (veja `feat/business`)
 
-Stanje: 26. 12. 2026. Preizkusi P1 do P3 so uspeli (`dev/experiments/`), G2 (ponudnik Cloudflare) je napisan. Veja `main` se ne spreminja, združitev je samo na izrecen ukaz lastnika.
+Stanje: 26. 12. 2026. Preizkusi P1 do P3 so uspeli (`dev/experiments/`), G2 in G2a sta končana. Veja `main` se ne spreminja, združitev je samo na izrecen ukaz lastnika.
 
 Cilj: oseba, ki postavlja strežnike malim podjetjem, klonira repozitorij, odgovori na vprašanja in dobi delujoč strežnik z gesli, datotekami, dokumenti, kopijami računalnikov, računi za zaposlene in pravicami. Isto mora ostati uporabno doma. Raspberry Pi je podprta naprava, ni pa merilo za zasnovo.
 
@@ -246,20 +246,22 @@ Zahteva lastnika: obnoviti samo eno storitev, da se novejše spremembe drugih ne
 
 Pravilo lastnika: ena stvar je v eni datoteki. Sprememba storitve, sistema ali cilja ne sme zahtevati popravkov po drugih datotekah. Skupna koda ne vpraša po imenu (`if slug == ...`), ampak pokliče datoteko, ki to zna.
 
-Stanje 26. 12. 2026: ponudniki domen, cilji kopij in ukazi bota so že ločeni. Razlik med Debianom in Ubuntujem v pogojih skoraj ni, ker so v podatkih. Mešano je še:
+Narejeno 26. 12. 2026:
 
-| Kaj | Zdaj | Predlog |
-|---|---|---|
-| Nastavitev omrežja (NetworkManager, netplan, ifupdown) | vse v `src/static_ip.py`, 746 vrstic | `src/network_systems/`, ena datoteka na način |
-| Paketi in viri paketov | `apt-get` in `dpkg` v 15 datotekah | `src/systems/apt.py`; skripte kličejo samo namestitev, odstranitev in seznam |
-| Raspberry Pi (pomnilnik vsebnikov, napajanje, toplota) | `kernel_memory.py`, del `watch.py` in `host_checks.py` | `src/boards/raspberry_pi.py` |
-| Posebnosti storitev | okoli 10 pogojev po imenu v `catalogue.py`, `vault_sync.py`, `cli/services.py`, `uninstall.py` | neobvezne funkcije v `src/services/IME.py` |
-| Kanal obvestil | 18 pogojev po kanalu | lastnosti v `src/notifiers/IME.py` |
+| Kaj | Kje je zdaj |
+|---|---|
+| Nastavitev omrežja | `src/network_systems/`, ena datoteka na način (netplan, NetworkManager, systemd-networkd, ifupdown) |
+| Paketi | `src/packages.py` in `scripts/packages.sh` |
+| Raspberry Pi (pomnilnik vsebnikov, napajanje, toplota) | `src/raspberry_pi.py` |
+| Posebnosti storitev | `src/services/IME.py` |
+| Posebnosti kanalov obvestil | `src/notifiers/IME.py`; kateri so izbrani, pove `src/channels.py` |
 
-- Debian, Ubuntu in Raspberry Pi OS ostanejo skupaj v `apt.py`, ker se razlikujejo samo v podatkih (`supported_systems.json`). Ločena datoteka na distribucijo bi isto kodo trikrat ponovila.
+Kar je po naravi ena sama stvar, ostane po imenu: preverbe `mlsk watch` in `selftest` za posamezno storitev, prva nastavitev Kume, ntfy in Beszla ter viri paketov Dockerja, Tailscale in Node.js v skriptah.
+
+- Debian, Ubuntu in Raspberry Pi OS ostanejo skupaj, ker se razlikujejo samo v podatkih (`supported_systems.json`). Ločena datoteka na distribucijo bi isto kodo trikrat ponovila.
 - Nova storitev v svoji datoteki pove vse: vsebnike, podatke za kopijo in obnovo, račune in vloge, obvestila, preverbe, ali se sme objaviti.
-- Pogodbeni test zavrne ime storitve, sistema ali kanala v pogoju zunaj njegove datoteke. Tako se pravilo ohrani samo.
-- Preureditev ne spremeni delovanja ali besedil. Naredi se po delih, vsak del je svoj commit z vsemi testi.
+- `dev/tests/test_contract_one_file.py` zavrne ime storitve, sistema ali kanala v pogoju zunaj njegove datoteke. Dovoljene izjeme so naštete z razlogom.
+- Delovanje in besedila so ostala enaka: ustvarjene nastavitve vseh storitev in načrti omrežja so bili primerjani z `main`.
 
 ## 8. Preizkusi pred gradnjo
 
@@ -290,7 +292,7 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 
 - [x] G1 Preizkusi P1 do P3
 - [x] G2 Ponudnik Cloudflare in izbira ponudnika (`src/providers/cloudflare.py`; pravi žeton in certifikat potrdi naprava)
-- [ ] G2a Preureditev po 7a, pred novimi storitvami
+- [x] G2a Preureditev po 7a, pred novimi storitvami
 - [ ] G3 Zapisi DNS, Tailscale kot možnost, novi koraki
 - [ ] G4 Posredovanje pošte
 - [ ] G5 Kopija samo sprememb, cilj SFTP, obnova ene storitve (B23)

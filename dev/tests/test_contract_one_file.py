@@ -1,6 +1,7 @@
 """One thing, one file: the shared code never compares the name of a service, a channel, a provider, a destination or a network
 system. It asks the plugin (src/plugins.py), so a change stays in the file of that thing."""
 import ast
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -41,6 +42,14 @@ class OneFile(unittest.TestCase):
                     found.add((relative, ast.unparse(node)))
         self.assertEqual(sorted(found - ALLOWED), [], 'put it in the file of the plugin (dev/plugins.md)')
         self.assertEqual(sorted(ALLOWED - found), [], 'these exceptions are not needed any more')
+
+    def test_the_package_system_and_the_raspberry_pi_have_one_place(self):
+        homes = {'packages.py', 'packages.sh', 'raspberry_pi.py'}
+        # A program called from Python is a string of its own, from Bash the first word of a command.
+        python, bash = r"""['"](?:dpkg|dpkg-query|apt-get|apt-mark|vcgencmd)['"]""", r'(?m)(?:^\s*|\$\(|sudo |" )(?:dpkg|dpkg-query|apt-get|apt-mark) -'
+        for path in [*(ROOT / 'src').rglob('*.py'), *(ROOT / 'scripts').glob('*.sh'), ROOT / 'install.sh']:
+            if path.name not in homes:
+                self.assertEqual(re.findall(python if path.suffix == '.py' else bash, path.read_text()), [], path.name)
 
 
 if __name__ == '__main__':

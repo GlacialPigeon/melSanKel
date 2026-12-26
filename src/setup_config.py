@@ -25,6 +25,7 @@ import answers
 import channels
 import config_home
 import os_support
+import packages
 import plugins
 from interaction import Paused, ask, choice as choose_number, confirm, paused
 from terminal_format import blank_line, color as _color, columns, command_block, error as _error, heading as _format_heading, status as _status
@@ -147,8 +148,7 @@ def detect() -> dict:
     info = _os_info()
     support = os_support.current()
     network = _network()
-    model_path = Path("/proc/device-tree/model")
-    model = model_path.read_bytes().rstrip(b"\0").decode(errors="replace") if model_path.exists() else ""
+    model = os_support.model()
     groups = set(os.getgroups())
     return {
         "system": {
@@ -450,8 +450,7 @@ def ensure_tools(required, target):
     receipt=target.parent/'bootstrap-packages.json'
     records=json.loads(receipt.read_text()) if receipt.exists() else {}
     for package in missing:
-        check=subprocess.run(['dpkg-query','-W','-f=${db:Status-Status}',package],capture_output=True,text=True)
-        records.setdefault(package,{'previous':check.returncode==0 and check.stdout.strip()=='installed','applied':False})
+        records.setdefault(package,{'previous':packages.is_installed(package),'applied':False})
     _write_storage_state(receipt,records)
     print('\n  Installing the tools for the setup: '+', '.join(missing)+' ...',flush=True)
     log=target.parent/'bootstrap-details.log'
@@ -459,11 +458,11 @@ def ensure_tools(required, target):
     with log.open('a') as stream:
         log.chmod(0o600)
         try:
-            subprocess.run(['sudo','apt-get','-o','DPkg::Lock::Timeout=300','update'],check=True,stdout=stream,stderr=stream)
+            subprocess.run(['sudo',*packages.UPDATE],check=True,stdout=stream,stderr=stream)
             # The state before and after is written to the journal, so the removal takes back what apt pulled in (U2, R16).
             recorder=['sudo',sys.executable,str(Path(__file__).resolve().with_name('change_journal.py'))]
             subprocess.run([*recorder,'apt-before'],check=True,stdout=stream,stderr=stream)
-            subprocess.run(['sudo','apt-get','-o','DPkg::Lock::Timeout=300','install','-y','--no-install-recommends',*missing],check=True,stdout=stream,stderr=stream)
+            subprocess.run(['sudo',*packages.install(*missing)],check=True,stdout=stream,stderr=stream)
             subprocess.run([*recorder,'apt-after'],check=True,stdout=stream,stderr=stream)
         except subprocess.CalledProcessError:
             raise RuntimeError('Required setup tools could not be installed. Details: '+str(log)) from None

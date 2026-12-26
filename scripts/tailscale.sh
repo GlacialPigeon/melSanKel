@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 source "${1:?}/scripts/common.sh"
+source "$ROOT/scripts/packages.sh"
 need_root
 requires system
 check_host
@@ -24,8 +25,8 @@ if ! command -v tailscale >/dev/null 2>&1;then
   journal file-after "$keyring"
   journal file-after /etc/apt/sources.list.d/tailscale.list
   journal package tailscale
-  run_step --hidden "Updating package lists" apt-get -o DPkg::Lock::Timeout=300 update
-  apt_install_step "Installing Tailscale" apt-get -o DPkg::Lock::Timeout=300 install -y --no-install-recommends tailscale
+  package_update
+  package_install "Installing Tailscale" tailscale
   journal package-applied tailscale
 else
   ok 'Tailscale is already installed'

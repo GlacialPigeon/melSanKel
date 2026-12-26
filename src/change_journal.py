@@ -19,6 +19,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import packages
+
 STATE = Path("/var/lib/melsankel")
 JOURNAL = STATE / "changes.jsonl"
 SNAPSHOTS = STATE / "original-configs"
@@ -186,7 +188,7 @@ def record_forwarding(previous: str, status: str) -> None:
 
 def record_kernel_options(path: str, options: list, status: str) -> None:
     """Record the options added to the boot line, before and after the change. The file itself is not kept: the removal
-    takes out only these options (src/kernel_memory.py)."""
+    takes out only these options (src/raspberry_pi.py)."""
     if status not in ("planned", "applied") or not options:
         raise ValueError("Invalid kernel options state.")
     _append({"kind": "kernel_options", "path": path, "added": list(options), "status": status})
@@ -231,10 +233,9 @@ def record_tailscale_prefs(prefs: dict) -> None:
 
 def _apt_snapshot() -> tuple[set, set]:
     """(installed packages, packages marked as manually installed) right now."""
-    listed = subprocess.run(["dpkg-query", "-W", "-f=${Package}\t${db:Status-Status}\n"],
-                            capture_output=True, text=True, check=False)
-    installed = {line.split("\t")[0] for line in listed.stdout.splitlines() if line.endswith("\tinstalled")}
-    marked = subprocess.run(["apt-mark", "showmanual"], capture_output=True, text=True, check=False)
+    listed = subprocess.run(packages.LIST, capture_output=True, text=True, check=False)
+    installed = set(packages.versions(listed.stdout))
+    marked = subprocess.run(packages.MANUAL, capture_output=True, text=True, check=False)
     return installed, set(marked.stdout.split())
 
 

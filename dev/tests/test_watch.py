@@ -839,7 +839,7 @@ for old in ('alerts-timer', 'melsankel-alerts', "'alerts-check'", 'alert-state.j
 system = (ROOT / 'scripts/system.sh').read_text()
 assert 'smartmontools' in system
 # the packages are installed with services held back, and the hold is gone before Docker and the rest are installed
-hold, install, release = (system.index(x) for x in ("printf '#!/bin/sh\\nexit 101\\n'", 'apt_install_step "$package_label"', 'rm -f "$policy_rc"; trap - EXIT'))
+hold, install, release = (system.index(x) for x in ("printf '#!/bin/sh\\nexit 101\\n'", 'package_install "$package_label"', 'rm -f "$policy_rc"; trap - EXIT'))
 assert hold < install < release < system.index("Docker's official repository"), 'policy-rc.d must wrap only the base packages'
 assert '[[ ! -e $policy_rc ]]' in system, 'an existing policy-rc.d is never replaced'
 

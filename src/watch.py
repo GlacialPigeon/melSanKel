@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import channels
+import raspberry_pi
 import watch_settings
 from terminal_format import format_age, format_time
 
@@ -297,12 +298,8 @@ def check_disk_and_inodes(ctx):
 
 def check_temperature(ctx):
     host, s = ctx.host, ctx.settings
-    value = None
-    code, out = host.run(['vcgencmd', 'measure_temp'])
-    match = re.search(r'temp=([0-9.]+)', out) if code == 0 else None
-    if match:
-        value = float(match.group(1))
-    else:
+    value = raspberry_pi.temperature(host.run)
+    if value is None:
         text = host.read('/sys/class/thermal/thermal_zone0/temp')
         if text and text.strip().isdigit():
             value = int(text.strip()) / 1000
@@ -327,30 +324,15 @@ def check_memory(ctx):
                     figure=f"{percent:.0f}% available, {_gib(values['MemAvailable'] * 1024)} of {_gib(values['MemTotal'] * 1024)}")]
 
 
-LIMITS = ('under-voltage', 'processor speed capped', 'throttled', 'temperature limit')
-
-
-def limit_causes(bits):
-    """(power, heat): the names of the set bits by their cause. A slower processor is a result of one or the other:
-    of a weak power supply when under-voltage is reported, otherwise of heat."""
-    names = [name for index, name in enumerate(LIMITS) if bits >> index & 1]
-    slower = [name for name in names if name in LIMITS[1:3]]
-    power = [LIMITS[0], *slower] if LIMITS[0] in names else []
-    heat = [LIMITS[3], *slower] if LIMITS[3] in names else [] if power else slower
-    return power, heat
-
-
 def check_limits(ctx):
     """5: a weak power supply and heat, Raspberry Pi only. Bits 0 to 3 are "now", bits 16 to 19 "since the start"."""
     rows = (('power', 'Power supply', 'Use the original power supply and a short, good cable.', 'no under-voltage since the last start'),
             ('heat', 'Heat limit', 'Improve the cooling: a heat sink, a fan or an open case.', 'not slowed down by heat since the last start'))
-    code, out = ctx.host.run(['vcgencmd', 'get_throttled'])
-    match = re.search(r'0x([0-9a-fA-F]+)', out) if code == 0 else None
-    if not match:
+    limits = raspberry_pi.limits(ctx.host.run)
+    if limits is None:
         return [Reading(key, key, label, 'skipped', 'this server does not report it') for key, label, _, _ in rows]
-    bits = int(match.group(1), 16)
     found = []
-    for (key, label, advice, fine), now, past in zip(rows, limit_causes(bits & 0xF), limit_causes(bits >> 16 & 0xF)):
+    for (key, label, advice, fine), now, past in zip(rows, *limits):
         if now:
             state, detail = 'critical', f"Right now: {', '.join(now)}."
         elif past:

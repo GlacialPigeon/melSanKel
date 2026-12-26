@@ -12,8 +12,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'src'))
 os.environ['LC_ALL'] = 'C.UTF-8'
-import host_checks
-import kernel_memory as km
+import raspberry_pi as km
 
 LINE = 'console=serial0,115200 root=PARTUUID=1234-02 rootwait'
 WITHOUT, WITH = 'cpuset cpu io pids', 'cpuset cpu io memory pids'
@@ -58,8 +57,8 @@ class Server(unittest.TestCase):
 
         def record(path, options, state):
             self.events.append({'kind': 'kernel_options', 'path': path, 'added': options, 'status': state})
-        for patcher in (patch.object(km, 'CMDLINE', self.file), patch.object(km, 'RESTART', self.restart), patch.object(host_checks, '_model', lambda: PI),
-                        patch.object(host_checks, '_read', lambda path: self.files.get(path, '')), patch.object(km.change_journal, 'record_kernel_options', record)):
+        for patcher in (patch.object(km, 'CMDLINE', self.file), patch.object(km, 'RESTART', self.restart), patch.object(km.os_support, 'model', lambda: PI),
+                        patch.object(km, '_read', lambda path: self.files.get(path, '')), patch.object(km.change_journal, 'record_kernel_options', record)):
             patcher.start()
             self.addCleanup(patcher.stop)
 
@@ -84,7 +83,7 @@ class Server(unittest.TestCase):
         self.assertEqual((km.undo(self.events), self.file.read_text(), self.events), ([], mine, []))
 
     def test_another_server_is_left_alone(self):
-        with patch.object(host_checks, '_model', lambda: 'Orange Pi 5'):
+        with patch.object(km.os_support, 'model', lambda: 'Orange Pi 5'):
             self.assertFalse(km.enable())
         self.file.unlink()
         self.assertFalse(km.enable())
@@ -103,8 +102,8 @@ class Server(unittest.TestCase):
 
     def test_step_two_turns_it_on(self):
         system = (ROOT / 'scripts/system.sh').read_text()
-        self.assertLess(system.index('kernel_memory.py" enable'), system.index('complete system'))
-        self.assertIn('kernel_memory.undo(events)', (ROOT / 'src/rollback_host.py').read_text())
+        self.assertLess(system.index('raspberry_pi.py" enable'), system.index('complete system'))
+        self.assertIn('raspberry_pi.undo(events)', (ROOT / 'src/rollback_host.py').read_text())
 
 
 if __name__ == '__main__':

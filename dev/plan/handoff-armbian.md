@@ -36,7 +36,7 @@ Stanje 26. 12. 2026. Debian 13 VM, Ubuntu Server 26.04 VM in Raspberry Pi OS na 
 |---|---|---|
 | Prepoznava sistema | `src/os_support.py` (`classify`), `src/supported_systems.json` | Kakšna sta `ID` in `VERSION_ID`? Če je `ID` svoj, `ID_LIKE` in kodno ime dasta stanje `derivative`. Preveri tudi, kaj se zapiše v kopijo kot `os_id`, ker obnova zahteva isti sistem |
 | Omrežje | `src/static_ip.py` | `minimal` po dokumentaciji Armbiana uporablja systemd-networkd, strežniška slika CLI pa NetworkManager. Ali vmesnik nastavlja netplan? |
-| cgroup za pomnilnik | `src/kernel_memory.py` (`CMDLINE`, `missing`) | Korak 2 na Raspberry Pi doda `cgroup_enable=memory cgroup_memory=1` v `/boot/firmware/cmdline.txt`, uninstall ju vzame ven. Druge plošče imajo nastavitve v `/boot/armbianEnv.txt` (`extraargs`) |
+| cgroup za pomnilnik | `src/raspberry_pi.py` (`CMDLINE`, `missing`) | Korak 2 na Raspberry Pi doda `cgroup_enable=memory cgroup_memory=1` v `/boot/firmware/cmdline.txt`, uninstall ju vzame ven. Druge plošče imajo nastavitve v `/boot/armbianEnv.txt` (`extraargs`) |
 | Temperatura in napajanje | `src/watch.py` | `vcgencmd` morda ni nameščen. Takrat se temperatura bere iz `/sys/class/thermal`, vrstici `Power supply` in `Heat limit` se morata mirno preskočiti |
 | Dnevniki | `src/boot.py`, `mlsk watch` | Armbian ima lahko `/var/log` v pomnilniku in zram. Ali je prepoznava izpada napajanja pravilna, če dnevnika prejšnjega zagona ni? |
 | Uporabnik | `src/setup_config.py` | Prvi zagon poteka kot root in šele nato ustvari uporabnika. UID mora biti 1000 |

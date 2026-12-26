@@ -23,12 +23,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+import packages
+
 VERSION = 2
 FOLDER = '.snapshots'
 DEFAULT_NAME = 'before'
 # The folders whose content is listed (12.5). The home folder of the user is added: ~/.config.
 TREES = ('/etc', '/var/lib', '/usr/local', '/root')
-# Single files outside of them that the installation changes: the boot line of a Raspberry Pi (src/kernel_memory.py).
+# Single files outside of them that the installation changes: the boot line of a Raspberry Pi (src/raspberry_pi.py).
 FILES = ('/boot/firmware/cmdline.txt',)
 # Changes on every machine all the time and says nothing about the installation. Shown in the report, never hidden.
 NOISE = ('/var/lib/apt/lists', '/var/lib/systemd', '/var/lib/dpkg/lock', '/var/lib/dhcp', '/var/lib/NetworkManager',
@@ -110,17 +112,13 @@ def tailscale_settings(text: str):
 
 
 def collect(user: str, home: str, *, command=run, tree=walk) -> dict:
-    installed = {}
-    for line in command(['dpkg-query', '-W', '-f=${Package} ${Version} ${db:Status-Status}\n']).splitlines():
-        parts = line.split()
-        if len(parts) == 3 and parts[2] == 'installed':
-            installed[parts[0]] = parts[1]
+    installed = packages.versions(command(packages.LIST))
     groups = command(['id', '-nG', user]).split()
     return {
         'version': VERSION,
         'taken': datetime.datetime.now(datetime.timezone.utc).isoformat(),
         'user': user,
-        'packages': {'installed': installed, 'manual': sorted(command(['apt-mark', 'showmanual']).split())},
+        'packages': {'installed': installed, 'manual': sorted(command(packages.MANUAL).split())},
         'links': sorted(line.split(':')[1].strip().split('@')[0] for line in command(['ip', '-o', 'link']).splitlines() if ':' in line),
         'firewall': {'iptables': normalized_rules(command(['iptables-save'])), 'nft': normalized_rules(command(['nft', 'list', 'ruleset']))},
         'listening': listening(command(['ss', '-tlnp'])),

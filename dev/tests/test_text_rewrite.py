@@ -38,7 +38,7 @@ BANNED = {
 PYTHON_ALLOWED = {
     # (file, exact text): internal identifiers and hardware detection, not messages.
     ('host_storage.py', 'Raspberry Pi'),
-    ('kernel_memory.py', 'Raspberry Pi'),
+    ('raspberry_pi.py', 'Raspberry Pi'),
 }
 
 

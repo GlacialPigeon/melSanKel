@@ -18,6 +18,7 @@ import change_journal as journal
 import config_home
 import host_guard
 import host_storage
+import packages
 from setup_config import config_path, load, save
 
 FSTAB_PATH=Path('/etc/fstab')
@@ -155,14 +156,13 @@ def _check_clean_first_install():
 
 def _ensure_ext4_tools():
     if shutil.which('mkfs.ext4'):return
-    package=subprocess.run(['dpkg-query','-W','-f=${db:Status-Status}','e2fsprogs'],
-                           capture_output=True,text=True,check=False)
-    journal.record_package('e2fsprogs',package.returncode==0 and package.stdout.strip()=='installed')
-    run('apt-get','-o','DPkg::Lock::Timeout=300','update')
+    before=packages.is_installed('e2fsprogs')
+    journal.record_package('e2fsprogs',before)
+    run(*packages.UPDATE)
     journal.apt_before()
-    run('apt-get','-o','DPkg::Lock::Timeout=300','install','-y','--no-install-recommends','e2fsprogs')
+    run(*packages.install('e2fsprogs'))
     journal.apt_after()
-    journal.record_package('e2fsprogs',package.returncode==0 and package.stdout.strip()=='installed','applied')
+    journal.record_package('e2fsprogs',before,'applied')
     if not shutil.which('mkfs.ext4'):raise RuntimeError('e2fsprogs installed, but mkfs.ext4 is still unavailable.')
 
 

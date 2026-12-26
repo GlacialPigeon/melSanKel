@@ -3,6 +3,16 @@
 base_packages=(ca-certificates curl gnupg openssl python3 python3-yaml iproute2 util-linux e2fsprogs age rclone smartmontools)
 docker_packages=(docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin)
 
+# The only place of the Bash part that knows apt and dpkg (the Python part: src/packages.py).
+package_update() { run_step --hidden "Updating package lists" apt-get -o DPkg::Lock::Timeout=300 update; }
+# package_install [--hidden] LABEL PACKAGE...: what apt adds is written to the journal (apt_install_step).
+package_install() {
+  local options=()
+  if [[ "$1" == --hidden ]]; then options=(--hidden); shift; fi
+  local label="$1"; shift
+  apt_install_step ${options[@]+"${options[@]}"} "$label" apt-get -o DPkg::Lock::Timeout=300 install -y --no-install-recommends "$@"
+}
+package_architecture() { dpkg --print-architecture; }
 package_installed() { dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null | grep -qx installed; }
 
 # What will be installed, by purpose and with its source, and what this server has already. Nothing is printed when

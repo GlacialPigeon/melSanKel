@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""Raspberry Pi: let the kernel count the memory of every container.
+"""Everything that only a Raspberry Pi needs: the memory count of the kernel, and what the firmware says about heat and power.
 
 The firmware starts the kernel with `cgroup_disable=memory`. Beszel then shows nothing about the containers and writes an error for
 each of them every minute, and `mem_limit` of an application has no effect. Two options in the boot line turn the count on; a later
 option wins. They need a restart. The journal knows which options were added, so the removal takes out only those and keeps every
 other change of the file, also a later one.
 
-    sudo python3 kernel_memory.py enable     # step 2: adds what is missing, asks for a restart
+    sudo python3 raspberry_pi.py enable     # step 2: adds what is missing, asks for a restart
 """
 import os
+import re
 import stat
 import sys
 import tempfile
 from pathlib import Path
 
 import change_journal
-import host_checks
+import os_support
 from terminal_format import status
 
 CMDLINE = Path('/boot/firmware/cmdline.txt')
@@ -23,6 +24,24 @@ RESTART = Path('/run/reboot-required')
 DISABLED = 'cgroup_disable=memory'
 BOARD = 'Raspberry Pi'
 OPTIONS = ('cgroup_enable=memory', 'cgroup_memory=1')
+
+
+def _read(path):
+    try:
+        return Path(path).read_text()
+    except OSError:
+        return ''
+
+
+def cgroup_memory_available(controllers: str, proc_cgroups: str) -> bool:
+    """True when the kernel can enforce memory limits (cgroup v2 controller, or an enabled v1 entry)."""
+    if 'memory' in controllers.split():
+        return True
+    for line in proc_cgroups.splitlines():
+        fields = line.split()
+        if len(fields) >= 4 and fields[0] == 'memory':
+            return fields[3] == '1'
+    return False
 
 
 def _first_line(text):
@@ -49,9 +68,8 @@ def removed(text, options):
 
 
 def counting(controllers=None, cgroups=None):
-    read = host_checks._read
-    return host_checks.cgroup_memory_available(read('/sys/fs/cgroup/cgroup.controllers') if controllers is None else controllers,
-                                               read('/proc/cgroups') if cgroups is None else cgroups)
+    return cgroup_memory_available(_read('/sys/fs/cgroup/cgroup.controllers') if controllers is None else controllers,
+                                   _read('/proc/cgroups') if cgroups is None else cgroups)
 
 
 def missing(model, text, running, counts):
@@ -89,7 +107,7 @@ def enable():
         return False
     text = CMDLINE.read_text(encoding='utf-8')
     counts = counting()
-    options = missing(host_checks._model(), text, host_checks._read('/proc/cmdline'), counts)
+    options = missing(os_support.model(), text, _read('/proc/cmdline'), counts)
     if not options or not text.strip():
         return False
     change_journal.record_kernel_options(str(CMDLINE), options, 'planned')
@@ -123,13 +141,45 @@ def undo(events):
 
 def waiting():
     """The options are in place, only the restart is missing."""
-    return _usable() and BOARD in host_checks._model() and not counting() \
+    return _usable() and BOARD in os_support.model() and not counting() \
         and all(option in _first_line(CMDLINE.read_text(encoding='utf-8'))[0].split() for option in OPTIONS)
+
+
+# --- what the firmware reports (`vcgencmd`), for `mlsk watch` ---
+
+def temperature(run):
+    """The processor in °C, or None: another board, or no answer. `run(command)` gives (exit code, output)."""
+    code, out = run(['vcgencmd', 'measure_temp'])
+    match = re.search(r'temp=([0-9.]+)', out) if code == 0 else None
+    return float(match.group(1)) if match else None
+
+
+LIMITS = ('under-voltage', 'processor speed capped', 'throttled', 'temperature limit')
+
+
+def limit_causes(bits):
+    """(power, heat): the names of the set bits by their cause. A slower processor is a result of one or the other:
+    of a weak power supply when under-voltage is reported, otherwise of heat."""
+    names = [name for index, name in enumerate(LIMITS) if bits >> index & 1]
+    slower = [name for name in names if name in LIMITS[1:3]]
+    power = [LIMITS[0], *slower] if LIMITS[0] in names else []
+    heat = [LIMITS[3], *slower] if LIMITS[3] in names else [] if power else slower
+    return power, heat
+
+
+def limits(run):
+    """((power, heat) now, (power, heat) since the start), or None. Bits 0 to 3 are "now", bits 16 to 19 "since the start"."""
+    code, out = run(['vcgencmd', 'get_throttled'])
+    match = re.search(r'0x([0-9a-fA-F]+)', out) if code == 0 else None
+    if not match:
+        return None
+    bits = int(match.group(1), 16)
+    return limit_causes(bits & 0xF), limit_causes(bits >> 16 & 0xF)
 
 
 def main(argv):
     if argv != ['enable']:
-        raise SystemExit('Use: kernel_memory.py enable')
+        raise SystemExit('Use: raspberry_pi.py enable')
     try:
         enable()
     except (OSError, RuntimeError, ValueError) as error:
