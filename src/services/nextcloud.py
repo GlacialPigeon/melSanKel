@@ -177,10 +177,6 @@ class Accounts:
         return {name: {'active': item.get('enabled', True), 'email': item.get('email') or '', 'system': name == admin}
                 for name, item in (_json('user:list', '--info', '--limit=5000') or {}).items()}
 
-    def signed_in(self, user) -> bool:
-        """Files go only to a person who has signed in once, because the folder is made then."""
-        return not _json('user:info', user).get('last_seen', '1970').startswith('1970')
-
     def prepare(self):
         import cli.base as base
         people_changed(base.ROOT)
@@ -211,7 +207,7 @@ class Accounts:
 
     def delete(self, user, to=None):
         """With `to`, that person gets the files in a folder of their own."""
-        if to and self.signed_in(user):  # without a sign-in there are no files
+        if to:
             occ('files:transfer-ownership', user, to)
         occ('user:delete', user)
 

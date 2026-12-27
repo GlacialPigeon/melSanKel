@@ -223,9 +223,6 @@ def delete(name=None):
         if not able:base.abort('Nobody else has these accounts yet. Create them first:','mlsk people apply')
         to=_find(able,None,'Who gets them?')
         if not to:return
-        for module in modules:
-            if hasattr(module.Accounts,'signed_in') and not module.Accounts().signed_in(state[to['id']]['services'][module.ID]['user']):
-                base.abort(f"{to['name']} has to sign in to {module.LABEL} once before that. Then try again:",f'mlsk people delete "{person["name"]}"')
     else:
         word=interaction.ask(f"type {_first(person['name'])} to delete them (Enter cancels)",optional=True);blank_line()
         if (word or '').strip().casefold()!=_first(person['name']).casefold():

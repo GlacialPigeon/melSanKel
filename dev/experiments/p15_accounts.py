@@ -80,7 +80,8 @@ base.compose('vaultwarden', 'up', '-d', '--wait', capture_output=True)
 print('OK    the owner has an account with two-step login and an organization, and nobody else can register', flush=True)
 
 LISTED = [{'id': 'p-ana', 'name': 'Ana Example', 'email': ana.email, 'roles': ['owner'], 'groups': [GROUP]}, {'id': 'p-bor', 'name': 'Bor Example', 'email': bor.email, 'roles': ['user'], 'groups': [GROUP]},
-          {'id': 'p-cene', 'name': 'Cene Example', 'email': cene.email, 'roles': ['user', 'it'], 'groups': []}]
+          {'id': 'p-cene', 'name': 'Cene Example', 'email': cene.email, 'roles': ['user', 'it'], 'groups': []},
+          {'id': 'p-dan', 'name': 'Dan Example', 'email': 'dan@example.com', 'roles': ['user'], 'groups': []}]
 people.save(STACKS, {'groups': {GROUP: {'files': 'edit', 'documents': 'view', 'passwords': 'view'}}, 'people': LISTED})
 
 
@@ -116,7 +117,7 @@ def request(service, path, user, password, method='GET', data=None, kind=''):
 
 
 text = mlsk('apply', '1')
-assert text.count('are ready') == 3
+assert text.count('are ready') == 4
 assert 'Everybody on the list has their accounts' in mlsk('apply')
 passwords = {}
 
@@ -132,13 +133,13 @@ with opened() as environment:
     bw('sync')
     groups = {item['externalId']: item['id'] for item in json.loads(bw('list', 'org-collections', '--organizationid', organization)) if item['externalId']}
     print('INFO  collections:', sorted(groups))
-    for person in ('ana', 'bor', 'cene'):
+    for person in ('ana', 'bor', 'cene', 'dan'):
         for item in json.loads(bw('list', 'items', '--collectionid', groups['melsankel-person-p-' + person])):
             passwords[item['login']['username'], item['name'].lower()] = item['login']['password']
     vault_sync.cli(['create', 'item', '--organizationid', organization], environment, input_text=bw('encode', input_text=json.dumps(
             {'organizationId': organization, 'collectionIds': [groups['melsankel-group-' + GROUP]], 'folderId': None, 'type': 1, 'name': 'Bank', 'notes': None, 'favorite': False,
              'fields': [], 'login': {'username': 'company', 'password': 'x', 'totp': None, 'uris': []}, 'reprompt': 0})))
-assert len(passwords) == 6, sorted(passwords)
+assert len(passwords) == 8, sorted(passwords)
 print('OK    the first passwords are in the collection of each person')
 
 
@@ -185,7 +186,7 @@ print('OK    Paperless: the owner sees everything, the group its scans, nobody e
 bor.accept()
 print('INFO  watch:', subprocess.run(['sudo', '/usr/bin/python3', '-c', "import sys; sys.path.insert(0, sys.argv[1]); import plugins, watch, pathlib; print(plugins.get('services', 'vaultwarden').watch(pathlib.Path('/opt/stacks'), 0, watch.Reading))",
                                  str(ROOT / 'src')], capture_output=True, text=True))
-mlsk('confirm', '1', '1')
+mlsk('confirm', '1', '1', '2')
 bor.sign_in()
 assert {item['name'] for item in json.loads(bor.bw('list', 'items'))} == {'Nextcloud', 'Paperless', 'Bank'}
 print('OK    Vaultwarden: after the confirmation Bor sees his passwords and those of the group', flush=True)
@@ -221,15 +222,25 @@ assert all(status in (401, 403, 503) for status, _ in closed.values())
 bor.bw('sync')
 assert json.loads(bor.bw('list', 'items')) == []
 print('OK    Bor has no access anywhere', flush=True)
-mlsk('delete', '1', '1', name='Bor Example')
-found = files('ana.example', '', 'PROPFIND')[1].decode()
-print('INFO  files of Ana:', sorted(urllib.parse.unquote(part.split('<')[0]) for part in found.split('<d:href>')[1:]))
-assert 'own' in papers('ana.example') and 'bor.example' not in plugins.get('services', 'paperless').Accounts().existing()
+# Cene has never signed in to Nextcloud, neither has Dan.
+mlsk('delete', '1', '2', name='Bor Example')
 
-cloud = plugins.get('services', 'nextcloud').Accounts()
-assert not cloud.signed_in('cene.example')
-request('paperless', '/api/documents/post_document/', 'cene.example', passwords['cene.example', 'paperless'], 'POST', body.replace(b'own.pdf', b'cene.pdf').replace(b'%%EOF', b'%%EOF '), 'multipart/form-data; boundary=x')
+
+def names(user, folder=''):
+    found = files(user, folder, 'PROPFIND')[1].decode().split('<d:href>')[1:]
+    return sorted(urllib.parse.unquote(part.split('<')[0]).split(f'/{user}/', 1)[1] for part in found)
+
+
+given = next(name for name in names('cene.example') if name.startswith('Transferred'))
+assert given + 'own.txt' in names('cene.example', given), names('cene.example', given)
+cloud, documents = (plugins.get('services', name).Accounts() for name in ('nextcloud', 'paperless'))
+assert papers('cene.example') == ['own'] and 'bor.example' not in {*documents.existing(), *cloud.existing()}
+print('OK    Cene has the files and documents of Bor', flush=True)
 mlsk('remove', '1', name='Cene Example')
 mlsk('delete', '2', 'Cene', name='Cene Example')
-assert set(accounts.load(STACKS)) == {'p-ana'} and 'cene.example' not in cloud.existing()
-print('OK    everything of Cene is gone')
+assert papers('ana.example') == ['scan1', 'scan2'] and papers('dan.example') == [], 'the private document is not left to everybody'
+assert request('paperless', '/api/trash/', 'dan.example', passwords['dan.example', 'paperless'])[1].find(b'"count":0') > 0
+mlsk('remove', '1', name='Dan Example')
+mlsk('delete', '1', '1', name='Dan Example')
+assert set(accounts.load(STACKS)) == {'p-ana'} and set(cloud.existing()) == {'operator', 'ana.example'}, cloud.existing()
+print('OK    everything of Cene and Dan is gone')

@@ -79,7 +79,7 @@ people:
 
 - Identiteta osebe je stalen `id`, ki ga doda program. Sprememba imena ali e-pošte ne ustvari nove osebe.
 - Neznan ključ, neznana skupina, podvojen naslov ali datoteka brez osebe `owner` je napaka pred vsako spremembo.
-- Preslikava stopenj je v podatkih posamezne storitve (`src/services/*.py`, nov neobvezen del `accounts`), ne v skupni kodi. Nova storitev z računi je še vedno ena datoteka (D8).
+- Preslikava stopenj je v podatkih posamezne storitve (`src/services/*.py`, nov neobvezen del `Accounts`; Vaultwarden je v `src/vault_people.py`, ker ga lahko odpre samo oseba z glavnim geslom), ne v skupni kodi. Nova storitev z računi je še vedno ena datoteka (D8).
 
 ### Ukazi
 
@@ -88,10 +88,9 @@ people:
 | `mlsk people` | meni: osebe, skupine, pravice |
 | `mlsk people edit` | ves seznam v urejevalniku besedila, za veliko oseb naenkrat |
 | `mlsk people apply` | pokaže razlike, po potrditvi jih izvede; ponovljivo |
-| `mlsk people check` | samo razlike med datoteko in aplikacijami |
 | `mlsk people confirm` | potrdi člane, ki so sprejeli vabilo |
 | `mlsk people remove NAME` | zapre dostope in izpiše gesla, ki jih je treba zamenjati |
-| `mlsk people delete NAME [--give-to NAME]` | izbriše podatke ali jih prenese |
+| `mlsk people delete NAME` | po odhodu: vpraša, ali podatke dobi druga oseba ali se izbrišejo |
 
 ### Pot nove osebe
 
@@ -330,13 +329,15 @@ Tečejo na GitHubu s pravimi vsebniki, na AMD64 in ARM64. Če preizkus ne uspe, 
 - [x] P10 in P11 Paperless in skener na AMD64 in ARM64: slovenska prepoznava, sken skupine dobi njeno oznako, Wordov dokument, kopija med delovanjem in po kratki ustavitvi, obnova.
 - [x] P12 Nextcloud 34 in 35: skupne mape in pravice skupin, neuspela nadgradnja z vrnitvijo, uspela nadgradnja, kopija in obnova. Poraba v mirovanju okoli 300 MB.
 - [x] P13 in P14 UrBackup: geslo pred prvim zagonom, program za računalnik brez prijave v stran, pravi odjemalec (Linux), svoj disk, odklopljen disk, odstranitev z ohranjenimi kopijami. Odjemalec za Windows še ni preizkušen.
+- [x] P15 računi: `mlsk people apply`, `confirm`, `remove`, `delete` s pravimi Vaultwarden (lastnik z dvostopenjsko prijavo, zaprta registracija), Nextcloud in Paperless, spremenjene pravice, odstranjena skupina, prenos in izbris podatkov.
 - [ ] P5 Tunnel: objava ene storitve, naslov obiskovalca, datoteka nad 100 MB z odjemalcem, zasebna pot prek Cloudflare One. Teče na napravi.
 
 Ugotovitve (26. 12. 2026, AMD64 in ARM64, Vaultwarden 1.38.0, Nextcloud 32 in 33, PostgreSQL 17, restic 0.16.4):
 
 - P1 deluje v celoti: geslo čaka v zbirki, preden oseba ima račun, pred potrditvijo ne vidi ničesar, po odvzemu ji ostanejo samo zasebni vnosi. Stanje "sprejeto, čaka potrditev" se prebere iz baze brez gesla.
 - Tveganje pri P1: povabilo gre prek vmesnika, ki ga uporablja spletna stran, ne prek zagotovljenega javnega API. V različici 1.38.0 stare poti za registracijo ni več. Zato P1 ostane stalen test za novo različico Vaultwardena, `people apply` pa ob napaki pokaže ročno pot.
-- P1 še ne pokriva lastnika z vklopljeno 2FA (B10). `bw` takrat vpraša za kodo. Preveriti pri G9.
+- P15: lastnik z 2FA (B10) deluje, `mlsk` vpraša za kodo samo ob prvi prijavi na strežniku. Podprta je aplikacija s kodami, ne ključ ali e-pošta.
+- P15: dokument brez lastnika v Paperless vidijo vsi. Zato sken od začetka pripada skrbniku, skupina pa ga dobi po svoji oznaki. Po izbrisu osebe nič ne ostane brez lastnika.
 - P2: druga kopija 300 MB podatkov je prenesla okoli 1 MB ali manj, na Sambo in na SFTP. Spremenjen ključ strežnika SSH se zavrne. Kratek izpad povezave (nekaj sekund) kopije ne prekine. Daljši izpad še ni preizkušen, preveriti pri G5.
 - P2: `forget` poleg 7/4/12 obdrži še najstarejšo kopijo, dokler jih ni dovolj.
 - P3: kopija med nalaganjem datotek, obnova v prazne vsebnike in ena glavna različica naprej delujejo. Dve glavni različici naenkrat Nextcloud zavrne. Na testnih podatkih je bil nedosegljiv 8 do 10 s.
@@ -361,7 +362,7 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 - [x] G6 Neobvezne storitve v čarovniku, Paperless, skener
 - [x] G7 Nextcloud
 - [x] G8 UrBackup
-- [ ] G9 Osebe, skupine, pravice, odhod
+- [x] G9 Osebe, skupine, pravice, odhod
 - [x] G10 Tunnel za Vaultwarden in ntfy (B18, B19); Nextcloud in Paperless se dodata z njima (G6, G7)
 - [x] G10a Izklop tunela (`mlsk access`)
 - [x] G10b Lastna aplikacija prek Cloudflare (B25)
