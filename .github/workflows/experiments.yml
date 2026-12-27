@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
-        name: [p1_vaultwarden, p2_restic, p3_nextcloud, p4_cloudflare, p6_local, p7_tunnel, p8_mail, p9_sftp, p10_paperless, p11_extras, p12_nextcloud]
+        name: [p1_vaultwarden, p2_restic, p3_nextcloud, p4_cloudflare, p6_local, p7_tunnel, p8_mail, p9_sftp, p10_paperless, p11_extras, p12_nextcloud, p13_urbackup]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
