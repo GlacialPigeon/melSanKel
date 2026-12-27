@@ -24,6 +24,7 @@ from pathlib import Path
 
 import certificates
 import channels
+import disk_forecast
 import mail_relay
 import plugins
 import raspberry_pi
@@ -46,6 +47,7 @@ IO_ERROR = re.compile(r'i/o error|blk_update_request|ext4-fs error|mmc\w*: .*(er
 # (warning, critical, recovery) titles per check; a missing warning title falls back to the critical one.
 TEXT = {
     'disk': ('The disk is filling up', 'The disk is almost full', 'Disk space is back to normal'),
+    'disk-soon': ('The disk will be full soon', 'The disk will be full soon', ''),
     'inodes': ('The disk is running out of file entries', 'The disk has almost no file entries left', 'File entries are back to normal'),
     'temperature': ('The server is running hot', 'The server is overheating', 'Temperature is back to normal'),
     'memory': ('Memory is running low', 'Memory is almost used up', 'Memory is back to normal'),
@@ -81,7 +83,7 @@ TEXT = {
 
 # The Telegram command that deals with a message, said in the text on channels without buttons (5.7).
 COMMAND_FOR = {
-    'disk': '/disk', 'inodes': '/disk', 'certificate': '/cert', 'backup': '/backup_now', 'backup-copy': '/backup', 'wud': '/updates', 'apps': '/apps',
+    'disk': '/disk', 'disk-soon': '/disk', 'inodes': '/disk', 'certificate': '/cert', 'backup': '/backup_now', 'backup-copy': '/backup', 'wud': '/updates', 'apps': '/apps',
     'units': '/services', 'restarts': '/services', 'tailscale': '/net', 'address': '/net', 'signups': '/signups_close',
     'ntfy': '/net', 'smart': '/watch', 'io': '/watch', 'time': '/watch', 'temperature': '/status', 'memory': '/status',
     'power': '/status', 'heat': '/status', 'reboot': '/status', 'tailscale-key': '/net', 'split-dns': '/net', 'sleep': '/watch',
@@ -299,9 +301,19 @@ def check_disk_and_inodes(ctx):
         key = 'disk-' + name
         state = high_state(usage['used_pct'], s['disk.warning'], s['disk.critical'], s['disk.recover'], ctx.previous(key))
         spoken = 'The system disk' if name == 'system' else f'The data disk {path}'
-        readings.append(Reading(key, 'disk', 'Disk ' + label, state, f"{spoken} is {usage['used_pct']:.0f}% full, {_gib(usage['free'])} free.",
+        space = ctx.tracker('space-' + name)
+        disk_forecast.note(space, ctx.now, usage['free'])
+        forecast = disk_forecast.look(space, usage['free'])
+        full = f"{spoken} is {usage['used_pct']:.0f}% full, {_gib(usage['free'])} free."
+        growing = disk_forecast.soon(forecast, ctx.previous('disk-soon-' + name) != 'ok')
+        grows = f' It grew by about {disk_forecast.size(forecast.per_day)} a day and would be full in {disk_forecast.in_words(forecast.days)}.' if growing else ''
+        readings.append(Reading(key, 'disk', 'Disk ' + label, state, full + (grows if state != 'ok' else ''),
                                 advice='See what can be deleted: mlsk clean --dry-run',
                                 figure=f"{usage['used_pct']:.0f}% full, {_gib(usage['free'])} free"))
+        if forecast:  # a disk that is too full already has its own message, with the same sentence
+            readings.append(Reading('disk-soon-' + name, 'disk-soon', 'Growth of the ' + ('system disk' if name == 'system' else label), 'warning' if grows and state == 'ok' else 'ok',
+                                    full + grows, advice='See what can be deleted: mlsk clean --dry-run',
+                                    figure=f'about {disk_forecast.size(max(0, forecast.per_day))} a day' + (f', full in {disk_forecast.in_words(forecast.days)}' if growing else '')))
         key = 'inodes-' + name
         if usage['inode_pct'] is None:
             readings.append(Reading(key, 'inodes', 'Inodes ' + label, 'skipped', 'this file system has no inode table'))

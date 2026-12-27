@@ -104,7 +104,7 @@ class WatchHost(watch.Host):
 FIGURES={'disk-system':'Disk','disk-data':'Data disk','temperature':'Temperature','memory':'Memory','backup':'Backup','certificate':'Certificate'}
 
 # `mlsk watch --all`: the checks by subject, by the group of the reading. A check that is not here stands under `Other`.
-SUBJECTS=(('Hardware',('disk','inodes','temperature','memory','power','heat','io','smart')),
+SUBJECTS=(('Hardware',('disk','disk-soon','inodes','temperature','memory','power','heat','io','smart')),
           ('System',('units','restarts','time','reboot','sleep')),
           ('Network',('address','certificate','tailscale','tailscale-key','split-dns')),
           ('Backups',('backup','backup-copy','backup-test')),
