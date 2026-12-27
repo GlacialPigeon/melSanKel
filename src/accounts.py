@@ -10,6 +10,7 @@ import os
 import re
 import secrets
 import tempfile
+import time
 import unicodedata
 from pathlib import Path
 
@@ -23,7 +24,8 @@ DEFAULT_LEVEL = {'files': 'edit', 'documents': 'edit', 'passwords': 'view'}
 
 
 def load(root) -> dict:
-    """{id: {'name', 'email', 'closed', 'services': {service: {'user', 'spec'}}}}"""
+    """{id: {'name', 'email', 'services': {service: {'user', 'spec', 'groups', 'since'}}}}. `closed` and `deleted` say when that happened. An entry
+    never goes away, because a backup from before that has the account; what it had is then in `gone`."""
     path = Path(root) / FILE
     return json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
 
@@ -41,6 +43,11 @@ def save(root, state: dict) -> None:
         Path(temporary).unlink(missing_ok=True)
 
 
+def now() -> str:
+    """In the form of the names of the backups, so the two can be compared."""
+    return time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())
+
+
 def with_accounts(installed) -> list:
     """The services with accounts of their own that are on this server."""
     found = [module for module in plugins.load('services') if hasattr(module, 'Accounts') and module.ID in installed]
@@ -49,6 +56,17 @@ def with_accounts(installed) -> list:
 
 def level(data: dict, group: str, area: str) -> str:
     return data['groups'].get(group, {}).get(area, DEFAULT_LEVEL[area])
+
+
+def known_again(data, state) -> bool:
+    """Somebody who left and is on the list again is the same person, also when the entry in the list is a new one. True when the list changed."""
+    left = {entry['email'].casefold(): identifier for identifier, entry in state.items() if entry.get('closed') and not entry.get('deleted')}
+    listed, changed = {person['id'] for person in data['people']}, False
+    for person in data['people']:
+        old = left.get(person['email'].casefold())
+        if person['id'] not in state and old and old not in listed:
+            person['id'], changed = old, True
+    return changed
 
 
 def user_name(name: str, email: str, taken) -> str:
@@ -104,14 +122,62 @@ class Plan:
 
 def record(state, person, service, **values) -> None:
     entry = state.setdefault(person['id'], {'services': {}})
+    before = entry['services'].get(service, {})
     entry.update({'name': person['name'], 'email': person['email']})
-    entry.pop('closed', None)
-    entry['services'][service] = values
+    for state_of in ('closed', 'deleted', 'gone'):
+        entry.pop(state_of, None)
+    entry['services'][service] = {**values, 'groups': sorted({*before.get('groups', []), *person['groups']}), 'made': before.get('made') or now(), 'since': now()}
+
+
+def forget(state, identifier, service) -> None:
+    """The account is deleted in the service."""
+    entry = state[identifier]
+    entry.setdefault('gone', {})[service] = entry['services'].pop(service)
+
+
+def _again(entry, made, service=None) -> dict:
+    """The accounts that somebody had at `made`, the time of a backup, and does not have any more."""
+    if entry.get('closed', '') <= made:
+        return {}
+    return {name: item for name, item in {**entry.get('gone', {}), **entry['services']}.items() if item['made'] <= made and service in (None, name)}
+
+
+def lost_after(root, made, service=None) -> list[str]:
+    """The names of the people whose access comes back with a backup from `made`; with `service` only that one is restored."""
+    return [entry['name'] for entry in load(root).values() if _again(entry, made, service)]
+
+
+def restored(root, made, service) -> bool:
+    """One service is as it was at `made`, the list is not. Whoever lost access since then has it again, and what changed since then has to be
+    done once more. True when something is left for `mlsk people apply`."""
+    state, changed = load(root), False
+    active = {entry['services'][service]['user'] for entry in state.values() if service in entry['services'] and not entry.get('closed')}
+    for entry in state.values():
+        old = _again(entry, made, service).get(service)
+        if old:
+            if old['user'] in active:
+                continue
+            entry['services'] = {**({} if entry.get('deleted') else entry['services']), service: old}
+            entry.get('gone', {}).pop(service, None)
+            entry.pop('closed')
+            entry.pop('deleted', None)
+            changed = True
+        elif not entry.get('closed') and entry['services'].get(service, {}).get('since', '') > made:
+            entry['services'][service]['spec'] = {}
+            changed = True
+    if changed:
+        save(root, state)
+    return changed
 
 
 def groups_before(state, person, service) -> list:
-    """The groups an account was in the last time. One that is gone from the list is only known from here."""
-    return state.get(person['id'], {}).get('services', {}).get(service, {}).get('spec', {}).get('groups', [])
+    """Every group that melSanKel ever put an account in. One that is gone from the list is only known from here."""
+    return state.get(person['id'], {}).get('services', {}).get(service, {}).get('groups', [])
+
+
+def used_names(state, service) -> set:
+    """Also those of deleted accounts: with an old backup the account is back, and nobody else may be signed in to it."""
+    return {record['user'] for entry in state.values() for part in ('services', 'gone') for name, record in entry.get(part, {}).items() if name == service}
 
 
 def membership(entry) -> list:
@@ -120,14 +186,14 @@ def membership(entry) -> list:
     return [name for name in (made.get('member'), made.get('user')) if name]
 
 
-def make(module, person, existing, password_for, before=()) -> str:
+def make(module, person, existing, password_for, before=(), used=()) -> str:
     """The account in one service. Returns its user name. One with the address of the person is taken over instead of a second one."""
     accounts, found = module.Accounts(), existing[module.ID]
     own = next((name for name, item in found.items() if (item.get('email') or '').casefold() == person['email'].casefold() and not item.get('system')), None)
     if own and found[own]['active']:
         accounts.change(own, spec(person), before)
         return own
-    user = own or user_name(person['name'], person['email'], found)
+    user = own or user_name(person['name'], person['email'], {*found, *used})
     password = password_for(module, user)
     if own:
         accounts.open(own, password)

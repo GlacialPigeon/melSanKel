@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[2] / 'src'), str(Path(__file__).parent)]
+import accounts
 import backup_inventory as inventory
 import backup_manager as manager
 import backup_restore
@@ -123,6 +124,19 @@ class OneService(unittest.TestCase):
         self.assertEqual((error, self.state()), ('', ('new',) * 3))
         self.assertIn('✓ Pi-hole is back as it was before the restore', text)
         self.assertIn('There is nothing to bring back', self.go(one.undo, Host())[1])
+
+    def test_who_left_after_the_backup_is_named_and_can_be_removed_again(self):
+        manager.archive()
+        made = '20200101T000000Z'
+        accounts.save(self.root, {'p-1': {'name': 'Bor Example', 'email': 'bor@example.com', 'closed': '29990101T000000Z',
+                                          'services': {'vaultwarden': {'user': 'bor@example.com', 'member': 'm', 'spec': {}, 'groups': [], 'made': made, 'since': made}}}})
+        text, error = self.restore('3', '1', '1', '1')
+        self.assertEqual(error, '')
+        text = ' '.join(text.split())
+        self.assertIn('Bor Example lost access after this backup was made. The restore gives it back. Take it away again afterwards: mlsk people remove "Bor Example"', text)
+        self.assertIn('Bor Example has access again, because the backup is older. Take it away: mlsk people remove "Bor Example"', text)
+        self.assertNotIn('closed', accounts.load(self.root)['p-1'])
+        self.assertNotIn('Bor Example', self.restore('1', '1', '1', '1')[0], 'another service has no accounts')
 
     def test_only_a_part(self):
         manager.archive()

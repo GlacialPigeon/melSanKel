@@ -14,6 +14,7 @@ import subprocess
 import time
 from pathlib import Path
 
+import accounts
 import app_registry
 import backup_changes
 import backup_manager as manager
@@ -275,15 +276,18 @@ def restore(host, archive=None, *, ask_key=None):
             part = EVERYTHING
             blank_line()
         when = when_made(archive.name)
-        _agree(name, when)
+        stamp = manifest['created']
+        again = [] if part == SETTINGS else accounts.lost_after(manager.root(), stamp, slug)
+        _agree(name, when, again)
         replace(host, manifest, content, slug, name, part, when, documents)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
-    _restored(name)
+    _restored(name, slug, stamp, again, accounts_too=part != SETTINGS)
 
 
-def _agree(name, when):
+def _agree(name, when, again):
     print(f'  {name} goes back to {when}. What changed in it since then is lost. The other services stay as they are.')
+    full.access_again(again)
     if _menu(['Restore it', 'Cancel']):
         raise RuntimeError('Nothing was changed.')
 
@@ -304,7 +308,8 @@ def _restore_from_store(host, slug, name):
     stamps = sorted(found, reverse=True)
     dates = {stamp: manager.archive_time(f'melsankel-{stamp}-full.tar.gz.age') for stamp in stamps}
     stamp = stamps[_menu([dates[stamp] for stamp in stamps])]
-    _agree(name, dates[stamp])
+    again = accounts.lost_after(manager.root(), stamp, slug)
+    _agree(name, dates[stamp], again)
     staging = manager.root() / '_lab/staging' / ('service-' + time.strftime('%Y%m%dT%H%M%S'))
     try:
         store, copy_id = found[stamp]
@@ -316,14 +321,25 @@ def _restore_from_store(host, slug, name):
         replace(host, {'files': {}, 'inventory': {'roots': []}}, staging, slug, name, EVERYTHING, dates[stamp], staging / slug)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
-    _restored(name)
+    _restored(name, slug, stamp, again)
 
 
-def _restored(name):
+def _people(name, slug, stamp, again=()):
+    """The accounts in this service are older than the list of people now."""
+    changed = accounts.restored(manager.root(), stamp, slug)
+    full.access_again(again, restored=True)
+    if changed and not again:
+        blank_line()
+        print(f'  The accounts in {name} are older than your list of people. Bring them up to date with: mlsk people apply')
+
+
+def _restored(name, slug, stamp, again, accounts_too=True):
     status('', f'{name} is restored', 'success')
     print('  Something is wrong? Bring back what was there before:')
     blank_line()
     command_block('sudo mlsk backup undo')
+    if accounts_too:
+        _people(name, slug, stamp, again)
 
 
 def undo(host):
@@ -346,3 +362,5 @@ def undo(host):
     except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
         raise RuntimeError(f'{name} is back as it was, but it does not run: {error}. Look at: mlsk logs {slug}') from None
     status('', f'{name} is back as it was before the restore', 'success')
+    if note['part'] != SETTINGS:
+        _people(name, slug, time.strftime('%Y%m%dT%H%M%SZ', time.gmtime(note['time'])))

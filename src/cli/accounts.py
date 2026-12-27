@@ -68,6 +68,7 @@ def _prepare(modules):
 def apply():
     data,state=people.load(base.ROOT),accounts.load(base.ROOT)
     if not data['people'] and not state:base.abort('Nobody is on the list yet. Add the people first:','mlsk people')
+    if accounts.known_again(data,state):people.save(base.ROOT,data)
     modules=_modules()
     with base.no_line('Looking at the accounts'):
         existing={module.ID:module.Accounts().existing() for module in modules}
@@ -121,7 +122,7 @@ def _one(vault,modules,data,state,person,wanted,existing,invited):
                     module.Accounts().change(there,accounts.spec(person),accounts.groups_before(state,person,module.ID));user=there
                 else:
                     user=accounts.make(module,person,existing,lambda service,name:vault.password_for(person,service.LABEL,addresses[service.ID],name,accounts.new_password()),
-                                       accounts.groups_before(state,person,module.ID))
+                                       accounts.groups_before(state,person,module.ID),accounts.used_names(state,module.ID))
             accounts.record(state,person,module.ID,user=user,spec=accounts.spec(person));accounts.save(base.ROOT,state)
         except PROBLEMS as error:failed.append((module.ID,_reason(error)))
     if VAULT in wanted:
@@ -154,7 +155,7 @@ def _close(vault,modules,state,person):
     for service,reason in failed:_status('',f'{person["name"]}, {_label(service)}: {reason}','error')
     if failed:
         _status('',f'{person["name"]} still has access there. Try it again with: mlsk people apply','warning');return failed
-    state[person['id']]['closed']=True;accounts.save(base.ROOT,state)
+    state[person['id']]['closed']=accounts.now();accounts.save(base.ROOT,state)
     _status('',f'{person["name"]} has no access any more','success')
     if known:
         blank_line();print(f'  {_first(person["name"])} knew these shared passwords, change them:');blank_line()
@@ -207,7 +208,7 @@ def remove(name=None):
 
 def delete(name=None):
     data,state=people.load(base.ROOT),accounts.load(base.ROOT)
-    closed=[{'id':key,**entry} for key,entry in state.items() if entry.get('closed')]
+    closed=[{'id':key,**entry} for key,entry in state.items() if entry.get('closed') and not entry.get('deleted')]
     if name and not any(name.casefold() in (entry['name'].casefold(),entry['email'].casefold()) for entry in closed) and \
             any(name.casefold() in (person['name'].casefold(),person['email'].casefold()) for person in data['people']):
         base.abort(f'{name} still has access. Remove it first:',f'mlsk people remove "{name}"')
@@ -232,11 +233,12 @@ def delete(name=None):
         with base.no_line(f'{module.LABEL}'):
             found=module.Accounts().existing();user=person['services'][module.ID]['user']
             if user in found:module.Accounts().delete(user,state[to['id']]['services'][module.ID]['user'] if to else None)
-        del state[person['id']]['services'][module.ID];accounts.save(base.ROOT,state)
+        accounts.forget(state,person['id'],module.ID);accounts.save(base.ROOT,state)
     with _opened() as (env,server):
         vault=vault_people.Vault(env,server);_organization(vault)
         with base.no_line('Vaultwarden'):vault.forget(person)
-    del state[person['id']];accounts.save(base.ROOT,state)
+    if VAULT in state[person['id']]['services']:accounts.forget(state,person['id'],VAULT)
+    state[person['id']]['deleted']=accounts.now();accounts.save(base.ROOT,state)
     _status('',f"{to['name']} has the files and documents of {person['name']}" if to else f"The files and documents of {person['name']} are deleted",'success')
 
 def confirm():

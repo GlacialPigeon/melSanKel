@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 import access
+import accounts
 import app_registry
 import backup_archive
 import backup_changes
@@ -248,6 +249,20 @@ def default_archive(folder=None):
         return None
 
 
+def access_again(names, restored=False):
+    """People who left after the backup was made have their access again with it. Shown before the restore and at its end."""
+    if not names:
+        return
+    who = names[0] if len(names) == 1 else ', '.join(names[:-1]) + ' and ' + names[-1]
+    blank_line()
+    if restored:
+        status('', f'{who} {"has" if len(names) == 1 else "have"} access again, because the backup is older. Take it away:', 'warning')
+    else:
+        status('', f'{who} lost access after this backup was made. The restore gives it back. Take it away again afterwards:', 'warning')
+    blank_line()
+    command_block(*(f'mlsk people remove "{name}"' for name in names))
+
+
 def restore(host, archive_path, *, ask_key=None, confirm_word=None):
     """The restore on an installed melSanKel (`sudo mlsk backup restore`). For `host` see `replace`."""
     root = manager.root()
@@ -283,6 +298,8 @@ def restore(host, archive_path, *, ask_key=None, confirm_word=None):
             blank_line()
         for line in lines:
             print(line)
+        again = accounts.lost_after(root, manifest['created'])
+        access_again(again)
         blank_line()
         print('  This replaces all data of the services, the accounts, passwords and backup settings with those of the backup.')
         print('  The recovery key of that time applies again. All services stop meanwhile, Pi-hole included.')
@@ -291,6 +308,7 @@ def restore(host, archive_path, *, ask_key=None, confirm_word=None):
         if word != 'RESTORE':
             raise RuntimeError('Nothing was changed.')
         replace(host, manifest, content, root, archive.name, stamp, beside=archive.parent)
+        access_again(again, restored=True)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
 

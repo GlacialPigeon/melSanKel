@@ -249,7 +249,8 @@ class Leaving(Case):
         self.assertIn('  What happens to the files and documents of Bor Žagar?\n\n  [1] Give them to another person\n  [2] Delete them\n  [3] Cancel\n', text)
         self.assertEqual(self.documents.log[-1], ('delete', 'bor.zagar', 'ana.example'))
         self.assertIn(('forget', 'p-2'), self.vault.log)
-        self.assertEqual(set(accounts.load(self.root)), {'p-1'})
+        self.assertTrue(accounts.load(self.root)['p-2']['deleted'], 'what he had is still known, an old backup holds it')
+        self.assertIn('There is nobody.', self.run_it('delete', name='Bor Žagar', stops=True))
 
     def test_delete_needs_the_name(self):
         self.assertIn('mlsk people remove "Bor Žagar"', self.run_it('delete', name='Bor Žagar', stops=True))
@@ -288,6 +289,55 @@ class Leaving(Case):
         self.run_it('apply', '1')
         self.assertTrue(self.cloud.users['bor.zagar']['active'])
         self.assertNotIn('closed', accounts.load(self.root)['p-2'])
+
+    def test_somebody_who_is_added_anew_is_the_same_person(self):
+        self.run_it('remove', '1', name='Bor Žagar')
+        self.save(ANA, {**BOR, 'id': 'p-9'})
+        self.run_it('apply', '1')
+        self.assertEqual(people.load(self.root)['people'][1]['id'], 'p-2')
+        self.assertIn('mlsk people remove "Bor Žagar"', self.run_it('delete', name='Bor Žagar', stops=True), 'the account in use is not deleted')
+        self.assertTrue(self.cloud.users['bor.zagar']['active'])
+
+    def test_the_name_of_a_deleted_account_is_not_given_away(self):
+        self.run_it('remove', '1', name='Bor Žagar')
+        self.run_it('delete', '2', 'bor', name='Bor Žagar')
+        self.save(ANA, {**BOR, 'id': 'p-9'})
+        self.run_it('apply', '1')
+        self.assertIn('bor.zagar2', self.cloud.users)
+
+    def times(self, identifier, **changed):
+        state = accounts.load(self.root)
+        for key, value in changed.items():
+            if key in ('closed', 'deleted'):
+                state[identifier][key] = value
+            else:
+                for part in ('services', 'gone'):
+                    for item in state[identifier].get(part, {}).values():
+                        item[key] = value
+        accounts.save(self.root, state)
+
+    def test_an_older_copy_of_one_service_brings_the_account_back(self):
+        self.run_it('remove', '1', name='Bor Žagar')
+        self.run_it('delete', '2', 'bor', name='Bor Žagar')
+        self.times('p-1', made='20260101T000000Z', since='20260101T000000Z')
+        self.times('p-2', made='20260101T000000Z', closed='20260601T000000Z', deleted='20260601T000000Z')
+        self.assertEqual(accounts.lost_after(self.root, '20260701T000000Z'), [], 'he was gone already')
+        self.assertEqual(accounts.lost_after(self.root, '20251201T000000Z'), [], 'he was not there yet')
+        self.assertEqual(accounts.lost_after(self.root, '20260501T000000Z'), ['Bor Žagar'])
+        self.assertFalse(accounts.restored(self.root, '20260701T000000Z', 'nextcloud'))
+        self.assertTrue(accounts.restored(self.root, '20260501T000000Z', 'nextcloud'))
+        self.cloud.users['bor.zagar'] = {'active': True, 'email': 'bor@example.com'}
+        text = self.run_it('remove', '1', name='Bor Žagar')
+        self.assertIn('  Bor Žagar loses access to Nextcloud.\n', text)
+        self.assertFalse(self.cloud.users['bor.zagar']['active'])
+        self.assertIn('✓ The files and documents of Bor Žagar are deleted', self.run_it('delete', '2', 'bor', name='Bor Žagar'))
+
+    def test_rights_that_changed_after_the_copy_are_set_again(self):
+        self.save({**ANA, 'groups': []}, BOR, groups={})
+        self.run_it('apply', '1')
+        self.assertTrue(accounts.restored(self.root, '20260501T000000Z', 'nextcloud'))
+        self.assertIn('  Ana Example  Nextcloud\n  Bor Žagar    Nextcloud\n', self.run_it('apply', '1'))
+        self.assertIn(('change', 'ana.example', ['owner'], [], ['accounting']), self.cloud.log[-2:], 'the old group is still known')
 
     def test_the_menu_uses_the_same_way(self):
         screen = io.StringIO()
