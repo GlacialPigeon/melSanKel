@@ -43,7 +43,7 @@ class Generated(unittest.TestCase):
         model = yaml.safe_load((self.folder / 'compose.yaml').read_text())['services']
         self.assertEqual(set(model), {'app', 'cron', 'db', 'redis'})
         self.assertEqual(model['app']['image'], model['cron']['image'])
-        self.assertEqual(model['cron']['entrypoint'], ['/cron.sh'])
+        self.assertEqual((model['cron']['entrypoint'], model['cron']['init']), (['/cron.sh'], True))
         for name in ('db', 'redis'):
             self.assertEqual(list(model[name]['networks']), ['default'])
         env = catalogue.read_env(self.folder / '.env')
