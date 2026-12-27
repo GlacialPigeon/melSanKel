@@ -246,7 +246,8 @@ printf 'name: Blog\\nservice: web\\nport: 80\\n' > ~/apps/blog/melsankel.yaml'''
     screen = server.typed('sudo mlsk backup restore ' + newest, RESTORE)
     assert server.code == 0 and 'The data is restored and the core services are running' in screen and 'is not running' not in screen
     assert 'whoami' in runs() and 'whoami' in server.run('cat /opt/stacks/blog/compose.yaml')
-    server.typed('sudo mlsk app remove blog --delete-data', RULES)
+    server.typed('sudo mlsk app remove blog --delete-data', [(r'Type Blog', 'Blog'), *RULES])
+    assert server.code == 0
     say('OK    a broken application does not stop the restore')
 
 
