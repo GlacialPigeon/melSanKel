@@ -5,6 +5,7 @@ from terminal_format import output as print
 import catalogue
 from catalogue import read_env
 import backup_manager
+import changes_report
 import history_versions
 import notifications
 import wud_selfupdate
@@ -178,6 +179,8 @@ def watch_run():
                 except Exception as error:base._operations_log(f'{work.__name__}: {type(error).__name__}: {error}')
             watch.run(host)
             history_versions.look_quietly(base.ROOT)
+            try:changes_report.refresh(base.load_setup())
+            except (*backup_manager.FAILS,KeyError) as error:base._operations_log(f'changes: {type(error).__name__}: {error}')
     except RuntimeError as error:
         if str(error).startswith('Another melSanKel maintenance operation'):
             print('  Skipped: a backup or another maintenance operation is running.')

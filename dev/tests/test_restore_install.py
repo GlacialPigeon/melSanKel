@@ -346,7 +346,7 @@ exec "{sys.executable}" "$@"
         code, output, lines = self.run_it()
         self.assertEqual(code, 0, output)
         self.assertEqual(lines, ['preflight', 'system', 'vault-cli', 'static-ip', 'tailscale', 'tailscale-route', 'generate',
-                                 'mlsk internal restore-install', 'watch-timer', 'finish', 'mlsk selftest'])
+                                 'mlsk internal restore-install', 'watch-timer', 'finish', 'mlsk selftest', 'mlsk internal changes-write'])
         for phase in [phase for step in install_status.step_phases('ntfy') for phase in step]:
             self.assertTrue((self.root / f'state/{phase}.done').exists(), phase)
         self.assertIn('RESTORE COMPLETE', output)
@@ -355,7 +355,7 @@ exec "{sys.executable}" "$@"
 
     def test_the_first_backup_can_be_made_at_the_end(self):
         code, output, lines = self.run_it(typed='1\n')
-        self.assertEqual((code, lines[-3:]), (0, ['finish', 'mlsk backup now', 'mlsk selftest']), output)
+        self.assertEqual((code, lines[-3:]), (0, ['mlsk backup now', 'mlsk selftest', 'mlsk internal changes-write']), output)
         self.assertIn('RESTORE COMPLETE', output)
         self.assertNotIn('Make a first backup', output)
 
@@ -371,7 +371,7 @@ exec "{sys.executable}" "$@"
         code, output, lines = self.run_it('continue')  # `bash install.sh continue` hands over
         self.assertEqual(code, 0, output)
         self.assertEqual(lines[0], 'mlsk internal restore-install')
-        self.assertEqual(lines[-1], 'mlsk selftest')
+        self.assertEqual(lines[-1], 'mlsk internal changes-write')
 
 
 if __name__ == '__main__':

@@ -267,6 +267,7 @@ phase watch-timer sudo bash "$ROOT/scripts/watch-timer.sh" "$ROOT"
 
 # --- Step 10: the summary and the optional checklist.
 step_heading 10
+run_action sudo mlsk internal changes-write
 run_action python3 "$ROOT/src/final_summary.py"
 mark_step core-complete
 

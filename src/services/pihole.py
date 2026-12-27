@@ -10,6 +10,7 @@ CREDENTIALS = (None, 'FTLCONF_webserver_api_password', 'admin')
 RESTART_ORDER = 1
 STEP = 'dns-core'
 SERVES_DNS = True
+PORTS = 'names for your network'
 
 
 FALLBACK_DNS = ('9.9.9.9', '149.112.112.112')

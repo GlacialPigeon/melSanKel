@@ -314,6 +314,7 @@ def facts() -> dict:
 
 def complete(backed_up: bool) -> None:
     """The last screen: what applies now, and what is left to do."""
+    import changes_report
     import docker_access
     import raspberry_pi
     config = setup_config.load()
@@ -321,7 +322,8 @@ def complete(backed_up: bool) -> None:
     older = docker_access.session_is_older()
     heading('RESTORE COMPLETE')
     columns([('Passwords', 'those of the backup, sign in everywhere as before'), ('Recovery key', 'the one of the backup applies again'),
-             *([('Split DNS', 'stays as it is in Tailscale')] if access.uses(config, 'tailscale') else [])])
+             *([('Split DNS', 'stays as it is in Tailscale')] if access.uses(config, 'tailscale') else []),
+             *([('Changes', f'what was changed on this server: cat ~/{changes_report.NAME}')] if (Path.home() / changes_report.NAME).is_file() else [])])
     steps = []
     memory = raspberry_pi.waiting()
     if memory or raspberry_pi.RESTART.exists():

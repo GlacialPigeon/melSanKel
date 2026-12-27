@@ -9,6 +9,7 @@ HOMEPAGE = ('Network', 'nginx-proxy-manager', 'HTTPS addresses', 2)
 CREDENTIALS = ('INITIAL_ADMIN_EMAIL', 'INITIAL_ADMIN_PASSWORD', None)
 RESTART_ORDER = 2
 STEP = 'dns-core'
+PORTS = 'the addresses of all services'
 HOSTNAME='proxy'  # first part of the address; the domain follows
 
 

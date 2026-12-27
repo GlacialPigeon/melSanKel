@@ -151,8 +151,9 @@ def _commands(*commands,indent='    '):
     blank_line()
 
 
-def next_steps(cfg,start_page,bot):
+def next_steps(cfg,start_page,bot,report=None):
     """After the installation: one short section for every topic, only for what was chosen. `bot`: telegram_bot.settings.
+    `report`: the name of the file with the changes, when it is there.
     Details that nobody needs at this moment are in the README and in `mlsk help`."""
     channel=cfg.get('notifications',{}).get('channel','ntfy')
     print('  Open the start page. It has a link to every service:')
@@ -192,8 +193,12 @@ def next_steps(cfg,start_page,bot):
         blank_line()
         print('  Before it changes anything, the bot asks you to confirm.')
     _heading('COMMANDS')
-    columns([('mlsk list','Your services and their addresses'),('mlsk doctor','Finds out why something does not work'),
+    columns([('mlsk status','The state of the server on one page'),('mlsk list','Your services and their addresses'),
+             ('mlsk doctor','Finds out why something does not work'),
              ('mlsk updates','Shows which services have an update'),('mlsk help','All commands')])
+    if report:
+        blank_line();print('  Everything that was changed on this server is in a text file. Read it with:')
+        _commands(f'cat ~/{report}')
 
 
 def _sleep_warning():
@@ -224,9 +229,10 @@ def main():
             _status('',message,'warning')
             _commands(*commands)
         return 1
-    import history, release, telegram_bot
+    import changes_report, history, release, telegram_bot
     history.installed(root,release.VERSION)
-    next_steps(cfg,next(app['url'] for app in apps if app['slug']=='homepage'),telegram_bot.settings(root))
+    next_steps(cfg,next(app['url'] for app in apps if app['slug']=='homepage'),telegram_bot.settings(root),
+               changes_report.NAME if (Path.home()/changes_report.NAME).is_file() else None)
     return 0
 
 

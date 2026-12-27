@@ -27,6 +27,7 @@ from terminal_format import color, output as print
 from interaction import ask, choice as choose_number
 
 import change_journal as journal
+import changes_report
 import uninstall_apps
 import uninstall_docker
 from rollback_host import OVER_TAILSCALE, managed_packages, pulled_in, session_address, session_kind, undo_host
@@ -860,6 +861,8 @@ def _carry_out(config: dict, root: Path, details: dict, storage_available: bool,
     for text in manual:
         results.append({"status":"MANUAL_ACTION_REQUIRED","detail":text})
     open_items=[r for r in results if str(r.get("status","")).startswith(("FAILED","PRESERVED","MANUAL_REVIEW"))]
+    if not open_items and (report:=changes_report.remove(config)):
+        results.append({"path":str(report),"status":"REMOVED"})
     # Journal persists until all remaining manual actions are explicitly reviewed.
     return {"status":"INCOMPLETE_MANUAL_REVIEW" if open_items else "COMPLETE","results":results}
 

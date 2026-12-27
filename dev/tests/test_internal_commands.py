@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'src'))
-INTERNAL = ('vault-admin-expire', 'vault-signups-expire', 'bootstrap-dns', 'bootstrap-core', 'domain-cert', 'access-way', 'ntfy-init', 'ntfy-ready', 'wud-setup', 'backup-recover', 'backup-verify', 'restore-install', 'migrate', 'autokuma-status', 'beszel-setup', 'extras-start', 'watch-run', 'complete', 'boot-run', 'boot-stop', 'telegram-bot', 'app-tools')
+INTERNAL = ('vault-admin-expire', 'vault-signups-expire', 'bootstrap-dns', 'bootstrap-core', 'domain-cert', 'access-way', 'ntfy-init', 'ntfy-ready', 'wud-setup', 'backup-recover', 'backup-verify', 'restore-install', 'migrate', 'autokuma-status', 'beszel-setup', 'extras-start', 'changes-write', 'watch-run', 'complete', 'boot-run', 'boot-stop', 'telegram-bot', 'app-tools')
 import cli.registry as registry
 import importlib
 importlib.import_module("cli.main")  # registers the commands

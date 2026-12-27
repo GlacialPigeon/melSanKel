@@ -9,6 +9,7 @@ HOMEPAGE = ('Monitoring', 'beszel', 'History of this server', 4)
 CREDENTIALS = ('USER_EMAIL', 'USER_PASSWORD', None)
 RESTART_ORDER = 9
 STEP = 'beszel-started'
+DOCKER_ACCESS = 'to show how much every container uses'
 
 
 def build(shared):

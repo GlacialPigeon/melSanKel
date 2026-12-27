@@ -13,6 +13,7 @@ CREDENTIALS = ('SCANNER_USER', 'SCANNER_PASSWORD', None)
 RESTART_ORDER = 21
 SHARE = 'scanner'
 PORT = 445
+PORTS = 'scans from your printer or scanner'
 
 
 def build(shared):

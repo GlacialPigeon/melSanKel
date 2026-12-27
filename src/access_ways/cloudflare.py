@@ -17,6 +17,8 @@ NOTE = ('People open an address, nothing to install. You choose which services.\
         'Cloudflare can see the traffic of these services.')
 MANUAL_STEP = 'the choice of the services and a second Cloudflare token'
 STEP_NOTE = 'About 5 minutes. You choose the services and create a second token in Cloudflare.'
+SECURITY = ('The services you chose are open on the internet, through Cloudflare', 'people open them from anywhere without an app',
+            'Everybody can open their login pages')
 SERVICE = 'cloudflared'
 SITE = 'https://dash.cloudflare.com/profile/api-tokens'
 WAIT, PAUSE = 90, 3

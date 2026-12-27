@@ -10,6 +10,7 @@ CHANGELOG='https://github.com/axllent/mailpit/releases'
 HOMEPAGE = ('Passwords & mail', 'mailpit', 'Mail that stays on this server', 7)
 RESTART_ORDER = 3
 STEP = 'core'
+PORTS = 'mail from your devices'
 HOSTNAME='mail'  # first part of the address; the domain follows
 
 

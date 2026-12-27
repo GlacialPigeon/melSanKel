@@ -10,6 +10,7 @@ HOMEPAGE = ('Monitoring', 'si-docker', 'Updates for the services', 5)
 CREDENTIALS = ('WUD_AUTH_ADMIN_USER', 'WUD_AUTH_ADMIN_PASSWORD', None)
 RESTART_ORDER = 8
 STEP = 'wud-started'
+DOCKER_ACCESS = 'to install updates'
 
 
 def build(shared):

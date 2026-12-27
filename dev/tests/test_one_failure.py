@@ -237,12 +237,13 @@ class Checks(unittest.TestCase):
                     (watching, 'WatchHost', lambda: types.SimpleNamespace(ensure_monitor=broken)), (watching.proxy, 'renew_certificate', broken),
                     (watching.vault, 'vault_signups_expire', lambda: done.append('signups')), (watching.vault, 'vault_admin_expire', lambda: done.append('admin')),
                     (watching.watch, 'run', lambda host: done.append('checks')), (watching.history_versions, 'look_quietly', lambda root: None),
+                    (watching.base, 'load_setup', lambda: {}), (watching.changes_report, 'refresh', lambda config: broken()),
                     (watching.base, '_operations_log', logged.append)):
                 stack.enter_context(patch.object(target, name, value))
             import log_rotation
             stack.enter_context(patch.object(log_rotation, 'rotate_all'))
             watching.watch_run()
-        self.assertEqual((done, len(logged)), (['signups', 'admin', 'checks'], 2))
+        self.assertEqual((done, len(logged)), (['signups', 'admin', 'checks'], 3))
 
     def test_nginx_does_not_take_the_new_certificate(self):
         logged = []

@@ -12,6 +12,7 @@ from terminal_format import blank_line, command_block, error, heading, output, s
 from interaction import choice as choose_number
 
 import change_journal as journal
+import changes_report
 import config_home
 import packages
 from rollback_host import managed_packages
@@ -271,6 +272,7 @@ def main() -> int:
     import restore_install
     restore_install.discard()  # an unpacked backup of a restore that was not finished
     remove_diagnostics()
+    changes_report.remove({'system':{'username':account.pw_name}})
     # The complete private journal is intentionally erased only after every
     # reversible system change has been verified as restored.
     shutil.rmtree(journal.STATE)

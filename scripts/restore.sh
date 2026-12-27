@@ -76,4 +76,5 @@ if [[ "$MLSK_CHOICE" == 1 ]]; then
   if sudo mlsk backup now; then made=backup; fi
 fi
 sudo mlsk selftest || true
+sudo mlsk internal changes-write || true
 python3 "$ROOT/src/restore_install.py" complete "$made"

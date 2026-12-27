@@ -78,6 +78,7 @@ TELEGRAM BOT
 COMMANDS
 ────────
 
+  mlsk status   The state of the server on one page
   mlsk list     Your services and their addresses
   mlsk doctor   Finds out why something does not work
   mlsk updates  Shows which services have an update
@@ -86,7 +87,7 @@ COMMANDS
 
 
 class Summary(unittest.TestCase):
-    def show(self, *, channel='both', outside='tailscale', provider='duckdns', stopped=(), local=True, bot=None, sleep=None, done=lambda name: True, targets=None, columns='80', tty=False):
+    def show(self, *, channel='both', outside='tailscale', provider='duckdns', stopped=(), local=True, bot=None, sleep=None, done=lambda name: True, targets=None, columns='80', tty=False, report=False):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             (root / '_lab').mkdir()
@@ -98,12 +99,13 @@ class Summary(unittest.TestCase):
             (root / '_lab/backup-settings.json').write_text(backup_settings.dump(
                 backup_settings.new_settings(local={'path': '/srv/copies', 'mount': {}} if local else None)))
             cfg = {'paths': {'stacks_dir': temp}, 'network': {'host_ip': '192.0.2.13'}, 'domain': {'provider': provider}, 'notifications': {'channel': channel}, 'access': {'outside': outside}}
+            if report:(root / 'melSanKel-changes.txt').write_text('x')
             out = io.StringIO()
             out.isatty = lambda: tty
             with patch.object(final_summary, 'load', lambda: cfg), patch.object(final_summary, 'is_done', done), \
                     patch.object(final_summary.subprocess, 'run', return_value=SimpleNamespace(stdout='')), \
                     patch.object(final_summary, 'service_state', lambda _root, app, _live: 'STOPPED' if app['name'] in stopped else 'RUNNING'), \
-                    patch.object(final_summary, '_sleep_warning', lambda: sleep), \
+                    patch.object(final_summary, '_sleep_warning', lambda: sleep), patch.object(final_summary.Path, 'home', lambda: root), \
                     patch.object(telegram_bot, 'settings', lambda _root: bot or {'enabled': False, 'actions': False, 'danger': False}), \
                     patch.dict(os.environ, {'COLUMNS': columns, 'LC_ALL': 'C.UTF-8', 'TERM': 'xterm'}), redirect_stdout(out):
                 code = final_summary.main()
@@ -114,6 +116,10 @@ class Summary(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(text, COMPLETE)
         self.assertTrue(all(len(line) < 80 for line in text.splitlines()))
+
+    def test_the_file_with_the_changes(self):
+        self.assertEqual(self.show(report=True)[1], COMPLETE + '\n  Everything that was changed on this server is in a text file. Read it with:\n\n'
+                                                               '    cat ~/melSanKel-changes.txt\n\n')
 
     def test_without_tailscale_it_is_not_named(self):
         _, text = self.show(outside='none')

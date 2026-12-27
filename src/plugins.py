@@ -81,6 +81,7 @@ INTERFACES: dict[str, dict] = {
             "NOTE": str,               # what it means, where the person chooses
             "MANUAL_STEP": str,        # what the installation cannot do alone, for `--plan`
             "STEP_NOTE": str,          # the line below the heading of step 8
+            "SECURITY": tuple,         # (what is open now, why, the risk), for the report about the changes (src/changes_report.py)
         },
         "optional": {
             "ORDER": int,
@@ -139,6 +140,8 @@ INTERFACES: dict[str, dict] = {
             "RESTART_ORDER": int,      # position when the services start again after a backup
             "STEP": str,               # installation step that starts it (dns-core, core, monitoring, ...)
             "FROM_OUTSIDE": str,       # it may be opened to the internet; the text is what the person does first, or empty
+            "DOCKER_ACCESS": str,      # it can control Docker: "to install updates" (src/changes_report.py)
+            "PORTS": str,              # what its open ports in the network are for: "backups of the computers"
             "MAIL_SENDER": str,        # it sends mail: the setting in its .env that holds the address of the sender
             "SETTINGS": tuple,         # folders with settings; files beside compose.yaml always are, other folders are data
             "after_restore": callable,  # (host) -> None; after the restore of this service alone

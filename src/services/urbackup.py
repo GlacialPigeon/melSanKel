@@ -15,6 +15,7 @@ HOMEPAGE = ('Files & documents', 'urbackup', 'Backups of the computers', 21)
 CREDENTIALS = ('URBACKUP_USER', 'URBACKUP_PASSWORD', None)
 RESTART_ORDER = 22
 KEEPS = 'backups of the computers'
+PORTS = 'backups of the computers'
 LEFT_BEHIND = ('Backed up PCs', 'remove the program UrBackup in Windows')
 WEB, PORT = 55414, 55415  # the page, and the encrypted connection of the computers
 SERVER = 'server'  # the place that is not a disk of its own
