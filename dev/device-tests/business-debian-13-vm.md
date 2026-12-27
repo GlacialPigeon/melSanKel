@@ -68,7 +68,7 @@ Dve poskusni osebi, ena skupina. Pošta ostane na strežniku, vabila so v Mailpi
 | E1 | `sudo mlsk backup now` | obe kopiji sta preverjeni | |
 | E2 | Izbris datoteke v Nextcloudu, nato obnova samo Nextclouda s `sudo mlsk backup restore` | datoteka je spet tam, druge storitve so ostale enake | |
 | E3 | `sudo mlsk backup undo` | Nextcloud je tak kot pred obnovo | |
-| E4 | Tretji disk odklopljen (`sudo umount /mnt/server-backup`), nato `sudo mlsk backup now` | javi, da disk ni priklopljen, na sistemskem disku ni nič novega; ali gre kopija vseeno na Sambo, je odvisno od odločitve spodaj | |
+| E4 | Tretji disk odklopljen (`sudo umount /mnt/server-backup`), nato `sudo mlsk backup now` | javi, da disk ni priklopljen (`Backup incomplete`), kopija je na Sambi, na sistemskem disku ne ostane nič; po `sudo mount /mnt/server-backup` je naslednja kopija spet na obeh | |
 | E5 | `mlsk people history` in `mlsk history` | vse od zgoraj je zapisano, z imenom tistega, ki je to naredil | |
 | E6 | `mlsk handover` | stran je razumljiva nekomu, ki strežnika ne pozna | |
 | E7 | Ponovni zagon VM | vse storitve delajo, `sudo mlsk selftest` ima 0 failed | |
@@ -118,4 +118,4 @@ Telefon brez WiFi, samo mobilni podatki, brez Tailscale.
 
 | # | Kaj | Popravek |
 |---|---|---|
-| 1 | Najdeno v kodi 27. 12. 2026, še pred testom: brez diska za lokalne kopije se kopija ustavi v celoti, tudi na Sambo ne pride nič. Sporočilo `Backup failed` pride. | čaka na odločitev lastnika |
+| 1 | Najdeno v kodi 27. 12. 2026, še pred testom: brez diska za lokalne kopije se kopija ustavi v celoti, tudi na Sambo ne pride nič. Sporočilo `Backup failed` pride. | popravljeno 27. 12. 2026 (potrdil lastnik): kopija se naredi na strežniku, prenese na druge cilje in izbriše |
