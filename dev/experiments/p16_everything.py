@@ -1,7 +1,6 @@
 """See p16_everything.sh. Only what a person can do is done here: commands, answers and a browser."""
 import json
 import os
-import re
 import subprocess
 import sys
 import time
@@ -76,14 +75,25 @@ send()
 clone()
 server.run(f"cat > answers.yaml <<'END'\n{ANSWERS}END")
 started = time.monotonic()
-screen = server.typed('cd melSanKel && bash install.sh --answers ~/answers.yaml', RULES)
-for _ in range(6):
-    if 'INSTALLATION COMPLETE' in screen or server.code not in (0, 255, None):
-        break
-    if re.search(r'sudo reboot', screen[-1500:]):
-        server.reboot()
-    screen = server.typed('cd melSanKel && bash install.sh --answers ~/answers.yaml continue', RULES)
-assert 'INSTALLATION COMPLETE' in screen
+
+
+def until(words, first, rules):
+    """The command, and what it says when it stops: a new session, a restart, or `continue` after a download that failed."""
+    screen = server.typed('cd melSanKel && ' + first, rules)
+    for _ in range(6):
+        if words in screen:
+            break
+        if 'sudo reboot' in screen[-1500:]:
+            server.reboot()
+        elif server.code:
+            assert 'bash install.sh continue' in screen[-300:], 'it does not say how to go on'
+            time.sleep(60)
+        screen = server.typed('cd melSanKel && bash install.sh continue', rules)
+    assert words in screen
+    return screen
+
+
+until('INSTALLATION COMPLETE', 'bash install.sh --answers ~/answers.yaml', RULES)
 say(f'OK    installed with everything, {(time.monotonic() - started) / 60:.0f} min')
 
 # --- people ---------------------------------------------------------------------------------------------------------------------
@@ -197,14 +207,8 @@ def new_server():
     subprocess.run('ssh ' + ' '.join(SSH) + ' "tar -C ~ -xf -" < /tmp/vm/backups.tar', shell=True, check=True)
     send()
     clone()
-    screen = server.typed('cd melSanKel && bash install.sh restore', RESTORE)
-    for _ in range(5):
-        if 'RESTORE COMPLETE' in screen or server.code not in (0, 255, None):
-            break
-        if re.search(r'sudo reboot', screen[-1500:]):
-            server.reboot()
-        screen = server.typed('cd melSanKel && bash install.sh restore', RESTORE)
-    assert 'RESTORE COMPLETE' in screen and 'is not running' not in screen and '0 failed' in screen
+    screen = until('RESTORE COMPLETE', 'bash install.sh restore', RESTORE)
+    assert 'is not running' not in screen and '0 failed' in screen
     assert file()[1] == b'first' and papers() == ['scan'], (file(), papers())
     assert passwords() == known
     server.typed('mlsk list', RULES)
