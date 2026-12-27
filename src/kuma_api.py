@@ -69,6 +69,13 @@ async function login() {
   }
   fail('login', 'Uptime Kuma did not ask for a login.');
 }
+async function needsSetup() {
+  // Kuma takes a connection a moment before it listens to it, so the first question can get lost. Asking again changes nothing.
+  for (let attempt = 1; ; attempt++) {
+    try { return (await ask('setup', 'needSetup')) === true; }
+    catch (error) { if (!error || !error.silent || attempt === 4) throw error; }
+  }
+}
 async function notificationList() {
   for (let i = 0; i < 50 && lists.notifications === null; i++) await new Promise(r => setTimeout(r, 200));
   return lists.notifications || [];
@@ -152,10 +159,10 @@ async function main() {
     socket.once('connect_error', () => reject({ step: 'connect', message: 'Uptime Kuma cannot be reached.' }));
   });
   if (data.op === 'need-setup') {
-    return { need_setup: (await ask('setup', 'needSetup')) === true };
+    return { need_setup: await needsSetup() };
   }
   if (data.op === 'setup') {
-    if ((await ask('setup', 'needSetup')) !== true) fail('setup', 'An account exists already.');
+    if (!await needsSetup()) fail('setup', 'An account exists already.');
     const answer = await ask('setup', 'setup', data.username, data.password);
     if (!answer || answer.ok !== true) fail('setup', (answer && answer.msg) || 'The account was refused.');
     return {};

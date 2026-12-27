@@ -37,7 +37,7 @@ exports.io = function () {
   const save = () => fs.writeFileSync(statePath, JSON.stringify(state));
   const handlers = {};
   let authed = false;
-  let drops = state.drop_logins || 0;
+  let drops = state.drop_logins || 0, unheard = state.unheard || 0;
   const fire = (name, ...args) => (handlers[name] || []).slice().forEach(f => f(...args));
   const socket = {
     on(name, f) { (handlers[name] = handlers[name] || []).push(f); },
@@ -50,7 +50,10 @@ exports.io = function () {
         const callback = args.pop();
         setTimeout(() => {
           if (state.silent === event) return setTimeout(() => callback(new Error('operation has timed out')), 20);  // as socket.io does after timeout(ms)
-          if (event === 'needSetup') return callback(null, state.account === null);
+          if (event === 'needSetup') {
+            if (unheard > 0) { unheard -= 1; return setTimeout(() => callback(new Error('operation has timed out')), 20); }
+            return callback(null, state.account === null);
+          }
           if (event === 'setup') {
             if (state.account !== null) return callback(null, { ok: false, msg: 'Uptime Kuma has been initialized.' });
             state.account = { username: args[0], password: args[1] }; save(); return callback(null, { ok: true });
@@ -131,6 +134,17 @@ with tempfile.TemporaryDirectory(prefix='melsankel-kuma-') as name:
         result = subprocess.run(['node', '-e', script], input=payload, capture_output=True, text=True, env=env, timeout=60)
         return result.returncode, result.stdout, result.stderr
 
+    # Kuma takes the connection before it listens, so the first question can get lost (seen at an installation, P16)
+    reset(unheard=2)
+    assert kuma_api.need_setup(runner) is True
+    kuma_api.create_account(runner, 'me', 'PW-secret')
+    reset(unheard=9)
+    try:
+        kuma_api.need_setup(runner)
+    except kuma_api.KumaError as error:
+        assert 'No answer to needSetup' in str(error)
+    else:
+        raise AssertionError('A Kuma that never answers must be said.')
     reset()
     assert kuma_api.need_setup(runner) is True
     # logging in before an account exists says so
