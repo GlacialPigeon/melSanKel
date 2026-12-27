@@ -266,7 +266,8 @@ Izvedeno (G8), kar je drugače ali natančneje kot v osnutku spodaj:
 
 - Jedro in manjše aplikacije ostanejo v sedanjem arhivu `.tar.gz.age`.
 - Nextcloud in Paperless gresta v shrambo `restic`: na lokalni cilj in prek `rclone` na Sambo (ne prek priklopljene mape CIFS).
-- Če diska za lokalne kopije ni ali vanj ni mogoče pisati, se arhiv naredi v `_lab/staging`, prenese na druge cilje in izbriše. Brez drugega cilja ali brez prostora se kopija ustavi, preden se ustavi katera storitev.
+- Če diska za lokalne kopije ni, je poln, je dosežena omejitev prostora ali vanj ni mogoče pisati, se arhiv naredi v `_lab/staging`, prenese na druge cilje in izbriše. Brez drugega cilja ali brez prostora se kopija ustavi, preden se ustavi katera storitev.
+- Ena okvara ne sme ustaviti tega, kar z njo nima zveze (pregled 27. 12. 2026, `dev/tests/test_one_failure.py`): cilji kopij, vrnitev po neuspeli obnovi, zagon po izpadu elektrike, deli rednega pregleda, storitve ob spremembi pošte. Koda, ki dela z več stvarmi, lovi `backup_manager.FAILS` pri vsaki posebej.
 - Cilj SFTP (B22) je nova datoteka v `src/backup_targets/`. Velja za arhiv jedra in za `restic`. Ključ SSH ustvari program, javni del izpiše za skrbnika druge naprave. Ključ strežnika se ob prvi povezavi pokaže in potrdi, ob spremembi se kopija ustavi. Gesla ni.
 - Geslo shrambe je v arhivu jedra. Obnovitveni ključ ostane eden.
 - Potek za eno aplikacijo: način vzdrževanja ali ustavitev, izvoz baze, posnetek baze in datotek skupaj, vrnitev. Napaka aplikacijo vedno vrne v delovanje.
