@@ -14,12 +14,14 @@ import backup_selection
 
 
 def find(manifest: dict) -> dict[str, list[str]]:
-    """{slug: [path, ...]} of user apps whose backup left something out. Core services are always complete."""
+    """{slug: [path, ...]} of user apps whose backup left something out. Core services are always complete, and the folders of the big
+    ones are not in the archive but beside it (backup_changes.py)."""
     found: dict[str, list[str]] = {}
+    beside = manifest.get('inventory', {}).get('changes') or []
     for item in manifest.get('inventory', {}).get('roots', []):
         slug = item.get('app')
         left = backup_selection.missing_paths(item) if slug else []
-        if not left:
+        if not left or slug in beside:
             continue
         found.setdefault(slug, []).extend(f"{item['archive']}/{path}" for path in left)
     return {slug: sorted(paths) for slug, paths in found.items()}

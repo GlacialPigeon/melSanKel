@@ -264,6 +264,9 @@ class Missing(unittest.TestCase):
             {'archive': 'pihole', 'app': 'pihole'}, {'archive': '_lab/apps.json', 'kind': 'control'}]}})
         self.assertEqual(found, {'blog': ['_external/media/raw', 'blog/cache', 'blog/tmp']})
 
+    def test_files_that_are_copied_as_changes_are_not_missing(self):
+        self.assertEqual(missing.find({'inventory': {'changes': ['nextcloud'], 'roots': [{'archive': 'nextcloud', 'app': 'nextcloud', 'exclude': ['html', 'postgres']}]}}), {})
+
     def test_mark_prepared_skips_what_is_not_a_user_app(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
