@@ -241,8 +241,16 @@ printf 'name: Blog\\nservice: web\\nport: 80\\n' > ~/apps/blog/melsankel.yaml'''
     assert server.code == 0
     newest = server.run('ls /mnt/server-backup/*/*full.tar.gz.age').split()[-1]
     server.run("echo 'services: [' | sudo tee /opt/stacks/blog/compose.yaml")
+    screen = ' '.join(server.typed('sudo mlsk backup now', RULES).split())
+    made = json.loads(server.run('sudo cat /opt/stacks/_lab/backup-result.json'))
+    assert server.code == 0 and set(made['targets'].values()) == {'VERIFIED'} and made['left_out'] == {'blog': 'its Compose file is broken'}, made
+    assert made['kept'] == [['blog', newest.rsplit('/', 1)[1]]] and 'Not in this backup: Blog, its Compose file is broken.' in screen and 'still has Blog and is kept.' in screen
+    server.run('mlsk stop paperless && sudo mv /opt/stacks/paperless/compose.yaml /opt/stacks/paperless/away')
     server.typed('sudo mlsk backup now', RULES)
-    say('INFO  the record: ' + json.dumps(json.loads(server.run('sudo cat /opt/stacks/_lab/backup-result.json')).get('failed')))
+    made = json.loads(server.run('sudo cat /opt/stacks/_lab/backup-result.json'))
+    assert server.code == 0 and sorted(made['left_out']) == ['blog', 'paperless'], made
+    server.run('sudo mv /opt/stacks/paperless/away /opt/stacks/paperless/compose.yaml && mlsk start paperless')
+    say('OK    a broken application does not stop the backup')
     screen = server.typed('sudo mlsk backup restore ' + newest, RESTORE)
     assert server.code == 0 and 'The data is restored and the core services are running' in screen and 'is not running' not in screen
     assert 'whoami' in runs() and 'whoami' in server.run('cat /opt/stacks/blog/compose.yaml')
@@ -269,7 +277,7 @@ def removal():
     say('INFO  left: ' + server.run('ls -la /opt/stacks 2>&1; command -v docker age restic node bw mlsk; ls /etc/systemd/system | grep -i melsankel; ls ~; true'))
     assert 'melSanKel IS REMOVED' in screen and 'This also deletes the files in Nextcloud, the documents in Paperless and the backups of the computers in UrBackup.' in ' '.join(screen.split())
     assert not server.run('ls -d /opt/stacks 2>/dev/null; true')
-    assert 'did not install' not in screen, 'there is nothing foreign on this server'
+    assert '1 image that belongs to no service here: traefik/whoami:v1.11.0.' in ' '.join(screen.split()), 'only what the removed application has left'
     say('OK    removed with everything')
 
 
