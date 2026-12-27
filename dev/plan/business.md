@@ -38,6 +38,8 @@ Potrjene 26. 12. 2026:
 | B24 | Ena stvar je v eni datoteki, skupna koda ne vpraša po imenu (razdelek 7a). |
 | B25 | Lastna aplikacija (na primer Gitea) je lahko dostopna od zunaj prek domene. Lastnik to vklopi za vsako posebej in pred tem vidi opozorilo. Upravljalne strani melSanKel ostanejo zaprte (dopolni B19). |
 | B26 | Seznam oseb in pošta sta neobvezna in se lahko dodata kadarkoli po namestitvi. Pošta ima svojo skupino ukazov `mlsk mail`, sporočila gredo samo osebam s seznama. |
+| B27 | Vse, kar zadeva ljudi (račun, pravica, potrditev, odhod, prenos, izbris), ima popolno zgodovino. Ločen dnevnik hrani vse spremembe na strežniku. Oba sta del melSanKel (razdelek 9b). Dodano 27. 12. 2026. |
+| B28 | Upravljalnik več strežnikov je ločen projekt in ni del kode melSanKel. Odloženo, tu se ne dela. Bral bo dnevnika iz B27. Dodano 27. 12. 2026. |
 
 ## 2. Vloge in pravice
 
@@ -367,14 +369,15 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 - [x] G10a Izklop tunela (`mlsk access`)
 - [x] G10b Lastna aplikacija prek Cloudflare (B25)
 - [ ] G10c Zasebni dostop (B20)
+- [ ] G11a Zgodovina ljudi in dnevnik sprememb (9b)
 - [ ] G11 `mlsk handover`, obnova in odstranitev z vsem vklopljenim
 - [ ] G12 Čista namestitev na Debian VM, nato Raspberry Pi; zapis v `dev/device-tests/`
 
 Odloženo: spletna stran za pregled in urejanje pravic, SSO, urejanje dokumentov v brskalniku, Cloudflare Access pred objavljenimi storitvami.
 
-## 9a. Več strežnikov (ideja, še ni potrjeno)
+## 9a. Več strežnikov (ločen projekt, odloženo)
 
-Možnost mora obstajati, podrobnosti se še dogovorijo. Na vrsto pride po G9. Do takrat nova koda ne sme predpostavljati, da je na svetu en sam strežnik ali da ima podjetje samo enega.
+Upravljalnik strežnikov ne bo del te kode (B28). Spodnji predlog je samo izhodišče zanj. V melSanKel ostane pravilo: nova koda ne sme predpostavljati, da je na svetu en sam strežnik ali da ima podjetje samo enega.
 
 Predlog:
 - Vsak strežnik je samostojen. Skupni pregled je na strežniku upravljavca; če odpove, strežniki pri strankah delajo naprej.
@@ -387,6 +390,15 @@ Odprto:
 - Dva strežnika v istem podjetju: dve lokaciji, razdelitev dela ali rezerva?
 - Njuna imena: dve domeni ali poddomena. Zapis `*.DOMAIN` in Pi-hole zdaj vodita vsa imena domene na en strežnik, brezplačni certifikat Cloudflare pa globljih imen ne pokrije.
 - Kako je dosegljiv naslov, na katerega se pošilja stanje (objava samo ene poti prek tunela).
+
+## 9b. Zgodovina ljudi in dnevnik sprememb (B27)
+
+Naslednja točka po G11, pred veliko namestitvijo. Besedila in ukaz se najprej potrdijo.
+
+- Dva ločena zapisa: zgodovina ljudi in dnevnik vseh sprememb strežnika. Vsak vnos: čas, kdo, kaj, izid.
+- Datoteki sta v obliki, ki jo prebere tudi drug program (ena vrstica JSON na vnos, z različico oblike), ker ju bo bral upravljalnik strežnikov.
+- V njiju ni gesel, ključev ali žetonov. Obnova starejše kopije ne izbriše vnosov, ki so nastali po njej.
+- Obstoječi `change_journal.py` ostane, kar je: natančen zapis sistemskih datotek za odstranitev, ne zgodovina za ljudi.
 
 ## 10. Kaj lastnik pripravi
 
