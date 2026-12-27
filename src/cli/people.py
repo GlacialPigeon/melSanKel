@@ -42,6 +42,7 @@ def _save(data,done):
         return False
     _refresh_mail();_refresh_services()
     _status('',done,'success')
+    print('  The accounts follow with: mlsk people apply')
     return True
 
 def _roles():
@@ -103,14 +104,41 @@ def _remove(data):
     person=_who(data,'Who do you want to remove from the list?')
     if not person:return
     blank_line()
+    import cli.accounts as accounts
+    if accounts.has_accounts(person):
+        accounts.run('remove',person['email']);return
     data['people'].remove(person)
     _save(data,person['name']+' is no longer on the list')
+
+LEVELS=(('Only look','view'),('Look and change','edit'),('Look, change and share','manage'))
+AREA_OF={'files':'nextcloud','documents':'paperless','passwords':'vaultwarden'}
+
+def _rights(name):
+    """What a group may do, one question for every service that is there."""
+    try:installed={app['slug'] for app in base.apps()}
+    except OSError:installed=set()
+    rights={}
+    for area,service in AREA_OF.items():
+        if service not in installed:continue
+        print(f'  What can {name} do with its shared {area}?')
+        rights[area]=LEVELS[_menu(*(label for label,_ in LEVELS))][1]
+        blank_line()
+    return rights
+
+def _change_group(data):
+    names=list(data['groups'])
+    print('  Which group do you want to change?')
+    selected=_menu(*names,'Go back')
+    if selected==len(names):return
+    blank_line()
+    data['groups'][names[selected]].update(_rights(names[selected]))
+    _save(data,f'The rights of {names[selected]} are changed')
 
 def _add_group(data):
     taken={name.casefold() for name in data['groups']}
     name=' '.join(interaction.ask('Name of the group',check=lambda v:people.group_problem(' '.join(v.split())) or (v+' is on the list already' if v.casefold() in taken else None)).split())
     blank_line()
-    data['groups'][name]={}
+    data['groups'][name]=_rights(name)
     _save(data,f'The group {name} is on the list')
 
 def _remove_group(data):
@@ -126,8 +154,8 @@ def _remove_group(data):
 def _group_menu(data):
     if data['groups']:
         columns([(name,f'{n} person' if n==1 else f'{n} people') for name in data['groups'] for n in [sum(name in person['groups'] for person in data['people'])]])
-        actions=(_add_group,_remove_group,None)
-        selected=_menu('Add a group','Remove a group','Go back')
+        actions=(_add_group,_change_group,_remove_group,None)
+        selected=_menu('Add a group','Change the rights of a group','Remove a group','Go back')
     else:
         actions=(_add_group,);selected=0
     if actions[selected]:
@@ -194,10 +222,16 @@ def edit():
     finally:copy_of.unlink(missing_ok=True)
 
 def _setup(q):
-    q.add_argument('action',nargs='?',choices=['edit'])
+    q.add_argument('action',nargs='?',choices=['edit','apply','confirm','remove','delete']);q.add_argument('name',nargs='*')
 
-@registry.command('people',setup=_setup,rows=[('ACCOUNTS AND SERVICES',375,'mlsk people','The list of people for mail and accounts: add, change, remove'),
-                                              ('ACCOUNTS AND SERVICES',376,'mlsk people edit','The whole list in a text editor, for many people at once')])
+@registry.command('people',setup=_setup,rows=[('ACCOUNTS AND SERVICES',371,'mlsk people','The list of people for mail and accounts: add, change, remove'),
+                                              ('ACCOUNTS AND SERVICES',372,'mlsk people edit','The whole list in a text editor, for many people at once'),
+                                              ('ACCOUNTS AND SERVICES',373,'mlsk people apply','Creates and changes the accounts of the people on the list'),
+                                              ('ACCOUNTS AND SERVICES',374,'mlsk people confirm','Gives the shared passwords to those who accepted the invitation'),
+                                              ('ACCOUNTS AND SERVICES',375,'mlsk people remove NAME','Takes the access away, the files stay'),
+                                              ('ACCOUNTS AND SERVICES',376,'mlsk people delete NAME','Gives the files of somebody who left to another person, or deletes them')])
 def _run_people(a):
     if not sys.stdin.isatty():base.abort('Run this in an interactive terminal:','mlsk people')
-    edit() if a.action=='edit' else show()
+    if a.action in (None,'edit'):return edit() if a.action else show()
+    import cli.accounts as accounts
+    accounts.run(a.action,' '.join(a.name).strip() or None)

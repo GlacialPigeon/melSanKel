@@ -18,13 +18,13 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
-        name: [p1_vaultwarden, p2_restic, p3_nextcloud, p4_cloudflare, p6_local, p7_tunnel, p8_mail, p9_sftp, p10_paperless, p11_extras, p12_nextcloud, p13_urbackup, p14_urbackup_files]
+        name: [p1_vaultwarden, p2_restic, p3_nextcloud, p4_cloudflare, p6_local, p7_tunnel, p8_mail, p9_sftp, p10_paperless, p11_extras, p12_nextcloud, p13_urbackup, p14_urbackup_files, p15_accounts]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Tools for Vaultwarden
-        if: matrix.name == 'p1_vaultwarden'
+        if: matrix.name == 'p1_vaultwarden' || matrix.name == 'p15_accounts'
         run: |
           python3 -m pip install --disable-pip-version-check --break-system-packages cryptography
           sudo npm install --global --silent @bitwarden/cli

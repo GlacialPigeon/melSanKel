@@ -1,5 +1,6 @@
 """Extra service: Nextcloud, files, calendars and contacts for everybody. One file describes the Compose project of this service."""
 import json
+import os
 import re
 import subprocess
 
@@ -98,9 +99,15 @@ def build(shared):
     redis['labels']['wud.tag.include'] = r'^8\.\d+\.\d+$$' if exact else '^8$$'
 
 
-def occ(*args, allow='') -> str:
+def _with_password(password, *args) -> str:
+    """The password goes through the environment, never into a list of processes."""
+    return occ(*args, secret=password)
+
+
+def occ(*args, allow='', secret='') -> str:
     """The command line of Nextcloud. `allow`: words of a refusal that is no problem."""
-    result = subprocess.run(['docker', 'exec', '-u', str(WEB), 'mlsk-' + ID, 'php', 'occ', '--no-interaction', '--no-ansi', *args], capture_output=True, text=True)
+    result = subprocess.run(['docker', 'exec', *(['-e', 'OC_PASS'] if secret else []), '-u', str(WEB), 'mlsk-' + ID, 'php', 'occ', '--no-interaction', '--no-ansi', *args],
+                            capture_output=True, text=True, env={**os.environ, 'OC_PASS': secret} if secret else None)
     said = (result.stdout + result.stderr).strip()
     if result.returncode and not (allow and allow in said.lower()):
         raise RuntimeError('Nextcloud did not accept a setting: ' + (said.splitlines() or ['no reason was given'])[-1][:200])
@@ -124,8 +131,18 @@ def shared_folders(root) -> list[tuple[str, str, str, str]]:
     return [*SHARED, *((_own_group(name), name, name, 'only for this group') for name in people.load(root)['groups'] if name.casefold() not in taken)]
 
 
+RIGHTS_OF = {'none': None, 'view': (), 'edit': ('write', 'delete'), 'manage': RIGHTS}
+
+
+def _bits(level) -> int:
+    """The same rights as the number that Nextcloud shows."""
+    return 1 + sum({'write': 6, 'share': 16, 'delete': 8}[right] for right in RIGHTS_OF[level])
+
+
 def people_changed(root) -> None:
-    """A folder for every group. Folders and groups are only added; whoever is in them is set with the accounts."""
+    """A folder for every group, with the rights of the group. Folders and groups are only added; whoever is in them is set with the accounts."""
+    import accounts
+    import people
     if not c.read_env(root / ID / '.env').get(READY):
         return
     groups = set(_json('group:list', '--limit=5000'))
@@ -135,7 +152,68 @@ def people_changed(root) -> None:
             occ('group:add', '--display-name', label, group, allow='exists')
         if folder not in folders:
             number = re.search(r'\d+', occ('groupfolders:create', folder))[0]
-            occ('groupfolders:group', number, group, *RIGHTS)
+            folders[folder] = {'id': number, 'groups': {}}
+            if (group, folder) in {(item[0], item[2]) for item in SHARED}:
+                occ('groupfolders:group', number, group, *RIGHTS)
+    data = people.load(root)
+    for name in data['groups']:
+        entry, group, level = folders.get(name), _own_group(name), accounts.level(data, name, 'files')
+        if not entry or (group, name) in {(item[0], item[2]) for item in SHARED}:
+            continue
+        now = (entry.get('groups') or {}).get(group)
+        now = now.get('permissions') if isinstance(now, dict) else now
+        if level == 'none' and now is not None:
+            occ('groupfolders:group', str(entry['id']), group, '--delete')
+        elif level != 'none' and now != _bits(level):
+            occ('groupfolders:group', str(entry['id']), group, *RIGHTS_OF[level])
+
+
+class Accounts:
+    """The people of the list (accounts.py)."""
+
+    def existing(self):
+        import cli.base as base
+        admin = c.read_env(base.ROOT / ID / '.env')['NEXTCLOUD_ADMIN_USER']
+        return {name: {'active': item.get('enabled', True), 'email': item.get('email') or '', 'system': name == admin}
+                for name, item in (_json('user:list', '--info', '--limit=5000') or {}).items()}
+
+    def signed_in(self, user) -> bool:
+        """Files go only to a person who has signed in once, because the folder is made then."""
+        return not _json('user:info', user).get('last_seen', '1970').startswith('1970')
+
+    def prepare(self):
+        import cli.base as base
+        people_changed(base.ROOT)
+
+    def create(self, user, spec, password):
+        _with_password(password, 'user:add', '--password-from-env', '--display-name', spec['name'], '--email', spec['email'], user)
+
+    def open(self, user, password):
+        occ('user:enable', user)
+        _with_password(password, 'user:resetpassword', '--password-from-env', user)
+
+    def change(self, user, spec, before=()):
+        import cli.base as base
+        import people
+        occ('user:setting', user, 'settings', 'email', spec['email'])
+        occ('user:profile', user, 'displayname', spec['name'], allow='already')
+        ours = {EVERYBODY, OWNERS, 'admin', *map(_own_group, [*people.load(base.ROOT)['groups'], *before])}
+        wanted = {EVERYBODY, *([OWNERS] if 'owner' in spec['roles'] else []), *(['admin'] if 'it' in spec['roles'] else []), *(_own_group(name) for name in spec['groups'])}
+        now = set(_json('user:info', user).get('groups') or [])
+        for group in sorted(wanted - now):
+            occ('group:adduser', group, user)
+        for group in sorted((now & ours) - wanted):
+            occ('group:removeuser', group, user)
+
+    def close(self, user):
+        """Everything that is open stops with the next step the person makes."""
+        occ('user:disable', user)
+
+    def delete(self, user, to=None):
+        """With `to`, that person gets the files in a folder of their own."""
+        if to and self.signed_in(user):  # without a sign-in there are no files
+            occ('files:transfer-ownership', user, to)
+        occ('user:delete', user)
 
 
 def after_start() -> None:

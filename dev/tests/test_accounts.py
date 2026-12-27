@@ -1,0 +1,405 @@
+"""The accounts of the people on the list: created, changed, confirmed, closed and given away. With real containers: dev/experiments/p15_accounts.sh."""
+import contextlib
+import io
+import json
+import os
+import sqlite3
+import sys
+import tempfile
+import unittest
+import urllib.error
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+sys.path[:0] = [str(Path(__file__).resolve().parents[2] / 'src'), str(Path(__file__).parent)]
+import accounts
+import cli.accounts as command
+import cli.base as base
+import cli.people as people_command
+import people
+import plugins
+import vault_people
+import vault_sync
+import watch
+
+ANA = {'id': 'p-1', 'name': 'Ana Example', 'email': 'ana@example.com', 'roles': ['owner'], 'groups': ['accounting']}
+BOR = {'id': 'p-2', 'name': 'Bor Žagar', 'email': 'bor@example.com', 'roles': ['user', 'it'], 'groups': []}
+BOTH = {'groups': {'accounting': {'files': 'view', 'passwords': 'edit'}}, 'people': [ANA, BOR]}
+
+
+class Service:
+    """A service with accounts, in memory."""
+    def __init__(self, name, label):
+        self.ID, self.LABEL, self.users, self.log, self.broken = name, label, {'admin': {'active': True, 'email': 'ana@example.com', 'system': True}}, [], ''
+
+    def Accounts(self):
+        return self
+
+    def _step(self, *what):
+        if self.broken == what[0]:
+            raise RuntimeError('it is full')
+        self.log.append(what)
+
+    def existing(self):
+        return {name: dict(item) for name, item in self.users.items()}
+
+    def prepare(self):
+        self._step('prepare')
+
+    def create(self, user, spec, password):
+        self._step('create', user, password)
+        self.users[user] = {'active': True, 'email': spec['email']}
+
+    def open(self, user, password):
+        self._step('open', user, password)
+        self.users[user]['active'] = True
+
+    def change(self, user, spec, before=()):
+        self._step('change', user, spec['roles'], spec['groups'], list(before))
+
+    def close(self, user):
+        self._step('close', user)
+        self.users[user]['active'] = False
+
+    def delete(self, user, to=None):
+        self._step('delete', user, to)
+        del self.users[user]
+
+
+class Vault:
+    """The organization, in memory."""
+    def __init__(self):
+        self.email, self.server, self.people, self.entries, self.found, self.log = 'ana@example.com', 'https://vault.example.com', {}, {}, [{'id': 'o', 'name': 'Company'}], []
+
+    def organizations(self):
+        return self.found
+
+    def use(self, organization):
+        self.log.append(('use', organization['id']))
+
+    def password_for(self, person, name, address, user, new):
+        return self.entries.setdefault((person['id'], name, user), new)
+
+    def give(self, person, spec):
+        new = person['email'] not in self.people
+        self.people.setdefault(person['email'], {'id': 'm-' + person['id'], 'email': person['email'], 'status': 0})['spec'] = spec
+        return 'invited' if new else 'member'
+
+    def members(self):
+        return list(self.people.values())
+
+    def member(self, email):
+        return self.people.get(email)
+
+    def confirm(self, member):
+        member['status'] = 2
+
+    def invite_again(self, member):
+        self.log.append(('again', member['email']))
+
+    def known_passwords(self, person, member):
+        return ['Bank', 'Supplier portal']
+
+    def remove(self, member):
+        del self.people[member['email']]
+
+    def forget(self, person):
+        self.log.append(('forget', person['id']))
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        (self.root / '_lab').mkdir()
+        (self.root / '_lab/apps.json').write_text(json.dumps([{'slug': name, 'name': name, 'url': f'https://{name}.example.com'} for name in ('nextcloud', 'paperless', 'vaultwarden', 'mailpit')]))
+        self.cloud, self.documents, self.vault = Service('nextcloud', 'Nextcloud'), Service('paperless', 'Paperless'), Vault()
+        people.save(self.root, BOTH)
+
+        @contextlib.contextmanager
+        def opened(*reason):
+            yield {}, 'https://vault.example.com'
+        for item in (patch.object(base, 'ROOT', self.root), patch.dict(os.environ, {'COLUMNS': '80', 'NO_COLOR': '1', 'LC_ALL': 'C.UTF-8'}),
+                     patch.object(accounts, 'with_accounts', lambda installed: [self.cloud, self.documents]), patch.object(command.services, 'is_running', lambda slug: True),
+                     patch.object(vault_sync, 'opened', opened), patch.object(vault_people, 'Vault', lambda env, server: self.vault), patch.object(command.os, 'geteuid', lambda: 1000),
+                     patch.object(people_command, '_refresh_mail', lambda: None), patch.object(people_command, '_refresh_services', lambda: None),
+                     patch.object(command.mail_relay, 'saved', lambda root: {'sender': 'office@example.com'})):
+            item.start()
+            self.addCleanup(item.stop)
+
+    def run_it(self, action, *typed, name=None, stops=False):
+        screen, typed = io.StringIO(), [*typed]
+
+        def answer(_prompt=''):
+            if not typed:
+                raise EOFError
+            return typed.pop(0)
+        with patch('builtins.input', answer), contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):
+            if stops:
+                with self.assertRaises(SystemExit):
+                    command.run(action, name)
+            else:
+                command.run(action, name)
+        self.assertEqual(typed, [])
+        self.assertTrue(all(len(line) <= 80 for line in screen.getvalue().splitlines()), screen.getvalue())
+        return screen.getvalue()
+
+    def save(self, *listed, groups=None):
+        people.save(self.root, {'groups': BOTH['groups'] if groups is None else groups, 'people': [*listed]})
+
+
+class Create(Case):
+    def test_everything_for_everybody_and_nothing_the_second_time(self):
+        text = self.run_it('apply', '1')
+        self.assertIn('  These accounts are missing:\n\n  Ana Example  Vaultwarden, Nextcloud, Paperless\n  Bor Žagar    Vaultwarden, Nextcloud, Paperless\n\n  [1] Create them\n  [2] Cancel\n', text)
+        self.assertIn('  ✓ The accounts of Ana Example are ready\n  ✓ The accounts of Bor Žagar are ready\n', text)
+        self.assertIn('Then confirm them with: mlsk people confirm', text)
+        self.assertEqual(set(self.cloud.users), {'admin', 'ana.example', 'bor.zagar'}, 'the administrator with the same address is not taken over')
+        self.assertEqual(self.vault.people['ana@example.com']['spec'], {'owner': True, 'it': False, 'groups': {'accounting': 'edit'}})
+        password = self.vault.entries['p-1', 'Nextcloud', 'ana.example']
+        self.assertIn(('create', 'ana.example', password), self.cloud.log)
+        self.assertNotEqual(password, self.vault.entries['p-1', 'Paperless', 'ana.example'])
+        file = self.root / accounts.FILE
+        self.assertNotIn(password, file.read_text() + text)
+        self.assertEqual(file.stat().st_mode & 0o777, 0o600)
+        self.assertIn('✓ Everybody on the list has their accounts', self.run_it('apply'))
+
+    def test_cancel_changes_nothing(self):
+        self.assertIn('Nothing was changed.', self.run_it('apply', '2'))
+        self.assertEqual((self.cloud.log, self.documents.log, self.vault.people), ([], [], {}))
+
+    def test_one_that_fails_does_not_stop_the_others_and_keeps_its_password(self):
+        self.documents.broken = 'change'
+        text = self.run_it('apply', '1', stops=True)
+        self.assertIn('  ✗ Ana Example, Paperless: it is full\n', text)
+        self.assertIn('Try it again with: mlsk people apply', text)
+        password = self.vault.entries['p-1', 'Paperless', 'ana.example']
+        self.documents.broken = ''
+        text = self.run_it('apply', '1')
+        self.assertIn('  Ana Example  Paperless\n', text)
+        self.assertEqual(set(self.documents.users), {'admin', 'ana.example', 'bor.zagar'}, 'no second account')
+        self.assertEqual(self.vault.entries['p-1', 'Paperless', 'ana.example'], password)
+
+    def test_a_group_that_is_gone_takes_its_access_with_it(self):
+        self.run_it('apply', '1')
+        self.save({**ANA, 'groups': []}, BOR, groups={})
+        text = self.run_it('apply', '1')
+        self.assertIn('  These accounts change:\n\n  Ana Example  Vaultwarden, Nextcloud, Paperless\n\n  [1] Do it\n', text)
+        self.assertEqual(self.cloud.log[-1], ('change', 'ana.example', ['owner'], [], ['accounting']))
+        self.assertEqual(self.vault.people['ana@example.com']['spec']['groups'], {})
+
+    def test_who_was_taken_off_the_list_by_hand_loses_access(self):
+        self.run_it('apply', '1')
+        self.save(ANA)
+        text = self.run_it('apply', '1')
+        self.assertIn('  These people are not on the list any more and lose access:\n\n  Bor Žagar  ', text)
+        self.assertIn('✓ Bor Žagar has no access any more', text)
+        self.assertFalse(self.cloud.users['bor.zagar']['active'])
+
+    def test_the_organization_and_mail_that_is_off(self):
+        self.vault.found = []
+
+        def later():
+            self.vault.found = [] if self.vault.found is None else self.vault.found
+            found, self.vault.found = self.vault.found, [{'id': 'o', 'name': 'Company'}]
+            return found
+        with patch.object(self.vault, 'organizations', later), patch.object(command.mail_relay, 'saved', lambda root: {}):
+            text = self.run_it('apply', '1', '1')
+        self.assertIn('Vaultwarden needs an organization for the shared passwords.', text)
+        self.assertIn('https://mailpit.example.com', text)
+        self.vault.found = [{'id': 'a', 'name': 'One'}, {'id': 'b', 'name': 'Two'}]
+        self.vault.people['ana@example.com']['status'] = 1
+        self.assertIn('[2] Two', self.run_it('confirm', '2', '2', '2'))
+        self.assertEqual(self.vault.log[-1], ('use', 'b'))
+
+    def test_a_stopped_service_stops_the_work(self):
+        with patch.object(command.services, 'is_running', lambda slug: slug != 'paperless'):
+            self.assertIn('Paperless is not running. Start it first:', self.run_it('apply', stops=True))
+
+
+class Leaving(Case):
+    def setUp(self):
+        super().setUp()
+        self.run_it('apply', '1')
+
+    def test_confirm(self):
+        self.vault.people['bor@example.com']['status'] = 1
+        self.vault.people['ana@example.com']['status'] = 2
+        text = self.run_it('confirm', '1')
+        self.assertIn('  Bor Žagar accepted the invitation.\n\n  [1] Confirm, Bor gets the shared passwords\n  [2] Not now\n', text)
+        self.assertEqual(self.vault.people['bor@example.com']['status'], 2)
+        self.vault.people['bor@example.com']['status'] = 0
+        self.run_it('confirm', '1')
+        self.assertIn(('again', 'bor@example.com'), self.vault.log)
+
+    def test_remove_and_give_away(self):
+        self.vault.people['bor@example.com']['status'] = 2
+        text = self.run_it('remove', '1', name='bor žagar')
+        self.assertIn('  Bor Žagar loses access to Nextcloud, Paperless and the shared passwords.\n  The files and documents stay.\n\n  [1] Remove access\n  [2] Cancel\n', text)
+        self.assertIn('  ✓ Bor Žagar has no access any more\n\n  Bor knew these shared passwords, change them:\n\n    Bank\n    Supplier portal\n', text)
+        self.assertEqual([person['name'] for person in people.load(self.root)['people']], ['Ana Example'])
+        self.assertNotIn('bor@example.com', self.vault.people)
+        self.assertIn('✓ Everybody on the list has their accounts', self.run_it('apply'))
+        text = self.run_it('delete', '1', '1', name='Bor Žagar')
+        self.assertIn('  What happens to the files and documents of Bor Žagar?\n\n  [1] Give them to another person\n  [2] Delete them\n  [3] Cancel\n', text)
+        self.assertEqual(self.documents.log[-1], ('delete', 'bor.zagar', 'ana.example'))
+        self.assertIn(('forget', 'p-2'), self.vault.log)
+        self.assertEqual(set(accounts.load(self.root)), {'p-1'})
+
+    def test_delete_needs_the_name(self):
+        self.assertIn('mlsk people remove "Bor Žagar"', self.run_it('delete', name='Bor Žagar', stops=True))
+        self.run_it('remove', '1', name='bor@example.com')
+        self.assertIn('Nothing was changed.', self.run_it('delete', '2', '', name='Bor Žagar'))
+        self.assertIn('bor.zagar', self.cloud.users)
+        self.run_it('delete', '2', 'bor', name='Bor Žagar')
+        self.assertEqual(self.cloud.log[-1], ('delete', 'bor.zagar', None))
+
+    def test_a_removal_that_stops_halfway_goes_on(self):
+        self.cloud.broken = 'close'
+        text = self.run_it('remove', '1', name='Bor Žagar', stops=True)
+        self.assertIn('Bor Žagar still has access there. Try it again with: mlsk people apply', ' '.join(text.split()))
+        self.assertFalse(self.documents.users['bor.zagar']['active'])
+        self.cloud.broken = ''
+        self.assertIn('✓ Bor Žagar has no access any more', self.run_it('apply', '1'))
+
+    def test_the_last_owner_and_the_own_account(self):
+        self.assertIn('Make somebody else the owner first', self.run_it('remove', name='Ana Example', stops=True))
+        self.save(ANA, {**BOR, 'roles': ['owner']})
+        self.assertIn('Another owner has to do this.', self.run_it('remove', '1', name='Ana Example', stops=True))
+        self.assertEqual(len(people.load(self.root)['people']), 2)
+        self.assertTrue(self.cloud.users['ana.example']['active'])
+
+    def test_somebody_comes_back(self):
+        self.run_it('remove', '1', name='Bor Žagar')
+        self.save(ANA, BOR)
+        self.run_it('apply', '1')
+        self.assertTrue(self.cloud.users['bor.zagar']['active'])
+        self.assertNotIn('closed', accounts.load(self.root)['p-2'])
+
+    def test_the_menu_uses_the_same_way(self):
+        screen = io.StringIO()
+        typed = iter(['3', '2', '1'])
+        with patch('builtins.input', lambda _='': next(typed, None) or (_ for _ in ()).throw(EOFError)), contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):
+            people_command.show()
+        self.assertIn('Bor Žagar has no access any more', screen.getvalue())
+
+    def test_the_watch_says_who_waits(self):
+        data = self.root / 'vaultwarden/data'
+        data.mkdir(parents=True)
+        with contextlib.closing(sqlite3.connect(data / 'db.sqlite3')) as database:
+            database.executescript("create table users(uuid, email); create table users_organizations(user_uuid, status); insert into users values('u','BOR@example.com'),('x','other@example.com');"
+                                   "insert into users_organizations values('u',1),('x',1);")
+        reading, = plugins.get('services', 'vaultwarden').watch(self.root, 0, watch.Reading)
+        self.assertEqual((reading.state, reading.detail), ('warning', 'Bor Žagar accepted the invitation and waits for the shared passwords.'))
+
+
+class Rights(Case):
+    def test_the_question_of_a_group(self):
+        screen, typed = io.StringIO(), iter(['4', '2', '1', '1', '2', '3', '5'])
+        with patch('builtins.input', lambda _='': next(typed)), contextlib.redirect_stdout(screen):
+            people_command.show()
+        self.assertIn('  What can accounting do with its shared files?\n\n  [1] Only look\n  [2] Look and change\n  [3] Look, change and share\n', screen.getvalue())
+        self.assertEqual(people.load(self.root)['groups']['accounting'], {'files': 'view', 'documents': 'edit', 'passwords': 'manage'})
+
+    def test_user_names(self):
+        self.assertEqual([accounts.user_name(*item, taken) for *item, taken in (('Žiga Čuček', 'z@x.si', ()), ('Ana Example', 'a@x.si', {'ana.example'}), ('李', 'li.wei@x.si', ()))], ['ziga.cucek', 'ana.example2', 'li.wei'])
+
+    def test_nextcloud_takes_a_person_out_of_a_group_that_is_gone(self):
+        module, said = plugins.get('services', 'nextcloud'), []
+        with patch.object(module, 'occ', lambda *args, **more: said.append(args) or ''), patch.object(module, '_json', lambda *args: {'groups': ['everybody', 'sales', 'choir', 'admin']}):
+            module.Accounts().change('ana', accounts.spec(ANA), ['sales'])
+        self.assertEqual([args for args in said if args[0].startswith('group')], [('group:adduser', 'accounting', 'ana'), ('group:adduser', 'owners', 'ana'),
+                         ('group:removeuser', 'admin', 'ana'), ('group:removeuser', 'sales', 'ana')], 'a group that somebody made in Nextcloud stays')
+
+    def test_no_password_in_a_list_of_processes(self):
+        module, seen = plugins.get('services', 'nextcloud'), []
+        with patch.object(module.subprocess, 'run', lambda argv, **more: seen.append((argv, more)) or SimpleNamespace(returncode=0, stdout='', stderr='')):
+            module.Accounts().create('ana', accounts.spec(ANA), 'the-secret')
+        self.assertNotIn('the-secret', ' '.join(seen[0][0]))
+        self.assertEqual(seen[0][1]['env']['OC_PASS'], 'the-secret')
+
+
+class Organization(unittest.TestCase):
+    """What goes to the Bitwarden CLI and to Vaultwarden."""
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        (Path(folder.name) / 'data.json').write_text(json.dumps({'global_account_activeAccountId': 'u1', 'user_u1_token_accessToken': 'a.b.c', 'user_old_token_accessToken': 'x.y.z'}))
+        self.made, self.sent, self.collections, self.users = [], [], [{'id': 'theirs', 'externalId': None}, {'id': 'c1', 'externalId': 'melsankel-company'}], []
+
+        def cli(args, env, input_text=None, ok=True):
+            answer = ''
+            if args == ['status']:
+                answer = '{"userEmail": "ana@example.com"}'
+            elif args[:2] == ['list', 'org-collections']:
+                answer = json.dumps(self.collections)
+            elif args == ['encode']:
+                answer = input_text
+            elif args[0] == 'create':
+                self.made.append((args[1], json.loads(input_text)))
+                answer = json.dumps({'id': f'new{len(self.made)}'})
+            elif args[:2] == ['list', 'items']:
+                answer = json.dumps([{'name': 'Bank', 'collectionIds': ['c1']}, {'name': 'Nextcloud', 'collectionIds': ['new1']}, {'name': 'Hidden', 'collectionIds': ['theirs']}])
+            return SimpleNamespace(stdout=answer, returncode=0)
+
+        def opener(request, **_):
+            self.sent.append((request.method, request.full_url.split('/api')[1], json.loads(request.data) if request.data else None, request.headers['Authorization']))
+            if request.method == 'DELETE':
+                raise urllib.error.HTTPError(request.full_url, 400, 'no', {}, io.BytesIO(b'{"message":"Not the last owner"}'))
+            return contextlib.closing(io.BytesIO(json.dumps({'data': self.users}).encode()))
+        item = patch.object(vault_people, 'cli', cli)
+        item.start()
+        self.addCleanup(item.stop)
+        self.vault = vault_people.Vault({'BITWARDENCLI_APPDATA_DIR': folder.name}, 'https://vault.example.com', opener)
+        self.vault.use({'id': 'o'})
+
+    def test_an_invitation_with_only_the_own_and_the_shared_collections(self):
+        self.assertEqual(self.vault.give(BOR, {'owner': False, 'it': True, 'groups': {'sales': 'view'}}), 'invited')
+        method, path, body, sign_in = self.sent[-1]
+        self.assertEqual((method, path, sign_in, body['emails'], body['type']), ('POST', '/organizations/o/users/invite', 'Bearer a.b.c', ['bor@example.com'], 2))
+        self.assertEqual([(item['id'], item['readOnly'], item['manage']) for item in body['collections']], [('new1', False, False), ('c1', True, False), ('new2', False, False), ('new3', True, False)])
+        self.assertEqual([value['externalId'] for _, value in self.made], ['melsankel-person-p-2', 'melsankel-it', 'melsankel-group-sales'])
+
+    def test_a_change_keeps_what_somebody_gave_by_hand(self):
+        old = {'readOnly': True, 'hidePasswords': False, 'manage': False}
+        self.users.append({'id': 'm', 'email': 'BOR@example.com', 'type': 0, 'status': 2, 'collections': [{'id': 'theirs', **old}, {'id': 'c1', **old}]})
+        self.assertEqual(self.vault.give(BOR, {'owner': False, 'it': False, 'groups': {}}), 'member')
+        method, path, body, _ = self.sent[-1]
+        self.assertEqual((method, path, body['type'], [item['id'] for item in body['collections']]), ('PUT', '/organizations/o/users/m', 2, ['theirs', 'new1', 'c1']))
+
+    def test_the_own_account_is_never_changed(self):
+        self.users.append({'id': 'm', 'email': 'ana@example.com', 'type': 0, 'status': 2, 'collections': []})
+        self.assertEqual(self.vault.give(ANA, {'owner': True, 'it': False, 'groups': {}}), 'member')
+        self.assertEqual({item[0] for item in self.sent}, {'GET'})
+
+    def test_passwords_that_somebody_knew(self):
+        self.vault.collection('person-p-2', 'Bor')
+        self.assertEqual(self.vault.known_passwords(BOR, {'type': 2, 'collections': [{'id': 'c1'}, {'id': 'new1'}]}), ['Bank'])
+        self.assertEqual(self.vault.known_passwords(BOR, {'type': 0, 'collections': []}), ['Bank', 'Hidden'])
+
+    def test_a_refusal_is_said(self):
+        with self.assertRaisesRegex(vault_people.VaultError, 'Not the last owner'):
+            self.vault.remove({'id': 'm'})
+
+
+class TwoStep(unittest.TestCase):
+    def test_the_code_is_asked_for_only_when_the_account_has_it(self):
+        seen, typed = [], iter(['ana@example.com', 'master', '123 456'])
+
+        def cli(args, env, input_text=None, ok=True):
+            seen.append(args)
+            if args == ['status']:
+                return SimpleNamespace(stdout='{"status":"unauthenticated"}', stderr='', returncode=0)
+            refused = args[0] == 'login' and '--code' not in args
+            return SimpleNamespace(stdout='session\n', stderr='Login failed. No provider selected.' if refused else '', returncode=int(refused))
+        with patch.object(vault_sync, 'cli', cli), patch.object(vault_sync, 'ask', lambda *_, **__: next(typed)), contextlib.redirect_stdout(io.StringIO()):
+            env = {}
+            self.assertEqual(vault_sync._sign_in('https://vault.example.com', env), 'session')
+        self.assertEqual(seen[-1][-5:], ['--method', '0', '--code', '123456', '--raw'])
+        self.assertNotIn('BW_MASTER_PASSWORD', env)
+
+
+if __name__ == '__main__':
+    unittest.main()

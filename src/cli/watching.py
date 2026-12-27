@@ -107,7 +107,7 @@ SUBJECTS=(('Hardware',('disk','inodes','temperature','memory','power','heat','io
           ('System',('units','restarts','time','reboot','sleep')),
           ('Network',('address','certificate','tailscale','tailscale-key','split-dns')),
           ('Backups',('backup','backup-copy','backup-test')),
-          ('Services',('ntfy','mail','scans','computers','computers-space','signups','release','wud','apps')))
+          ('Services',('ntfy','mail','scans','computers','computers-space','people','signups','release','wud','apps')))
 NAMES={**FIGURES,'inodes-system':'Inodes','inodes-data':'Inodes of the data disk','backup':'Last backup','backup-copy':'Copies','ntfy':'ntfy',
        'release':'melSanKel','wud-update':"What's Up Docker"}
 

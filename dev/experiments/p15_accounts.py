@@ -1,0 +1,231 @@
+"""See p15_accounts.sh. `prepare` runs as root, like the installation; `people` runs as the person, like the command."""
+import base64
+import contextlib
+import io
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / 'src'), str(ROOT / 'dev/tests')]
+STACKS, GROUP = Path('/opt/stacks'), 'Računovodstvo'
+os.environ.update(NO_COLOR='1', COLUMNS='100')
+
+
+def sh(*args, **options):
+    result = subprocess.run([str(arg) for arg in args], capture_output=True, text=True, **options)
+    if result.returncode:
+        raise RuntimeError(f'{args}: {result.stdout[-1500:]}{result.stderr[-1500:]}')
+    return result.stdout
+
+
+os.environ['MLSK_DOCKER_CIDR'] = json.loads(sh('docker', 'network', 'inspect', 'mlsk_lab'))[0]['IPAM']['Config'][0]['Subnet']
+import catalogue
+import cli.base as base
+import cli.services as services
+import people
+import setup_config
+
+
+def prepare():
+    from _sample_config import sample_config
+    uid, gid = map(int, os.environ['OWNER'].split(':'))
+    config = sample_config(uid=uid, gid=gid)
+    config['system'].update(architecture=os.uname().machine)
+    config['extras'] = {'services': 'nextcloud,paperless', 'paperless_languages': 'eng'}
+    file = Path(os.environ['MLSK_CONFIG'])
+    setup_config.save(file, {**config, 'notifications': {'channel': 'ntfy'}, 'images': {'mode': 'verified'}})
+    sh('chown', '-R', f'{uid}:{gid}', file.parents[1])
+    catalogue.render(STACKS)
+    import cli.kuma as kuma
+    base.apply_runtime()
+    kuma.monitor = lambda *_: None
+    services.is_running = lambda *_: False
+    for name in ('vaultwarden', 'nextcloud', 'paperless'):
+        started = time.monotonic()
+        services.start(name, show_address=False)
+        print(f'OK    {name} is healthy after {time.monotonic() - started:.0f} s', flush=True)
+    sh('chown', f'{uid}:{gid}', STACKS / '_lab')
+
+
+if sys.argv[1] == 'prepare':
+    prepare()
+    raise SystemExit
+
+from unittest.mock import patch
+
+import accounts
+import cli.accounts as command
+import cli.people as list_command
+import plugins
+import vault_sync
+from bitwarden_browser import Person
+base.apply_runtime()
+ana, bor, cene = Person('ana@example.com', 'Ana Example'), Person('bor@example.com', 'Bor Example'), Person('cene@example.com', 'Cene Example')
+ana.register()
+organization = ana.organization('Company')
+code = ana.two_step()
+env = STACKS / 'vaultwarden/.env'
+sh('sudo', 'sed', '-i', 's/^SIGNUPS_ALLOWED=.*/SIGNUPS_ALLOWED=false/', env)
+base.compose('vaultwarden', 'up', '-d', '--wait', capture_output=True)
+print('OK    the owner has an account with two-step login and an organization, and nobody else can register', flush=True)
+
+LISTED = [{'id': 'p-ana', 'name': 'Ana Example', 'email': ana.email, 'roles': ['owner'], 'groups': [GROUP]}, {'id': 'p-bor', 'name': 'Bor Example', 'email': bor.email, 'roles': ['user'], 'groups': [GROUP]},
+          {'id': 'p-cene', 'name': 'Cene Example', 'email': cene.email, 'roles': ['user', 'it'], 'groups': []}]
+people.save(STACKS, {'groups': {GROUP: {'files': 'edit', 'documents': 'view', 'passwords': 'view'}}, 'people': LISTED})
+
+
+def asked(what, **_):
+    time.sleep(0 if 'code' not in what else 31)  # Vaultwarden takes every code only once
+    return ana.email if 'email' in what else code() if 'code' in what else ana.password
+
+
+def mlsk(action, *typed, name=None):
+    """The command of melSanKel with what the person types."""
+    screen, typed = io.StringIO(), [*typed]
+    started = time.monotonic()
+    try:
+        with patch.object(vault_sync, 'ask', asked), patch('builtins.input', lambda _='': typed.pop(0)), contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):
+            command.run(action, name)
+    finally:
+        print(f'----- mlsk people {action} {name or ""}, {time.monotonic() - started:.0f} s\n{screen.getvalue()}-----', flush=True)
+    assert not typed, typed
+    return screen.getvalue()
+
+
+def request(service, path, user, password, method='GET', data=None, kind=''):
+    address = json.loads(sh('docker', 'inspect', 'mlsk-' + service))[0]['NetworkSettings']['Networks']['mlsk_lab']['IPAddress']
+    port = {'nextcloud': 80, 'paperless': 8000}[service]
+    call_ = urllib.request.Request(f'http://{address}:{port}{path}', data=data, method=method, headers={
+        'Host': f'{service}.' + catalogue.DOMAIN, 'X-Forwarded-Proto': 'https', 'OCS-APIRequest': 'true', 'Accept': 'application/json', **({'Content-Type': kind} if kind else {}),
+        'Authorization': 'Basic ' + base64.b64encode(f'{user}:{password}'.encode()).decode()})
+    try:
+        with urllib.request.urlopen(call_, timeout=60) as answer:
+            return answer.status, answer.read()
+    except urllib.error.HTTPError as error:
+        return error.code, error.read()
+
+
+text = mlsk('apply', '1')
+assert text.count('are ready') == 3
+assert 'Everybody on the list has their accounts' in mlsk('apply')
+passwords = {}
+
+
+@contextlib.contextmanager
+def opened():
+    with patch.object(vault_sync, 'ask', asked), contextlib.redirect_stdout(io.StringIO()), vault_sync.opened('test') as (environment, server):
+        yield environment
+
+
+with opened() as environment:
+    bw = lambda *args, **more: vault_sync.cli([*args], environment, **more).stdout
+    bw('sync')
+    groups = {item['externalId']: item['id'] for item in json.loads(bw('list', 'org-collections', '--organizationid', organization)) if item['externalId']}
+    print('INFO  collections:', sorted(groups))
+    for person in ('ana', 'bor', 'cene'):
+        for item in json.loads(bw('list', 'items', '--collectionid', groups['melsankel-person-p-' + person])):
+            passwords[item['login']['username'], item['name'].lower()] = item['login']['password']
+    vault_sync.cli(['create', 'item', '--organizationid', organization], environment, input_text=bw('encode', input_text=json.dumps(
+            {'organizationId': organization, 'collectionIds': [groups['melsankel-group-' + GROUP]], 'folderId': None, 'type': 1, 'name': 'Bank', 'notes': None, 'favorite': False,
+             'fields': [], 'login': {'username': 'company', 'password': 'x', 'totp': None, 'uris': []}, 'reprompt': 0})))
+assert len(passwords) == 6, sorted(passwords)
+print('OK    the first passwords are in the collection of each person')
+
+
+def files(user, name, method='GET', data=None):
+    return request('nextcloud', '/remote.php/dav/files/' + urllib.parse.quote(f'{user}/{name}'), user, passwords[user, 'nextcloud'], method, data)
+
+
+assert files('ana.example', f'{GROUP}/račun.txt', 'PUT', b'first')[0] == 201
+assert files('bor.example', f'{GROUP}/račun.txt')[1] == b'first' and files('bor.example', f'{GROUP}/bor.txt', 'PUT', b'x')[0] == 201 and files('bor.example', 'own.txt', 'PUT', b'own')[0] == 201
+assert files('bor.example', 'Management', 'PROPFIND')[0] == 404 and files('ana.example', 'Management', 'PROPFIND')[0] == 207
+print('OK    Nextcloud: the group shares its folder, only the owner sees Management')
+
+os.chdir('/tmp')
+
+
+def papers(user, query=''):
+    status, body = request('paperless', '/api/documents/?page_size=50' + query, user, passwords[user, 'paperless'])
+    assert status == 200, (status, body[:300])
+    return sorted(item['title'] for item in json.loads(body)['results'])
+
+
+for number, folder in enumerate(('', GROUP), 1):
+    name = f'scan{number}.pdf'
+    sh('convert', '-size', '1240x1754', 'xc:white', '-font', 'DejaVu-Sans', '-pointsize', '44', '-fill', 'black', '-annotate', '+100+300', f'Electricity invoice number {number}', name)
+    (STACKS / 'paperless/consume' / folder).mkdir(exist_ok=True)
+    sh('cp', name, STACKS / 'paperless/consume' / folder / name)
+sh('convert', '-size', '1240x1754', 'xc:white', '-font', 'DejaVu-Sans', '-pointsize', '44', '-fill', 'black', '-annotate', '+100+300', 'A private invoice of Bor', 'own.pdf')
+body = b'--x\r\nContent-Disposition: form-data; name="document"; filename="own.pdf"\r\nContent-Type: application/pdf\r\n\r\n' + Path('own.pdf').read_bytes() + b'\r\n--x--\r\n'
+print('INFO  upload:', request('paperless', '/api/documents/post_document/', 'bor.example', passwords['bor.example', 'paperless'], 'POST', body, 'multipart/form-data; boundary=x')[0])
+for _ in range(90):
+    if len(papers('ana.example')) == 3:
+        break
+    time.sleep(2)
+seen = {user: papers(user) for user in ('ana.example', 'bor.example', 'cene.example')}
+print('INFO  documents:', seen)
+assert seen == {'ana.example': ['own', 'scan1', 'scan2'], 'bor.example': ['own', 'scan2'], 'cene.example': []}
+for _ in range(20):
+    if papers('bor.example', '&query=invoice') == ['own', 'scan2']:
+        break
+    time.sleep(2)
+assert papers('bor.example', '&query=invoice') == ['own', 'scan2'] and papers('cene.example', '&query=invoice') == []
+print('OK    Paperless: the owner sees everything, the group its scans, nobody else anything, also in the search', flush=True)
+
+bor.accept()
+print('INFO  watch:', subprocess.run(['sudo', '/usr/bin/python3', '-c', "import sys; sys.path.insert(0, sys.argv[1]); import plugins, watch, pathlib; print(plugins.get('services', 'vaultwarden').watch(pathlib.Path('/opt/stacks'), 0, watch.Reading))",
+                                 str(ROOT / 'src')], capture_output=True, text=True))
+mlsk('confirm', '1', '1')
+bor.sign_in()
+assert {item['name'] for item in json.loads(bor.bw('list', 'items'))} == {'Nextcloud', 'Paperless', 'Bank'}
+print('OK    Vaultwarden: after the confirmation Bor sees his passwords and those of the group', flush=True)
+
+# The rights of the group change, and a group goes.
+listed = people.load(STACKS)
+listed['groups'][GROUP].update(files='view', documents='none', passwords='none')
+people.save(STACKS, listed)
+with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as said:
+    list_command._refresh_services()
+print('INFO  refresh:', said.getvalue().strip() or 'quiet')
+assert files('bor.example', f'{GROUP}/new.txt', 'PUT', b'x')[0] == 403 and files('bor.example', f'{GROUP}/račun.txt')[0] == 200
+assert papers('bor.example') == ['own']
+mlsk('apply', '1')
+bor.bw('sync')
+assert {item['name'] for item in json.loads(bor.bw('list', 'items'))} == {'Nextcloud', 'Paperless'}
+listed['groups'][GROUP].update(files='edit', documents='edit', passwords='view')
+people.save(STACKS, listed)
+mlsk('apply', '1')
+assert files('bor.example', f'{GROUP}/new.txt', 'PUT', b'x')[0] == 201 and papers('bor.example') == ['own', 'scan2']
+people.save(STACKS, {**listed, 'groups': {}, 'people': [{**person, 'groups': []} for person in listed['people']]})
+mlsk('apply', '1')
+assert files('bor.example', f'{GROUP}/račun.txt')[0] == 404 and papers('bor.example') == ['own']
+people.save(STACKS, listed)
+mlsk('apply', '1')
+print('OK    changed rights count everywhere', flush=True)
+
+text = mlsk('remove', '1', name='Bor Example')
+assert 'change them:\n\n    Bank\n' in text
+assert files('bor.example', 'own.txt')[0] in (401, 403)
+assert request('paperless', '/api/documents/', 'bor.example', passwords['bor.example', 'paperless'])[0] in (401, 403)
+bor.bw('sync')
+assert json.loads(bor.bw('list', 'items')) == []
+print('OK    Bor has no access anywhere', flush=True)
+mlsk('delete', '1', '1', name='Bor Example')
+found = files('ana.example', '', 'PROPFIND')[1].decode()
+print('INFO  files of Ana:', sorted(urllib.parse.unquote(part.split('<')[0]) for part in found.split('<d:href>')[1:]))
+assert 'own' in papers('ana.example') and 'bor.example' not in plugins.get('services', 'paperless').Accounts().existing()
+
+cloud = plugins.get('services', 'nextcloud').Accounts()
+assert not cloud.signed_in('cene.example')
+request('paperless', '/api/documents/post_document/', 'cene.example', passwords['cene.example', 'paperless'], 'POST', body.replace(b'own.pdf', b'cene.pdf').replace(b'%%EOF', b'%%EOF '), 'multipart/form-data; boundary=x')
+mlsk('remove', '1', name='Cene Example')
+mlsk('delete', '2', 'Cene', name='Cene Example')
+assert set(accounts.load(STACKS)) == {'p-ana'} and 'cene.example' not in cloud.existing()
+print('OK    everything of Cene is gone')

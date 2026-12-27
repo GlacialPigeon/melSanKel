@@ -1,5 +1,7 @@
 """Extra service: Paperless-ngx keeps documents and finds text in them. One file describes the Compose project of this service."""
+import json
 import subprocess
+from pathlib import Path
 
 import catalogue as c
 import core_images
@@ -87,6 +89,58 @@ def watch(root, now, Reading):
     waiting.sort()
     more = f' and {len(waiting) - 1} more' if len(waiting) > 1 else ''
     return [Reading('scans', 'scans', 'Scans', 'warning', f'Paperless has not taken {waiting[0]}{more} for an hour.', advice='Look at: mlsk logs paperless')]
+
+
+def _inside(action, **values):
+    """One step in the container. The request goes in through the input, so no password is in a list of processes."""
+    import cli.base as base
+    import people
+    import accounts
+    data = people.load(base.ROOT)
+    request = {'action': action, 'admin': c.read_env(base.ROOT / ID / '.env')['PAPERLESS_ADMIN_USER'],
+               'groups': {name: accounts.level(data, name, 'documents') for name in data['groups']}, **values}
+    code = (Path(__file__).resolve().parents[1] / 'paperless_django.py').read_text(encoding='utf-8')
+    done = subprocess.run(['docker', 'exec', '-i', '-u', f'{c.USER_UID}:{c.USER_GID}', '-w', '/usr/src/paperless/src', 'mlsk-' + ID, 'python3', '-c',
+                           "import os, sys, django; sys.path.insert(0, '.'); os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'paperless.settings'); django.setup(); exec(sys.stdin.read())"],
+                          input=f'import json\nREQUEST = json.loads({json.dumps(json.dumps(request))})\n' + code, capture_output=True, text=True)
+    answer = next((line[7:] for line in done.stdout.splitlines() if line.startswith('ANSWER ')), None)
+    if done.returncode or answer is None:
+        raise RuntimeError('Paperless did not accept it: ' + ((done.stderr or done.stdout).strip().splitlines() or ['no reason was given'])[-1][:200])
+    return json.loads(answer)
+
+
+class Accounts:
+    """The people of the list (accounts.py)."""
+
+    def existing(self):
+        return _inside('list')
+
+    def prepare(self):
+        """The groups with their rights, and who sees the scans."""
+        _inside('rules')
+
+    def create(self, user, spec, password):
+        _inside('create', user=user, spec=spec, password=password)
+
+    def open(self, user, password):
+        _inside('open', user=user, password=password)
+
+    def change(self, user, spec, before=()):
+        _inside('change', user=user, spec=spec, before=list(before))
+
+    def close(self, user):
+        _inside('close', user=user)
+
+    def delete(self, user, to=None):
+        """With `to`, that person gets the documents. Without, they go to the trash of Paperless, which only the administrator can open."""
+        _inside('delete', user=user, to=to)
+
+
+def people_changed(root):
+    """New groups and rights count at once, when accounts are in use."""
+    import accounts
+    if any(ID in entry.get('services', {}) for entry in accounts.load(root).values()):
+        _inside('rules')
 
 
 def before_start():

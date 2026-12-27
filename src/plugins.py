@@ -125,6 +125,7 @@ INTERFACES: dict[str, dict] = {
             "NOT_IN_BACKUP": tuple,    # folders inside the container that the backup of the server leaves out
             "INSTALLED_TEXT": tuple,   # sentences after `mlsk extra add`
             "INSTALLED_NEXT": tuple,   # (sentence, command) after `mlsk extra add`
+            "Accounts": type,          # the accounts of the people (src/accounts.py): existing, prepare, create, open, change, close, delete
             "KEEPS": str,              # what a person loses with it ("documents"), asked before it is removed
             "CHANGES_ONLY": bool,      # its folder can be big: it goes into the backup as changes only (backup_changes.py)
             "START_SECONDS": int,      # how long a start may take, default is 180

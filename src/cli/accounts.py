@@ -1,0 +1,271 @@
+"""mlsk people apply, confirm, remove and delete: the accounts of the people on the list (src/accounts.py, src/vault_people.py)."""
+import os, subprocess
+from terminal_format import blank_line, columns, status as _status, web_address
+from terminal_format import output as print
+import accounts
+import interaction
+import mail_relay
+import people
+import plugins
+import vault_people
+import vault_sync
+import cli.base as base
+import cli.services as services
+
+VAULT=accounts.VAULT
+PROBLEMS=(OSError,RuntimeError,ValueError,KeyError,subprocess.SubprocessError)
+
+def _label(service):return plugins.get('services',service).LABEL
+
+def _first(name):return name.split()[0]
+
+def _choose(*labels):
+    blank_line()
+    for number,label in enumerate(labels,1):print(f'  [{number}] {label}')
+    blank_line()
+    answer=int(interaction.choice(tuple(str(n) for n in range(1,len(labels)+1))))
+    blank_line()
+    return answer
+
+def _modules():
+    """The running services with accounts. A stopped one stops the whole work, so nobody is left with half of the accounts."""
+    found=accounts.with_accounts({app['slug'] for app in base.apps()})
+    for service in [*(module.ID for module in found),VAULT]:
+        if not services.is_running(service):base.abort(f'{_label(service)} is not running. Start it first:',f'mlsk start {service}')
+    return found
+
+def _reason(error):
+    text=str(error).strip().splitlines()
+    return text[0] if text else type(error).__name__
+
+def _organization(vault):
+    """The organization for the shared passwords. Only an owner can make one, in the browser."""
+    while True:
+        found=vault.organizations()
+        if len(found)==1:return vault.use(found[0])
+        if found:
+            print('  Which organization is for the people on the list?')
+            return vault.use(found[_choose(*(item['name'] for item in found))-1])
+        print('  Vaultwarden needs an organization for the shared passwords.')
+        print('  Create it in the browser: New organization, name it as your company.')
+        web_address(vault.server)
+        print('  [1] Done, check it');print('  [2] Cancel');blank_line()
+        answer=interaction.choice(('1','2'));blank_line()
+        if answer=='2':raise SystemExit(1)
+
+def _opened():
+    return vault_sync.opened('melSanKel needs the Vaultwarden account of the owner for this.')
+
+def _names(services_):return ', '.join(_label(service) for service in services_)
+
+def _by_id(data):return {person['id']:person for person in data['people']}
+
+def _prepare(modules):
+    """The groups and their rights."""
+    for module in modules:
+        with base.no_line(f'Preparing the groups of {module.LABEL}'):module.Accounts().prepare()
+
+def apply():
+    data,state=people.load(base.ROOT),accounts.load(base.ROOT)
+    if not data['people'] and not state:base.abort('Nobody is on the list yet. Add the people first:','mlsk people')
+    modules=_modules()
+    with base.no_line('Looking at the accounts'):
+        existing={module.ID:module.Accounts().existing() for module in modules}
+    plan=accounts.Plan(data,state,modules,existing)
+    if not plan:
+        _prepare(modules)  # what was interrupted the last time
+        _status('','Everybody on the list has their accounts','success');return
+    listed=_by_id(data);sections=[]
+    if plan.missing:sections.append(('These accounts are missing:',[(listed[key]['name'],_names(value)) for key,value in plan.missing.items()]))
+    if plan.changes:sections.append(('These accounts change:',[(listed[key]['name'],_names(value)) for key,value in plan.changes.items()]))
+    if plan.leaving:sections.append(('These people are not on the list any more and lose access:',[(state[key]['name'],_names(state[key]['services'])) for key in plan.leaving]))
+    for number,(title,rows) in enumerate(sections):
+        if number:blank_line()
+        print('  '+title);blank_line();columns(rows)
+    if _choose('Create them' if not plan.changes and not plan.leaving else 'Do it','Cancel')==2:
+        print('  Nothing was changed.');return
+    problems=0;invited=[]
+    with _opened() as (env,server):
+        vault=vault_people.Vault(env,server);_organization(vault);_prepare(modules)
+        for key in dict.fromkeys([*plan.missing,*plan.changes]):
+            person=listed[key];failed=_one(vault,modules,data,state,person,[*plan.missing.get(key,[]),*plan.changes.get(key,[])],existing,invited)
+            if failed:
+                problems+=1
+                for service,reason in failed:_status('',f'{person["name"]}, {_label(service)}: {reason}','error')
+            else:_status('',f'The accounts of {person["name"]} are ready','success')
+        for key in plan.leaving:
+            _not_own(vault,state[key])
+            problems+=bool(_close(vault,modules,state,{'id':key,**state[key]}))
+    if invited:
+        blank_line()
+        if mail_relay.saved(base.ROOT).get('sender'):
+            print('  Everybody gets an email from Vaultwarden and chooses a master password there.')
+        else:
+            print('  Mail is off, so the invitations from Vaultwarden wait in Mailpit. Open them there and give each person the link:')
+            web_address(base.app('mailpit')['url'])
+        print('  Then confirm them with: mlsk people confirm')
+    if problems:
+        blank_line();print('  The rest is done. Try it again with: mlsk people apply')
+        raise SystemExit(1)
+
+def _one(vault,modules,data,state,person,wanted,existing,invited):
+    """Everything for one person. What fails is said and does not stop the rest. Returns [(service, reason)]."""
+    failed=[];addresses={app['slug']:app['url'] for app in base.apps()}
+    made=state.get(person['id'],{}).get('services',{})
+    for module in modules:
+        if module.ID not in wanted:continue
+        try:
+            with base.no_line(f'{person["name"]}: {module.LABEL}'):
+                there=made.get(module.ID,{}).get('user')
+                if there and existing[module.ID].get(there,{}).get('active'):
+                    module.Accounts().change(there,accounts.spec(person),accounts.groups_before(state,person,module.ID));user=there
+                else:
+                    user=accounts.make(module,person,existing,lambda service,name:vault.password_for(person,service.LABEL,addresses[service.ID],name,accounts.new_password()),
+                                       accounts.groups_before(state,person,module.ID))
+            accounts.record(state,person,module.ID,user=user,spec=accounts.spec(person));accounts.save(base.ROOT,state)
+        except PROBLEMS as error:failed.append((module.ID,_reason(error)))
+    if VAULT in wanted:
+        try:
+            spec=accounts.vault_spec(data,person)
+            with base.no_line(f'{person["name"]}: Vaultwarden'):result=vault.give(person,spec)
+            accounts.record(state,person,VAULT,user=person['email'],spec=spec);accounts.save(base.ROOT,state)
+            if result=='invited':invited.append(person)
+        except PROBLEMS as error:failed.append((VAULT,_reason(error)))
+    return failed
+
+def _close(vault,modules,state,person):
+    """No access from here on. The files and documents stay. Returns what did not work."""
+    failed=[];made=state[person['id']]['services']
+    for module in modules:
+        user=made.get(module.ID,{}).get('user')
+        if not user:continue
+        try:
+            with base.no_line(f'Closing {module.LABEL}'):
+                if module.Accounts().existing().get(user,{}).get('active'):module.Accounts().close(user)
+        except PROBLEMS as error:failed.append((module.ID,_reason(error)))
+    known=[]
+    try:
+        with base.no_line('Closing the shared passwords'):
+            member=vault.member(made[VAULT]['user']) if VAULT in made else None
+            if member:
+                if member['status']==vault_people.CONFIRMED:known=vault.known_passwords(person,member)
+                vault.remove(member)
+    except PROBLEMS as error:failed.append((VAULT,_reason(error)))
+    for service,reason in failed:_status('',f'{person["name"]}, {_label(service)}: {reason}','error')
+    if failed:
+        _status('',f'{person["name"]} still has access there. Try it again with: mlsk people apply','warning');return failed
+    state[person['id']]['closed']=True;accounts.save(base.ROOT,state)
+    _status('',f'{person["name"]} has no access any more','success')
+    if known:
+        blank_line();print(f'  {_first(person["name"])} knew these shared passwords, change them:');blank_line()
+        for name in known:print('    '+name)
+    return []
+
+def _not_own(vault,person):
+    if vault.email.casefold()==person['email'].casefold():base.abort(f"You are signed in as {person['name']}. Another owner has to do this.")
+
+def _find(entries,name,question):
+    """The person of that name or address; without a name there is a menu."""
+    if name:
+        found=[entry for entry in entries if name.casefold() in (entry['name'].casefold(),entry['email'].casefold())]
+        if len(found)==1:return found[0]
+        if len(found)>1:base.abort(f'There is more than one {name}. Use the email address.')
+        base.abort(f'{name} is not there. The names are: '+', '.join(entry['name'] for entry in entries) if entries else 'There is nobody.')
+    if not entries:
+        print('  There is nobody.');return None
+    print('  '+question)
+    picked=_choose(*(f"{entry['name']}, {entry['email']}" for entry in entries),'Go back')
+    return entries[picked-1] if picked<=len(entries) else None
+
+def has_accounts(person):
+    entry=accounts.load(base.ROOT).get(person['id'])
+    return bool(entry and entry.get('services') and not entry.get('closed'))
+
+def remove(name=None):
+    data,state=people.load(base.ROOT),accounts.load(base.ROOT);listed=_by_id(data)
+    entries=[*data['people'],*({'id':key,**entry} for key,entry in state.items() if key not in listed and not entry.get('closed'))]
+    person=_find(entries,name,'Who leaves?')
+    if not person:return
+    left={**data,'people':[entry for entry in data['people'] if entry['id']!=person['id']]}
+    try:left=people.checked(left)
+    except people.Problems as problems:base.abort(problems.found[0]+'. Make somebody else the owner first:' if problems.found[0]=='The list needs an owner' else problems.found[0],'mlsk people')
+    if not has_accounts(person):
+        people.save(base.ROOT,left);_status('',person['name']+' is no longer on the list','success');return
+    modules=_modules();made=state[person['id']]['services']
+    places=[module.LABEL for module in modules if module.ID in made]+(['the shared passwords'] if VAULT in made else [])
+    print(f"  {person['name']} loses access to {', '.join(places[:-1])+' and '+places[-1] if len(places)>1 else places[0]}.")
+    print('  The files and documents stay.')
+    if _choose('Remove access','Cancel')==2:
+        print('  Nothing was changed.');return
+    with _opened() as (env,server):
+        vault=vault_people.Vault(env,server);_organization(vault);_not_own(vault,person)
+        # Off the list first: when something fails now, `mlsk people apply` still knows that the person has to go.
+        people.save(base.ROOT,left)
+        failed=_close(vault,modules,state,person)
+    if failed:raise SystemExit(1)
+
+def delete(name=None):
+    data,state=people.load(base.ROOT),accounts.load(base.ROOT)
+    closed=[{'id':key,**entry} for key,entry in state.items() if entry.get('closed')]
+    if name and not any(name.casefold() in (entry['name'].casefold(),entry['email'].casefold()) for entry in closed) and \
+            any(name.casefold() in (person['name'].casefold(),person['email'].casefold()) for person in data['people']):
+        base.abort(f'{name} still has access. Remove it first:',f'mlsk people remove "{name}"')
+    person=_find(closed,name,'Whose data?')
+    if not person:return
+    modules=[module for module in _modules() if module.ID in person['services']]
+    print(f"  What happens to the files and documents of {person['name']}?")
+    answer=_choose('Give them to another person','Delete them','Cancel')
+    if answer==3:
+        print('  Nothing was changed.');return
+    to=None
+    if answer==1:
+        able=[entry for entry in data['people'] if all(module.ID in state.get(entry['id'],{}).get('services',{}) for module in modules)]
+        if not able:base.abort('Nobody else has these accounts yet. Create them first:','mlsk people apply')
+        to=_find(able,None,'Who gets them?')
+        if not to:return
+        for module in modules:
+            if hasattr(module.Accounts,'signed_in') and not module.Accounts().signed_in(state[to['id']]['services'][module.ID]['user']):
+                base.abort(f"{to['name']} has to sign in to {module.LABEL} once before that. Then try again:",f'mlsk people delete "{person["name"]}"')
+    else:
+        word=interaction.ask(f"type {_first(person['name'])} to delete them (Enter cancels)",optional=True);blank_line()
+        if (word or '').strip().casefold()!=_first(person['name']).casefold():
+            print('  Nothing was changed.');return
+    for module in modules:
+        with base.no_line(f'{module.LABEL}'):
+            found=module.Accounts().existing();user=person['services'][module.ID]['user']
+            if user in found:module.Accounts().delete(user,state[to['id']]['services'][module.ID]['user'] if to else None)
+        del state[person['id']]['services'][module.ID];accounts.save(base.ROOT,state)
+    with _opened() as (env,server):
+        vault=vault_people.Vault(env,server);_organization(vault)
+        with base.no_line('Vaultwarden'):vault.forget(person)
+    del state[person['id']];accounts.save(base.ROOT,state)
+    _status('',f"{to['name']} has the files and documents of {person['name']}" if to else f"The files and documents of {person['name']} are deleted",'success')
+
+def confirm():
+    data=people.load(base.ROOT);_modules()
+    with _opened() as (env,server):
+        vault=vault_people.Vault(env,server);_organization(vault)
+        with base.no_line('Looking at the invitations'):members={item['email'].casefold():item for item in vault.members()}
+        waiting=[(person,members[person['email'].casefold()]) for person in data['people'] if person['email'].casefold() in members]
+        accepted=[item for item in waiting if item[1]['status']==vault_people.ACCEPTED];silent=[item for item in waiting if item[1]['status']==vault_people.INVITED]
+        for person,member in accepted:
+            print(f"  {person['name']} accepted the invitation.")
+            if _choose(f"Confirm, {_first(person['name'])} gets the shared passwords",'Not now')==1:
+                with base.no_line('Confirming'):vault.confirm(member)
+                _status('',f"{person['name']} has the shared passwords",'success');blank_line()
+        for person,member in silent:
+            print(f"  {person['name']} has not accepted the invitation yet. It is valid for five days.")
+            if _choose('Send it again','Not now')==1:
+                with base.no_line('Sending'):vault.invite_again(member)
+                _status('','The invitation is sent again','success');blank_line()
+        if not accepted and not silent:_status('','Everybody is confirmed','success')
+
+ACTIONS={'apply':lambda name:apply(),'confirm':lambda name:confirm(),'remove':remove,'delete':delete}
+
+def run(action,name):
+    if os.geteuid()==0:base.abort('Run this without sudo:',f'mlsk people {action}')
+    try:ACTIONS[action](name)
+    except people.Problems as problems:base.abort(problems.found[0]+'. Correct the list:','mlsk people edit')
+    except vault_people.VaultError as error:base.abort(str(error))
+    except EOFError:blank_line();print('  Stopped. What was done stays. Go on with: mlsk people apply')
+    except RuntimeError as error:base.abort(str(error))

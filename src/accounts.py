@@ -1,0 +1,131 @@
+"""The accounts of the people on the list (`mlsk people apply`): what is missing, what changes and who leaves.
+
+A service with accounts has a class `Accounts` in its file (dev/plugins.md). Vaultwarden is different, because only a person can open it with
+a master password (vault_people.py). What melSanKel has made is in `_lab/accounts.json`, by the `id` of the person; there is no password in it.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import secrets
+import tempfile
+import unicodedata
+from pathlib import Path
+
+import file_owner
+import plugins
+
+FILE = '_lab/accounts.json'
+VAULT = 'vaultwarden'
+AREA = {'nextcloud': 'files', 'paperless': 'documents', VAULT: 'passwords'}
+DEFAULT_LEVEL = {'files': 'edit', 'documents': 'edit', 'passwords': 'view'}
+
+
+def load(root) -> dict:
+    """{id: {'name', 'email', 'closed', 'services': {service: {'user', 'spec'}}}}"""
+    path = Path(root) / FILE
+    return json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+
+
+def save(root, state: dict) -> None:
+    path = Path(root) / FILE
+    fd, temporary = tempfile.mkstemp(prefix='.accounts-', dir=path.parent)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+            stream.write(json.dumps(state, indent=2, ensure_ascii=False) + '\n')
+        os.chmod(temporary, 0o600)
+        file_owner.as_folder(temporary, path)
+        os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+def with_accounts(installed) -> list:
+    """The services with accounts of their own that are on this server."""
+    return [module for module in plugins.load('services') if hasattr(module, 'Accounts') and module.ID in installed]
+
+
+def level(data: dict, group: str, area: str) -> str:
+    return data['groups'].get(group, {}).get(area, DEFAULT_LEVEL[area])
+
+
+def user_name(name: str, email: str, taken) -> str:
+    """`Žiga Čuček` is `ziga.cucek`. With somebody of that name already there: `ziga.cucek2`."""
+    plain = unicodedata.normalize('NFKD', name.translate(str.maketrans('đĐłŁøØß', 'dDlLoOs'))).encode('ascii', 'ignore').decode().lower()
+    first = '.'.join(re.findall(r'[a-z0-9]+', plain)) or re.sub(r'[^a-z0-9.]', '', email.split('@')[0].lower()) or 'person'
+    first, number = first[:50], 1
+    while (first if number == 1 else f'{first}{number}') in taken:
+        number += 1
+    return first if number == 1 else f'{first}{number}'
+
+
+def new_password() -> str:
+    return secrets.token_urlsafe(18)
+
+
+def spec(person: dict) -> dict:
+    """What an account is made from. When it is not the same as the last time, the account changes."""
+    return {'name': person['name'], 'email': person['email'], 'roles': person['roles'], 'groups': person['groups']}
+
+
+def vault_spec(data: dict, person: dict) -> dict:
+    rights = {group: level(data, group, 'passwords') for group in person['groups']}
+    return {'owner': 'owner' in person['roles'], 'it': 'it' in person['roles'], 'groups': {group: right for group, right in rights.items() if right != 'none'}}
+
+
+class Plan:
+    """`missing`, `changes`: {id: [service]}; `leaving`: ids of people who are not on the list any more and still have access."""
+
+    def __init__(self, data, state, modules, existing, vault=True):
+        self.missing, self.changes, self.leaving = {}, {}, []
+        listed = {person['id'] for person in data['people']}
+        for person in data['people']:
+            made = state.get(person['id'], {}).get('services', {})
+            closed = state.get(person['id'], {}).get('closed')
+            for module in modules:
+                record = made.get(module.ID)
+                if closed or not record or not existing[module.ID].get(record['user'], {}).get('active'):
+                    self.missing.setdefault(person['id'], []).append(module.ID)
+                elif record['spec'] != spec(person):
+                    self.changes.setdefault(person['id'], []).append(module.ID)
+            if vault:
+                record = made.get(VAULT)
+                if closed or not record:
+                    self.missing.setdefault(person['id'], []).insert(0, VAULT)
+                elif record['spec'] != vault_spec(data, person):
+                    self.changes.setdefault(person['id'], []).insert(0, VAULT)
+        self.leaving = [identifier for identifier, record in state.items() if identifier not in listed and not record.get('closed') and record.get('services')]
+
+    def __bool__(self):
+        return bool(self.missing or self.changes or self.leaving)
+
+
+def record(state, person, service, **values) -> None:
+    entry = state.setdefault(person['id'], {'services': {}})
+    entry.update({'name': person['name'], 'email': person['email']})
+    entry.pop('closed', None)
+    entry['services'][service] = values
+
+
+def groups_before(state, person, service) -> list:
+    """The groups an account was in the last time. One that is gone from the list is only known from here."""
+    return state.get(person['id'], {}).get('services', {}).get(service, {}).get('spec', {}).get('groups', [])
+
+
+def make(module, person, existing, password_for, before=()) -> str:
+    """The account in one service. Returns its user name. One with the address of the person is taken over instead of a second one."""
+    accounts, found = module.Accounts(), existing[module.ID]
+    own = next((name for name, item in found.items() if (item.get('email') or '').casefold() == person['email'].casefold() and not item.get('system')), None)
+    if own and found[own]['active']:
+        accounts.change(own, spec(person), before)
+        return own
+    user = own or user_name(person['name'], person['email'], found)
+    password = password_for(module, user)
+    if own:
+        accounts.open(own, password)
+    else:
+        accounts.create(user, spec(person), password)
+        found[user] = {'active': True, 'email': person['email']}
+    accounts.change(user, spec(person), before)
+    return user

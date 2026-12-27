@@ -4,9 +4,11 @@
 Master password and BW_SESSION are never written to disk or printed. Only
 always-on application accounts are imported; not fake login placeholders.
 """
+import contextlib
 import itertools
 import json
 import os
+import re
 import shutil
 import subprocess
 import ssl
@@ -77,6 +79,19 @@ def _sign_in_failed(server, first, last):
     raise SystemExit(1)
 
 
+TWO_STEP = re.compile(r'two-?step|two-?factor|no provider selected|code is required',re.I)
+
+
+def _with_code(email, env):
+    """The account has two-step login: once more with the code of the moment."""
+    code=ask('code from your authenticator app',check=lambda v:None if re.fullmatch(r'\d{6,8}',v.replace(' ','')) else 'the 6 digits are required.').replace(' ','')
+    blank_line()
+    with Progress('Signing in') as progress:
+        login=cli(['login',email,'--passwordenv','BW_MASTER_PASSWORD','--method','0','--code',code,'--raw'],env,ok=False)
+        progress.clear()
+    return login
+
+
 def _sign_in(server, env):
     """Ask for the account and open the vault. Returns the session; the master password does not leave this function."""
     entered=known=''  # `known`: this CLI has signed in with that address before, so what was refused is only the password
@@ -102,6 +117,7 @@ def _sign_in(server, env):
                 login=cli(['login',email,'--passwordenv','BW_MASTER_PASSWORD','--raw'] if first
                           else ['unlock','--passwordenv','BW_MASTER_PASSWORD','--raw'],env,ok=False)
                 progress.clear()
+            if login.returncode and first and TWO_STEP.search(login.stderr):login=_with_code(email,env)
             if login.returncode:
                 known='' if first else email
                 _sign_in_failed(server,first,attempt%ATTEMPTS==0)
@@ -114,14 +130,16 @@ def _sign_in(server, env):
         env.pop('BW_MASTER_PASSWORD',None)
 
 
-def sync(root, apps, read_env):
+@contextlib.contextmanager
+def opened(*reason):
+    """The environment for the Bitwarden CLI with an open vault. `reason`: what it is for, as sentences."""
     if os.geteuid()==0:raise SystemExit('Run Vaultwarden CLI as a regular user, WITHOUT sudo.')
     catalogue.configure(load_setup())
     if not shutil.which('bw'):
         print('  Bitwarden CLI is not installed. Continue installation:')
         command_block('bash install.sh continue')
         raise SystemExit(1)
-    env={**os.environ,**certificates.node_environment()}
+    env={**os.environ,**certificates.node_environment(),'BW_NOINTERACTION':'true'}
     home=Path.home()/'.config/melsankel-bitwarden'
     home.mkdir(parents=True,exist_ok=True);home.chmod(0o700)
     env['BITWARDENCLI_APPDATA_DIR']=str(home)
@@ -134,10 +152,19 @@ def sync(root, apps, read_env):
         raise SystemExit('Vaultwarden cannot be reached at '+server+' from this server. Check that the name resolves to this server, that Pi-hole is running and that the certificate is valid (mlsk doctor shows all three). Detail: '+str(exc)) from None
     try:
         blank_line()
-        print('  melSanKel needs your Vaultwarden account to save the logins of the core services there.')
+        for text in reason:print('  '+text)
         print('  Your master password is used only for this sign-in and is not kept.')
         blank_line()
         env['BW_SESSION']=_sign_in(server,env)
+        yield env,server
+    finally:
+        env.pop('BW_SESSION',None)
+        # Do not invalidate unrelated CLI logins; this is isolated local config.
+        cli(['lock'],env,ok=False)
+
+
+def sync(root, apps, read_env):
+    with opened('melSanKel needs your Vaultwarden account to save the logins of the core services there.') as (env,_):
         with Progress('Saving the logins') as progress:
             saved,changed=_save(root,apps,read_env,env,progress)
             progress.clear()
@@ -147,10 +174,6 @@ def sync(root, apps, read_env):
         if changed:status('','Changed in Vaultwarden: '+', '.join(changed),'success')
         if not saved and not changed:
             status('','The logins of all services are in Vaultwarden already','success')
-    finally:
-        env.pop('BW_SESSION',None)
-        # Do not invalidate unrelated CLI logins; this is isolated local config.
-        cli(['lock'],env,ok=False)
 
 def _save(root, apps, read_env, env, progress):
     """Every login that is not in the folder melSanKel yet becomes an entry there. Returns the names of the new entries and of those

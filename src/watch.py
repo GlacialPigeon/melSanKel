@@ -74,6 +74,7 @@ TEXT = {
     'scans': ('A scan is waiting', 'A scan is waiting', 'No scan is waiting any more'),
     'computers': ('A computer has no new backup', 'A computer has no new backup', 'The computer has a new backup'),
     'computers-space': ('No space for the backups of the computers', 'No space for the backups of the computers', 'The backups of the computers have space again'),
+    'people': ('Somebody waits for the shared passwords', 'Somebody waits for the shared passwords', 'Nobody waits for the shared passwords'),
     'apps': ('An application is not healthy', 'An application is not healthy', 'Applications are healthy again'),
 }
 

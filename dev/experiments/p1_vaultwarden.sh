@@ -20,4 +20,4 @@ docker run -d --name p1-tls --network p1 -p 127.0.0.1:8443:443 -v "$work/nginx.c
 for _ in $(seq 60); do curl -fsk https://localhost:8443/alive >/dev/null 2>&1 && break; sleep 1; done
 docker exec p1-vault /vaultwarden --version
 echo "bw $(bw --version)"
-NODE_EXTRA_CA_CERTS="$work/tls.crt" P1_CA="$work/tls.crt" P1_DB="$work/data/db.sqlite3" python3 "$here/p1_vaultwarden.py"
+NODE_EXTRA_CA_CERTS="$work/tls.crt" BW_URL=https://localhost:8443 BW_CA="$work/tls.crt" P1_DB="$work/data/db.sqlite3" python3 "$here/p1_vaultwarden.py"
