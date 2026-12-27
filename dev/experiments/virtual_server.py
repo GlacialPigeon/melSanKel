@@ -9,6 +9,7 @@ import pexpect
 WORK, USER, NAME = Path('/tmp/vm'), 'mia', 'office-server'
 ADDRESS, GATEWAY = '10.0.2.15', '10.0.2.2'
 SSH = ['-i', str(WORK / 'key'), '-p', '2222', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'LogLevel=ERROR', '-o', 'ConnectTimeout=5', f'{USER}@127.0.0.1']
+PASSWORD = 'only-for-this-test'
 SECRET = re.compile(r'AGE-SECRET-KEY-1[A-Z0-9]+')
 ANSI = re.compile(r'\x1b\[[0-9;?]*[A-Za-z]')
 
@@ -32,6 +33,8 @@ users:
   - name: {USER}
     groups: sudo
     shell: /bin/bash
+    lock_passwd: false
+    plain_text_passwd: {PASSWORD}
     sudo: "ALL=(ALL) NOPASSWD:ALL"
     ssh_authorized_keys: ["{(WORK / 'key.pub').read_text().strip()}"]
 ''')
@@ -94,7 +97,7 @@ users:
                 raise RuntimeError('nothing was asked for 25 minutes')
             question = part.rstrip().splitlines()[-1]
             context = part[-3000:]
-            for words, answer in rules:
+            for words, answer in ((r'\[sudo\] password', PASSWORD), *rules):
                 if re.search(words, context if words.startswith('(?s)') else question):
                     break
             else:
