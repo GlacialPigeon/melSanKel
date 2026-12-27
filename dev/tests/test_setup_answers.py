@@ -64,7 +64,7 @@ class SetupWithAnswers(unittest.TestCase):
     def test_a_partial_file_asks_the_rest(self):
         answers.install(answers.Store({"provider": "duckdns", "domain": "lab.duckdns.org", "access": "none", "channel": "ntfy"}))
         with tempfile.TemporaryDirectory() as tmp:
-            config = run_setup(Path(tmp) / "private/config.toml", typed=["1", "3", "1"])  # server address, extras, versions
+            config = run_setup(Path(tmp) / "private/config.toml", typed=["1", "4", "1"])  # server address, extras, versions
             self.assertEqual((config["network"]["stable_ip"], config["images"]["mode"]), ("router", "verified"))
 
     def test_a_wrong_domain_stops_with_the_key(self):

@@ -46,6 +46,7 @@ CORE = (
     ('paperless/gotenberg', 'gotenberg/gotenberg', '8.38'),
     ('paperless/tika', 'apache/tika', '3.3.1.0'),
     ('scanner/app', 'crazymax/samba', 'latest'),
+    ('urbackup/app', 'uroni/urbackup-server', 'latest'),
     ('nextcloud/app', 'nextcloud', '35'),
     ('nextcloud/cron', 'nextcloud', '35'),
     ('nextcloud/db', 'postgres', '18'),

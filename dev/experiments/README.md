@@ -14,3 +14,4 @@ Pravi vsebniki na GitHubu, AMD64 in ARM64. Vsa gesla so naključna in veljajo sa
 - `p11_extras.sh`: datoteke melSanKel za Paperless in skener, prijava, sken skupine, kopija sprememb in obnova
 - `p12_nextcloud.sh`: datoteke melSanKel za Nextcloud, skupne mape, neuspela in uspela nadgradnja, kopija in obnova
 - `p13_urbackup.sh`: UrBackup: geslo pred prvim zagonom, nastavitve, program za računalnik, pravi odjemalec
+- `p14_urbackup_files.sh`: datoteke melSanKel za UrBackup na svojem disku, `mlsk computer`, odklopljen disk

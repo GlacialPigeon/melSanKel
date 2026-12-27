@@ -139,7 +139,7 @@ print("CONFIG TEST OK: TOML roundtrip, permissions, symlink, validation, sudo")
 from copy import deepcopy
 import dhcp_probe
 dhcp_probe._PRESENT['eth0']=True
-answers=['2','resume-test.duckdns.org','1','2','','3','3','2']  # provider (DuckDNS), domain, access (Tailscale), server address (installer, the current one), notifications (both), extras (none), versions (latest)
+answers=['2','resume-test.duckdns.org','1','2','','3','4','2']  # provider (DuckDNS), domain, access (Tailscale), server address (installer, the current one), notifications (both), extras (none), versions (latest)
 found={'system':example()['system'],'network':example()['network'],'diagnostics':{'model':'Raspberry Pi 4'},
        'support':{'status':'supported','family':'debian','codename':'trixie','label':'Debian GNU/Linux 13 (trixie)','found':'Debian 13 on arm64','architecture':'arm64'}}
 for completed in range(1,len(answers)):

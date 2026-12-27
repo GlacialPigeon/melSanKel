@@ -85,6 +85,9 @@ def add(name):
     _status('',f'{module.LABEL} is installed: '+entry['url'].rstrip('/'),'success')
     if hasattr(module,'installed_note'):
         blank_line();print('  '+module.INSTALLED_TITLE);blank_line();columns(module.installed_note(base.ROOT),indent='    ')
+    for text in getattr(module,'INSTALLED_TEXT',()):blank_line();print('  '+text)
+    if hasattr(module,'INSTALLED_NEXT'):
+        blank_line();print('  '+module.INSTALLED_NEXT[0]);blank_line();command_block(module.INSTALLED_NEXT[1])
     blank_line();print('  Save its login in Vaultwarden:');blank_line();command_block('mlsk vault sync')
 
 def _forget_copies(module):
@@ -114,6 +117,7 @@ def _take_away(config,module,delete):
     _save({**config,'extras':extras.without(config,module.ID)})
     _generate()
     if delete:
+        if hasattr(module,'delete_data'):module.delete_data(base.ROOT)
         if base.ROOT/module.ID==base.ROOT or (base.ROOT/module.ID).is_symlink():raise RuntimeError('Unexpected folder: '+str(base.ROOT/module.ID))
         shutil.rmtree(base.ROOT/module.ID)
     return notes
@@ -130,24 +134,25 @@ def remove(name):
     _heading('REMOVE '+module.LABEL.upper())
     keeps=getattr(module,'KEEPS','data')
     print(f'  What happens to the {keeps}?')
-    answer=_menu('Keep them on this server','Delete them, also the backups of them','Cancel')
+    answer=_menu('Keep them on this server','Delete them, also the backups of them' if getattr(module,'CHANGES_ONLY',False) else 'Delete them','Cancel')
     if answer==3:
         print('  Nothing was changed.');return
     if answer==2:
-        print(f'  This cannot be undone: every {keeps.rstrip('s')} in {module.LABEL} is deleted.')
+        print(f'  This cannot be undone: the {keeps} in {module.LABEL} are deleted, all of them.')
         word=interaction.ask(f'type {module.LABEL} to continue (Enter cancels)',optional=True)
         blank_line()
         if (word or '').strip().lower()!=module.LABEL.lower():
             print('  Nothing was changed.');return
-    left=[]
+    left=[];where=module.kept_in(base.ROOT) if hasattr(module,'kept_in') else base.ROOT/module.ID
+    keeps_text=f'The {keeps} are'
     with backup_manager.operation_lock():
         for other in [part for part in extras.modules() if getattr(part,'EXTRA_OF','')==module.ID and part.ID in extras.chosen(config)]:
             _take_away(config,other,True);config=setup_config.load()
         notes=_take_away(config,module,answer==2)
-        if answer==2:left=_forget_copies(module)
-    _status('',f'{module.LABEL} is removed'+('' if answer==1 else f', its {keeps} too'),'success')
+        if answer==2 and getattr(module,'CHANGES_ONLY',False):left=_forget_copies(module)
+    _status('',f'{module.LABEL} is removed'+('' if answer==1 else f', the {keeps} too'),'success')
     if answer==1:
-        print(f'  Its {keeps} are in {base.ROOT/module.ID}. New backups do not hold them any more.')
+        print(f'  {keeps_text} in {where}.'+(' New backups do not hold them any more.' if getattr(module,'CHANGES_ONLY',False) else ''))
         print('  To use them again:');blank_line();command_block(f'sudo mlsk extra add {module.ID}')
     if left:_status('',f"The backups of its {keeps} could not be deleted on: {', '.join(left)}",'warning')
     for note in notes:_status('',note,'warning')

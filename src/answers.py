@@ -71,6 +71,11 @@ def _extras(value):
         return 'none, or ' + ', '.join(known) + ' with commas between them is expected.'
 
 
+def _urbackup_place(value):
+    import plugins
+    return plugins.get('services', 'urbackup').read_place(value)[1]
+
+
 def _paperless_languages(value):
     import ocr_languages
     return ocr_languages.read(value)[1]
@@ -87,6 +92,7 @@ SPECS = {
     'domain': Spec(doc='Domain name of the provider'),
     'access': Spec('enum', 'access_ways+none', doc='Access from outside your network'),
     'extras': Spec(check=_extras, doc='Extra services with commas between them, or none'),
+    'urbackup_place': Spec(check=_urbackup_place, doc='Where the backups of the computers go: server, or the folder of a disk such as /mnt/backup'),
     'paperless_languages': Spec(check=_paperless_languages, doc='Languages of the documents in Paperless with commas between them, names or codes'),
     'stable_ip': Spec('enum', ('router', 'installer'), doc='Who keeps the server address'),
     'static_ip': Spec(check=_ipv4, doc='The address melSanKel sets, with stable_ip: installer (default: the current one)'),

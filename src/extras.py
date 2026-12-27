@@ -68,6 +68,8 @@ def ask_option(module) -> dict:
     if not hasattr(module, 'OPTION'):
         return {}
     option = module.OPTION
+    if 'choose' in option:
+        return {option['key']: option['choose']()}
     print('  ' + option['question'])
     print('  ' + option['link_text'])
     blank_line()

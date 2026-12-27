@@ -78,7 +78,7 @@ assert core_images.MODE == 'verified'
 # --- 3. The list for the download of step 2 ------------------------------------------------------------------------------
 out = subprocess.run([sys.executable, str(ROOT / 'src/core_images.py'), 'list', '--platform', 'linux/arm64', '--mode', 'latest'],
                      capture_output=True, text=True)
-assert out.returncode == 0 and out.stdout.count('\n') == 22 and all(line.split('\t')[1].endswith((':latest', ':2', ':18', ':8', ':35', ':3.3.1.0')) for line in out.stdout.splitlines())
+assert out.returncode == 0 and out.stdout.count('\n') == 23 and all(line.split('\t')[1].endswith((':latest', ':2', ':18', ':8', ':35', ':3.3.1.0')) for line in out.stdout.splitlines())
 out = subprocess.run([sys.executable, str(ROOT / 'src/core_images.py'), 'list', '--platform', 'linux/arm64'], capture_output=True, text=True)
 assert all('@sha256:' in line for line in out.stdout.splitlines())
 script = (ROOT / 'scripts/images.sh').read_text()

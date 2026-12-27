@@ -118,8 +118,13 @@ INTERFACES: dict[str, dict] = {
             "ORDER": int,              # position; the order also gives the local port numbers
             "EXTRA": str,              # optional service (src/extras.py): the sentence about it where the person chooses
             "EXTRA_OF": str,           # optional service that belongs to another one and has a command of its own
-            "OPTION": dict,            # the one question of an extra: key, question, link_text, link, ask, called, read (text -> (value, problem))
+            "OPTION": dict,            # the one question of an extra: key, question, link_text, link, ask, called, read (text -> (value, problem)); or key, read and choose (() -> value), which asks by itself
             "SPACE_GIB": int,          # free disk space that an extra needs before it is added
+            "kept_in": callable,       # (root) -> the folder of that, when it is not the folder of the service
+            "delete_data": callable,   # (root) -> None; deletes that folder
+            "NOT_IN_BACKUP": tuple,    # folders inside the container that the backup of the server leaves out
+            "INSTALLED_TEXT": tuple,   # sentences after `mlsk extra add`
+            "INSTALLED_NEXT": tuple,   # (sentence, command) after `mlsk extra add`
             "KEEPS": str,              # what a person loses with it ("documents"), asked before it is removed
             "CHANGES_ONLY": bool,      # its folder can be big: it goes into the backup as changes only (backup_changes.py)
             "START_SECONDS": int,      # how long a start may take, default is 180

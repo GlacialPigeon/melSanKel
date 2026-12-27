@@ -290,5 +290,17 @@
     ],
     "verified": true,
     "note": "Read from the registry on 2026-12-26."
+  },
+  {
+    "service": "urbackup/app",
+    "repository": "uroni/urbackup-server",
+    "tag": "latest",
+    "digest": "sha256:e536c72e4ee7e8659e18af9d583909ff22b882561f8de3da7072cd14104ee272",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "verified": true,
+    "note": "Read from the registry on 2026-12-27. The maker gives no version tag."
   }
 ]

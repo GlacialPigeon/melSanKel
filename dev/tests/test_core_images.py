@@ -19,7 +19,7 @@ from _sample_config import sample_config
 core_images.set_mode('verified')   # an installation in latest mode must not change what this test expects
 entries = core_images.load()
 assert core_images.problems(entries) == [], core_images.problems(entries)
-assert len(entries) == 22, len(entries)
+assert len(entries) == 23, len(entries)
 assert [item['service'] for item in entries] == sorted({item['service'] for item in entries}, key=[i['service'] for i in entries].index)
 
 # the problems check finds what is wrong
@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory(prefix='melsankel-images-') as name:
             assert model['image'] == pinned[key], (key, model['image'])
             assert '@sha256:' in model['image'] and '${' not in model['image']
             seen.add(key)
-    assert seen == {name for name in pinned if name.split('/')[0] not in ('cloudflared', 'paperless', 'scanner', 'nextcloud')}, seen ^ set(pinned)  # only when they are chosen
+    assert seen == {name for name in pinned if name.split('/')[0] not in ('cloudflared', 'paperless', 'scanner', 'nextcloud', 'urbackup')}, seen ^ set(pinned)  # only when they are chosen
     # WUD (or the owner) changes an image line: generating again never puts the old line back
     path = root / 'pihole/compose.yaml'
     changed = path.read_text().replace(pinned['pihole/app'], 'pihole/pihole:9.9.9@sha256:' + '1' * 64)
@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='melsankel-images-') as name:
 assert core_images.main(['check']) == 0
 lines = [line.split('\t') for line in core_images.references('linux/arm64') and
          [f'{s}\t{r}' for s, r in core_images.references('linux/arm64')]]
-assert len(lines) == 22 and all(len(parts) == 2 and '@sha256:' in parts[1] for parts in lines)
+assert len(lines) == 23 and all(len(parts) == 2 and '@sha256:' in parts[1] for parts in lines)
 
 # --- the pin tool, with a fake registry -------------------------------------------------------
 D = lambda c: 'sha256:' + c * 64
@@ -138,7 +138,7 @@ with patch.object(pin_images, 'fetch', fake_fetch):
         else:
             raise AssertionError('A refused token must raise.')
 assert pin_images.newest_versions(['latest', '1.2.3', 'v1.10.0', '1.9.9', '2', '1.2.3-rc1']) == ['v1.10.0', '1.9.9', '1.2.3']
-assert {s for s, _, _ in pin_images.CORE} >= {item['service'] for item in entries} and len(pin_images.CORE) == 22
+assert {s for s, _, _ in pin_images.CORE} >= {item['service'] for item in entries} and len(pin_images.CORE) == 23
 
 # --- the Bitwarden CLI is pinned (R5) -------------------------------------------------------
 pins = json.loads((ROOT / 'src/package_pins.json').read_text())['bitwarden-cli']

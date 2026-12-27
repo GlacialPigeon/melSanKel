@@ -180,7 +180,7 @@ class Installed(unittest.TestCase):
         self.assertIn('Paperless needs 8 GB of free disk space', text)
 
     def test_an_unknown_name(self):
-        self.assertIn("There is no extra 'other'. The extras are: nextcloud, paperless", self.go(command.add, 'other')[0])
+        self.assertIn("There is no extra 'other'. The extras are: nextcloud, paperless, urbackup", self.go(command.add, 'other')[0])
 
     def test_removing_and_keeping_the_documents(self):
         self.render({**ON, 'services': 'paperless,scanner'})
@@ -207,7 +207,7 @@ class Installed(unittest.TestCase):
         with patch.object(command, '_forget_copies', lambda module: forgotten.append(module.ID) or ['Samba share']):
             text, error = self.go(command.remove, 'paperless', typed=['2', 'paperless'])
         self.assertEqual((error, forgotten, (self.root / 'paperless').exists()), (None, ['paperless'], False))
-        self.assertIn('✓ Paperless is removed, its documents too', text)
+        self.assertIn('✓ Paperless is removed, the documents too', text)
         self.assertIn('could not be deleted on: Samba share', text)
 
     def test_scanners_on_and_off(self):

@@ -50,7 +50,8 @@ start: yes
 | `access` | cloudflare, tailscale, none | How the services are reached from outside |
 | `stable_ip` | router, installer | Who keeps the server address |
 | `static_ip` | text | The address melSanKel sets, with `stable_ip: installer` (default: the current one) |
-| `extras` | paperless, none | Extra services, with commas between them |
+| `extras` | nextcloud, paperless, urbackup, none | Extra services, with commas between them |
+| `urbackup_place` | server, or a folder such as /mnt/backup | Where the backups of the computers go. They are only there, they are not part of the backup of the server |
 | `paperless_languages` | such as Slovenian, English | Languages of your documents in Paperless, names or codes. All of them: https://tesseract-ocr.github.io/tessdoc/Data-Files-in-different-versions.html |
 | `channel` | ntfy, telegram, both | Notification channel |
 | `images` | verified, latest | Which image versions |

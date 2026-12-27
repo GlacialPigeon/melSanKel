@@ -127,6 +127,11 @@ def same_host(old, new):
         raise RuntimeError('Same-device restore settings do not match:\n  ' + '\n  '.join(differences))
 
 
+def _not_in_backup(slug):
+    """What a core service or an extra says about itself, such as the backups of the computers."""
+    return next((getattr(module, 'NOT_IN_BACKUP', ()) for module in plugins.load('services') if module.ID == slug), ())
+
+
 def _inside(path, parent):
     return path == parent or parent in path.parents
 
@@ -260,6 +265,7 @@ def plan(root, apps, cfg, config_file, backup_dir, inspect=True, changes=()):
                     mounts.append({'type':m['Type'],'source':m.get('Name') if m['Type']=='volume' else m.get('Source'),
                                    'target':m['Destination'],'read_only':not m.get('RW',not declared.get('read_only',False)),
                                    'volume':options})
+            outside = _not_in_backup(slug)
             for m in mounts:
                 if isinstance(m, str):
                     parts = m.split(':')
@@ -267,7 +273,7 @@ def plan(root, apps, cfg, config_file, backup_dir, inspect=True, changes=()):
                     m = {'type': 'bind' if source and (source.startswith('/') or source.startswith('.')) else 'volume',
                          'source': source, 'target': parts[1] if len(parts) > 1 else parts[0]}
                 kind, source, target = m.get('type', 'volume'), m.get('source'), m.get('target')
-                if kind == 'tmpfs':
+                if kind == 'tmpfs' or target in outside:
                     continue
                 if kind == 'volume':
                     if not source:
