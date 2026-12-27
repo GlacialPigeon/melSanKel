@@ -40,6 +40,9 @@ Potrjene 26. 12. 2026:
 | B26 | Seznam oseb in pošta sta neobvezna in se lahko dodata kadarkoli po namestitvi. Pošta ima svojo skupino ukazov `mlsk mail`, sporočila gredo samo osebam s seznama. |
 | B27 | Vse, kar zadeva ljudi (račun, pravica, potrditev, odhod, prenos, izbris), ima popolno zgodovino. Ločen dnevnik hrani vse spremembe na strežniku. Oba sta del melSanKel (razdelek 9b). Dodano 27. 12. 2026. |
 | B28 | Upravljalnik več strežnikov je ločen projekt in ni del kode melSanKel. Odloženo, tu se ne dela. Bral bo dnevnika iz B27. Dodano 27. 12. 2026. |
+| B29 | melSanKel deluje samostojno. Nikoli ne zahteva računa ali plačila, in kar je brezplačno, tako ostane. Dodano 27. 12. 2026. |
+| B30 | Pred ločenim projektom za več strežnikov se dokončajo: pokvarjena aplikacija ne ustavi kopije, `mlsk status` z `--json`, napoved polnega diska, podpisane izdaje, poskusna obnova z zagonom storitve. Potrjeno 27. 12. 2026. |
+| B31 | Licenca za naprej je PolyForm Shield 1.0.0 z izrecnim dovoljenjem za plačano namestitev in vzdrževanje pri strankah. Prejšnje objave ostanejo pod MIT. Ali bo izdaja prevedena in zapakirana (na primer Nuitka v paketu za Debian), se odloči po intenzivnem testiranju. |
 
 ## 2. Vloge in pravice
 
@@ -267,6 +270,7 @@ Izvedeno (G8), kar je drugače ali natančneje kot v osnutku spodaj:
 - Jedro in manjše aplikacije ostanejo v sedanjem arhivu `.tar.gz.age`.
 - Nextcloud in Paperless gresta v shrambo `restic`: na lokalni cilj in prek `rclone` na Sambo (ne prek priklopljene mape CIFS).
 - Če diska za lokalne kopije ni, je poln, je dosežena omejitev prostora ali vanj ni mogoče pisati, se arhiv naredi v `_lab/staging`, prenese na druge cilje in izbriše. Brez drugega cilja ali brez prostora se kopija ustavi, preden se ustavi katera storitev.
+- Aplikacija, Nextcloud, Paperless ali UrBackup, ki je ni mogoče kopirati, ostane zunaj kopije z navedenim razlogom, drugo se shrani (`src/backup_plan.py`, `backup_sequence.py`). Zadnja kopija, v kateri je še bila, se ne izbriše (`_lab/backup-holds.json`). Del arhiva, ki med kopiranjem odpove, dobi oznako in ob obnovi ne šteje. Aplikacija, ki se po kopiranju ne zažene, kopije ne razveljavi; po drugi taki se preostale ne ustavljajo več. Osnovna storitev, ki je ni mogoče kopirati, kopijo ustavi. Potrjeno 27. 12. 2026.
 - Ena okvara ne sme ustaviti tega, kar z njo nima zveze (pregled 27. 12. 2026, `dev/tests/test_one_failure.py`): cilji kopij, vrnitev po neuspeli obnovi, zagon po izpadu elektrike, deli rednega pregleda, storitve ob spremembi pošte. Koda, ki dela z več stvarmi, lovi `backup_manager.FAILS` pri vsaki posebej.
 - Cilj SFTP (B22) je nova datoteka v `src/backup_targets/`. Velja za arhiv jedra in za `restic`. Ključ SSH ustvari program, javni del izpiše za skrbnika druge naprave. Ključ strežnika se ob prvi povezavi pokaže in potrdi, ob spremembi se kopija ustavi. Gesla ni.
 - Geslo shrambe je v arhivu jedra. Obnovitveni ključ ostane eden.
