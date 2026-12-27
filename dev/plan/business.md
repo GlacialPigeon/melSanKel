@@ -251,7 +251,7 @@ Izvedeno (G8), kar je drugače ali natančneje kot v osnutku spodaj:
 - Privzeto se kopira `C:\Users`. Na svojem disku tudi slika diska C, na disku strežnika ne.
 - Naslov s programom za računalnik vsebuje njegov ključ. `mlsk computer add` z istim imenom izda nov ključ.
 - Pri odstranitvi z ohranjenimi kopijami računalnik dobi ključ, ki ga ne pozna. Izbrisane kopije UrBackup odstrani ponoči.
-- Prva kopija se začne nekaj minut po prijavi računalnika. Po prekinitvi se računalnik javi v petih minutah.
+- Prva kopija se začne nekaj minut po prijavi računalnika. Po prekinitvi se računalnik javi v približno desetih minutah.
 - Odprto za veliki preizkus: Windows, obnova datotek in slike, prenos programa prek NPM.
 
 

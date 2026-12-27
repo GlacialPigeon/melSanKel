@@ -120,7 +120,7 @@ begin = time.monotonic()
 while not module.api(STACKS).computers()[0].get('online') and time.monotonic() - begin < 700:
     time.sleep(5)
 print(f'INFO  the computer is back after {time.monotonic() - begin:.0f} s')
-sh('docker', 'exec', 'pc', 'urbackupclientctl', 'start', '-i')
+print('INFO  second backup:', module.api(STACKS).login().call('start_backup', start_client=1, start_type='incr_file'))
 backed_up(first)
 print('OK    after a restart the same computer is backed up again:', sorted(path.name for path in place.glob('*/current/documents/*')))
 import builtins
