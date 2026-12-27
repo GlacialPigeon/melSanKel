@@ -332,6 +332,7 @@ Tečejo na GitHubu s pravimi vsebniki, na AMD64 in ARM64. Če preizkus ne uspe, 
 - [x] P12 Nextcloud 34 in 35: skupne mape in pravice skupin, neuspela nadgradnja z vrnitvijo, uspela nadgradnja, kopija in obnova. Poraba v mirovanju okoli 300 MB.
 - [x] P13 in P14 UrBackup: geslo pred prvim zagonom, program za računalnik brez prijave v stran, pravi odjemalec (Linux), svoj disk, odklopljen disk, odstranitev z ohranjenimi kopijami. Odjemalec za Windows še ni preizkušen.
 - [x] P15 računi: `mlsk people apply`, `confirm`, `remove`, `delete` s pravimi Vaultwarden (lastnik z dvostopenjsko prijavo, zaprta registracija), Nextcloud in Paperless, spremenjene pravice, odstranjena skupina, prenos in izbris podatkov.
+- [x] P16 prava namestitev z vsem vklopljenim v navideznem Debianu 13 (KVM, samo AMD64): namestitev, osebe, kopija, obnova po odhodu osebe, odstranitev in nov strežnik iz kopije. Lokalna domena, ntfy, lokalna mapa za kopije. Cloudflare, Tailscale, Telegram, Samba, telefoni in Windows niso zajeti.
 - [ ] P5 Tunnel: objava ene storitve, naslov obiskovalca, datoteka nad 100 MB z odjemalcem, zasebna pot prek Cloudflare One. Teče na napravi.
 
 Ugotovitve (26. 12. 2026, AMD64 in ARM64, Vaultwarden 1.38.0, Nextcloud 32 in 33, PostgreSQL 17, restic 0.16.4):
@@ -345,6 +346,7 @@ Ugotovitve (26. 12. 2026, AMD64 in ARM64, Vaultwarden 1.38.0, Nextcloud 32 in 33
 - P3: kopija med nalaganjem datotek, obnova v prazne vsebnike in ena glavna različica naprej delujejo. Dve glavni različici naenkrat Nextcloud zavrne. Na testnih podatkih je bil nedosegljiv 8 do 10 s.
 - P3: Nextcloud v bazi ustvari svojo vlogo (`oc_admin`) in jo uporablja. Kopija mora poleg baze vsebovati vloge (`pg_dumpall --roles-only`), sicer obnova ne uspe.
 - 2FA po skupini je v Nextcloudu mogoča. Za Paperless in Vaultwarden še ni preverjeno.
+- P16: našel je napake, ki jih posamezni preizkusi niso: UrBackup se ob namestitvi in na novem strežniku ni zagnal (njegova mapa), prvo vprašanje za Uptime Kuma se je včasih izgubilo, Nextcloud je vsako kopijo podaljšal za minuto, obnova je velike storitve napačno napovedala kot nepopolne.
 
 Še odprto: P4 in P5, ali Tunnel brez Cloudflare One zahteva plačilne podatke.
 
@@ -370,7 +372,7 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 - [x] G10b Lastna aplikacija prek Cloudflare (B25)
 - [ ] G10c Zasebni dostop (B20)
 - [ ] G11a Zgodovina ljudi in dnevnik sprememb (9b)
-- [ ] G11 `mlsk handover`, obnova in odstranitev z vsem vklopljenim
+- [x] G11 `mlsk handover`, obnova in odstranitev z vsem vklopljenim
 - [ ] G12 Čista namestitev na Debian VM, nato Raspberry Pi; zapis v `dev/device-tests/`
 
 Odloženo: spletna stran za pregled in urejanje pravic, SSO, urejanje dokumentov v brskalniku, Cloudflare Access pred objavljenimi storitvami.
