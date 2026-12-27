@@ -99,7 +99,7 @@ def foreign_text(counts: dict) -> str:
             named.append(f"{unnamed} volume{'' if unnamed == 1 else 's'} without a name")
         parts += named
     several = sum(len(found) for _, found in kinds) > 1
-    return ('Docker also holds ' + (', '.join(amounts[:-1]) + ' and ' if amounts[1:] else '') + amounts[-1] + ' that melSanKel did not install'
+    return ('Docker also holds ' + (', '.join(amounts[:-1]) + ' and ' if amounts[1:] else '') + amounts[-1] + (' that belong' if several else ' that belongs') + ' to no service here'
             + (': ' + ', '.join(parts) if parts else '') + ('. They are' if several else '. It is') + ' deleted too.')
 
 

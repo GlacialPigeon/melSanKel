@@ -65,7 +65,7 @@ foreign = details(docker={"ours": True, "foreign": 4, "objects": {
     "available": True, "foreign_containers": ["web"], "foreign_images": 2, "foreign_volumes": 1, "our_volumes": 0,
     uninstall_docker.NAMES: [("container", ["web"]), ("image", ["example/one:1", "example/two:2"]), ("volume", ["f" * 64])]}})
 _, text = captured(uninstall._preview, foreign)
-assert ("Docker also holds 1 container, 2 images and 1 volume that melSanKel did not install: web, example/one:1, example/two:2, "
+assert ("Docker also holds 1 container, 2 images and 1 volume that belong to no service here: web, example/one:1, example/two:2, "
         "1 volume without a name. They are deleted too.") in text, text
 # The names are for the text; `--json` keeps the counts as they were.
 import copy
@@ -77,13 +77,13 @@ assert json.loads(out.getvalue())["docker"]["objects"] == {
     "available": True, "foreign_containers": ["web"], "foreign_images": 2, "foreign_volumes": 1, "our_volumes": 0}, out.getvalue()
 # Only what is there, no zeros; a single thing in the singular.
 for names, expected in (([("container", []), ("image", ["example/one:1", "example/one:2"]), ("volume", [])],
-                         "Docker also holds 2 images that melSanKel did not install: example/one:1, example/one:2. They are deleted too."),
+                         "Docker also holds 2 images that belong to no service here: example/one:1, example/one:2. They are deleted too."),
                         ([("container", []), ("image", ["example/one:1"]), ("volume", [])],
-                         "Docker also holds 1 image that melSanKel did not install: example/one:1. It is deleted too."),
+                         "Docker also holds 1 image that belongs to no service here: example/one:1. It is deleted too."),
                         ([("container", []), ("image", []), ("volume", ["a" * 64, "b" * 64])],
-                         "Docker also holds 2 volumes that melSanKel did not install. They are deleted too."),
+                         "Docker also holds 2 volumes that belong to no service here. They are deleted too."),
                         ([("container", []), ("image", []), ("volume", ["a" * 64, "data"])],
-                         "Docker also holds 2 volumes that melSanKel did not install: data, 1 volume without a name. They are deleted too.")):
+                         "Docker also holds 2 volumes that belong to no service here: data, 1 volume without a name. They are deleted too.")):
     assert uninstall_docker.foreign_text({uninstall_docker.NAMES: names}) == expected, uninstall_docker.foreign_text({uninstall_docker.NAMES: names})
 # What apt pulled in with Docker goes too, so the preview names it.
 _, text = captured(uninstall._preview, details(packages=["docker-ce", "tailscale"], **{uninstall.PULLED_IN: ["iptables", "libip6tc2"]}))
