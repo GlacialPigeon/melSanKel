@@ -5,6 +5,7 @@ The settings and their rules are in `backup_settings`, the questions in `backup_
 """
 import contextlib
 import datetime as dt
+import errno
 import fcntl
 import hashlib
 import io
@@ -169,21 +170,60 @@ def remotes():
     return [name for name in selected() if name!='local']
 
 
+class LocalUnavailable(RuntimeError):
+    """The local folder cannot be used now. `short` says the same after the name of the destination."""
+    def __init__(self,text,short):
+        super().__init__(text)
+        self.short=short
+
+
 def local_directory():
     data=settings()
     local=data.get('local')
     if not local:
         raise RuntimeError('No local backup folder is set up. Add one with: mlsk backup configure')
     path=Path(local['path'])
-    backup_inventory.check_mount(path,local['mount'])
-    if path.is_symlink() or path.resolve()!=path.absolute() or not path.is_dir():
-        raise RuntimeError('The local backup folder is missing or has changed: '+str(path))
+    changed=LocalUnavailable('The local backup folder is missing or has changed: '+str(path),f'it is missing or has changed ({path})')
+    try:backup_inventory.check_mount(path,local['mount'])
+    except RuntimeError:
+        disk=local['mount'].get('target') or '/'
+        if disk=='/':raise changed from None
+        raise LocalUnavailable(f'The disk for the backups is not connected ({disk}).',f'its disk is not connected ({disk})') from None
+    if path.is_symlink() or path.resolve()!=path.absolute() or not path.is_dir():raise changed
     return path
 
 
 def staging_directory():
-    """Where the archive is made: the local folder, or a private folder of its own without one (40.2)."""
-    if settings().get('local'):return local_directory()
+    """Where the archives are: the local folder, or a private folder of its own without one (40.2)."""
+    return local_directory() if settings().get('local') else private_staging()
+
+
+def place_for_archive():
+    """(folder for a new archive, why it is not the local folder or None). A disk that is gone or broken must not take the backup away
+    from the other destinations: the archive is then made on this server and deleted when they have it."""
+    if not settings().get('local'):return private_staging(),None
+    try:
+        path=local_directory()
+        try:
+            with tempfile.TemporaryFile(dir=path) as probe:
+                probe.write(b'0');probe.flush();os.fsync(probe.fileno())
+        except OSError as error:
+            if error.errno not in (errno.ENOSPC,errno.EDQUOT):  # a full disk has a message of its own
+                raise LocalUnavailable(f'The local backup folder cannot be written: {error.strerror}.',f'it cannot be written ({error.strerror})') from None
+        return path,None
+    except LocalUnavailable as error:
+        if not remotes():raise
+        return private_staging(),error
+
+
+def waiting_archive(name):
+    """An archive that did not reach every destination yet: in the local folder, or on this server when the disk was gone then."""
+    try:folders=[staging_directory()]
+    except RuntimeError:folders=[]
+    return next((folder/name for folder in [*folders,root()/'_lab/staging'] if (folder/name).is_file()),None)
+
+
+def private_staging():
     path=root()/'_lab/staging'
     path.mkdir(mode=0o700,parents=True,exist_ok=True)
     if os.geteuid()==0:
@@ -486,25 +526,27 @@ def check_destinations():
             state=changes_state(name)
             if state[0]!='ok' and result[name][0]!='critical':result[name]=state
         except (OSError,ValueError,RuntimeError,json.JSONDecodeError) as error:
-            result[name]=('warning',f'{label}: {error}. To change the connection, run: mlsk backup configure')
+            result[name]=('warning',f'{label}: {getattr(error,"short",error)}. To change the connection, run: mlsk backup configure')
     return result
 
 
 # --- The archive --------------------------------------------------------------------------------
 
-def plan_inventory(root_dir, inspect=True, only=None):
-    """What a full backup holds, from the registry and Docker: roots, images, applications. Stops and writes nothing."""
+def plan_inventory(root_dir, inspect=True, only=None, place=None):
+    """What a full backup holds, from the registry and Docker: roots, images, applications. Stops and writes nothing.
+    `place`: the folder where the archive is made."""
     root_dir=Path(root_dir)
     apps=[entry for entry in json.loads((root_dir/'_lab/apps.json').read_text()) if only in (None,entry['slug'])]
     import backup_changes
     big=[] if only else backup_changes.services([entry['slug'] for entry in apps])  # the copy of one service holds all of it
     if big:backup_changes.ensure_password(root_dir/'_lab')
-    return backup_inventory.plan(root_dir,apps,configured(),load_config_path(),staging_directory(),inspect=inspect,changes=big)
+    return backup_inventory.plan(root_dir,apps,configured(),load_config_path(),place or staging_directory(),inspect=inspect,changes=big)
 
 
-def file_plan(root_dir, inspect=True):
-    inventory=plan_inventory(root_dir,inspect=inspect)
-    selected_files=list(backup_inventory.entries(inventory,staging_directory()))
+def file_plan(root_dir, inspect=True, place=None):
+    place=place or staging_directory()
+    inventory=plan_inventory(root_dir,inspect=inspect,place=place)
+    selected_files=list(backup_inventory.entries(inventory,place))
     return inventory,selected_files
 
 
@@ -526,11 +568,11 @@ def host_facts(cfg=None):
             'lan_ip':str(cfg['network']['host_ip']),'architecture':str(system.get('architecture',''))}
 
 
-def estimate_size(root_dir=None):
+def estimate_size(root_dir=None, place=None):
     """The size of the data to back up, counted before any service is stopped."""
     root_dir=Path(root_dir) if root_dir else root()
     total=0
-    for _,path in file_plan(root_dir)[1]:  # with Docker: named volumes and resolved paths are known only there
+    for _,path in file_plan(root_dir,place=place)[1]:  # with Docker: named volumes and resolved paths are known only there
         try:
             if path.is_file() and not path.is_symlink():total+=path.stat().st_size
         except OSError:pass

@@ -1,5 +1,5 @@
 """mlsk extra: the optional services, one at a time. mlsk scanner: the shared folder for scanners, which belongs to Paperless."""
-import shutil, subprocess, sys
+import contextlib, shutil, subprocess, sys
 from pathlib import Path
 from terminal_format import blank_line, columns, command_block, heading as _heading, status as _status
 from terminal_format import output as print
@@ -103,8 +103,9 @@ def _forget_copies(module):
             if place.exists():place.forget(module.ID)
         except (OSError,RuntimeError,ValueError):left.append(backup_changes.rules.LABELS[name])
     if backup_manager.selected():
-        for path in backup_service.copies(module.ID,backup_manager.staging_directory()):
-            path.unlink();Path(str(path)+'.sha256').unlink(missing_ok=True)
+        with contextlib.suppress(backup_manager.LocalUnavailable):  # it is in `left` already
+            for path in backup_service.copies(module.ID,backup_manager.staging_directory()):
+                path.unlink();Path(str(path)+'.sha256').unlink(missing_ok=True)
     return left
 
 def _take_away(config,module,delete):

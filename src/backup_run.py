@@ -100,7 +100,8 @@ def notice_body(estimate):
 
 
 def preflight(host):
-    """Everything that can be checked before a service is stopped (40.2 point 1, T24)."""
+    """Everything that can be checked before a service is stopped (40.2 point 1, T24).
+    Returns (settings, destinations, where the archive is made, why the local folder is left out or None)."""
     data = manager.settings()
     names = rules.selected(data)
     if not names:
@@ -111,13 +112,13 @@ def preflight(host):
         raise RuntimeError('The recovery key is missing. Set up backups again with: mlsk backup configure')
     for name in data['remotes']:
         getattr(manager.target(name), 'refresh', lambda root: None)(manager.root())
-    if data.get('local'):
-        manager.local_directory()
-    directory = manager.staging_directory()
-    needed = manager.estimate_size() * 1.03 + 256 * 1024 ** 2
+    directory, missing = manager.place_for_archive()
+    needed = manager.estimate_size(place=directory) * 1.03 + 256 * 1024 ** 2
     if shutil.disk_usage(directory).free < needed:
+        if missing:
+            raise RuntimeError(f"{str(missing).rstrip('.')}. This server has too little free space to make the backup without it.")
         raise RuntimeError('Not enough free space for the backup on the server. Free some space or move the local backup folder.')
-    return data, names
+    return data, names, directory, missing
 
 
 def upload_pending(names, results, errors):
@@ -127,8 +128,8 @@ def upload_pending(names, results, errors):
     for name, archive in pending.items():
         if name not in names:
             continue
-        path = manager.staging_directory() / archive
-        if not path.is_file():
+        path = manager.waiting_archive(archive)
+        if not path:
             continue
         try:
             with Progress(f'Copying an earlier backup to the {rules.spoken(name)}') as progress:
@@ -145,21 +146,22 @@ def upload_pending(names, results, errors):
 
 
 def clean_staging(left):
-    """Without a local destination the archive is deleted once every destination has it."""
-    data = manager.settings()
-    if data.get('local'):
-        return
+    """An archive that was not made in the local folder is deleted once every other destination has it."""
     keep = set(left.values())
-    for path in manager.staging_directory().glob('melsankel-*-full.tar.gz.age*'):
+    for path in (manager.root() / '_lab/staging').glob('melsankel-*-full.tar.gz.age*'):
         base = path.name[:-7] if path.name.endswith('.sha256') else path.name
         if base not in keep:
             path.unlink(missing_ok=True)
 
 
+def _reason(name, errors):
+    """Why a destination did not get the backup. The message already names it in most cases."""
+    label, text = rules.LABELS[name], errors.get(name, 'unknown reason')
+    return text if text.startswith(label) else f'{label}: {text}'
+
+
 def _failed(name, errors):
-    """The line of a destination that did not get the backup. The message already names it in most cases."""
-    label, text = rules.LABELS[name], errors[name]
-    status('', text if text.startswith(label) else f'{label}: {text}', 'error')
+    status('', _reason(name, errors), 'error')
 
 
 def run(host, *, reason='manual', public=None, retain=True, keep=False):
@@ -170,10 +172,10 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
     if resume.exists() and host.restart(json.loads(resume.read_text())):
         raise RuntimeError('Services from an interrupted backup are not running. Run: sudo mlsk internal backup-recover')
     try:
-        data, names = preflight(host)
-        session = backup_session.Session(manager.root(), recipient_key=public)
+        data, names, directory, missing = preflight(host)
+        session = backup_session.Session(manager.root(), directory, recipient_key=public)
         if getattr(session, 'inventory', {}).get('changes'):
-            session.changes = backup_changes.Run(names, session.stamp)
+            session.changes = backup_changes.Run([name for name in names if not missing or name != 'local'], session.stamp)
         limit = watch_settings.load(manager.root())['backup.downtime']
     except (OSError, ValueError, RuntimeError) as exc:
         write_json('backup-result.json', {**previous, 'time': time.time(), 'failed': str(exc)[:200]})
@@ -188,6 +190,9 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
         if state == 'VERIFIED':
             last_success[name] = time.time()
     results = {name: 'PENDING' for name in names}
+    if missing:
+        results['local'], errors['local'] = 'FAILED', missing.short
+        _failed('local', errors)
 
     estimate = backup_estimate.mark_idle(backup_estimate.estimate(session.groups, previous), host.running())
     for line in backup_estimate.preview_lines(estimate, limit):
@@ -233,7 +238,7 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
     size = archive.stat().st_size if archive else 0
 
     if archive is not None:
-        if 'local' in names:
+        if 'local' in names and not missing:
             try:
                 if retain:
                     manager.retain_local(keep=archive)
@@ -312,8 +317,10 @@ def report(host, previous, record, data, failure):
     if record['restart_failures']:
         host.notify('critical', 'Services did not start', 'After the backup these do not run: ' + _spoken(record['restart_failures']) + '.\nStart them: sudo mlsk internal backup-recover')
     if not good:
-        reason = record['errors'].get(bad[0], 'unknown reason') if bad else 'unknown reason'
-        host.notify('critical', 'Backup failed', f'{reason[:160]}\n{last}')
+        reasons = [record['errors'].get(name, 'unknown reason') for name in bad[:1]] or ['unknown reason']
+        if record['archive'] and 'local' in bad:  # made, but it reached no place: every place has its own reason
+            reasons = [_reason(name, record['errors']) for name in bad]
+        host.notify('critical', 'Backup failed', '\n'.join([*(reason[:160] for reason in reasons), last]))
         return
     if bad:
         missing = [f"Not copied to the {rules.spoken(name)}: {(record['errors'].get(name) or 'unknown reason').removeprefix(rules.LABELS[name] + ': ').rstrip('.')}." for name in bad]

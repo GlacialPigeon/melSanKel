@@ -22,7 +22,7 @@ class Note(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.folder, self.uploads = Path(temp.name), []
         self.config = sample_config()
-        for name, value in (('staging_directory', lambda: self.folder), ('configured', lambda: self.config), ('_share_with_user', lambda _: None),
+        for name, value in (('staging_directory', lambda: self.folder), ('private_staging', lambda: self.folder), ('configured', lambda: self.config), ('_share_with_user', lambda _: None),
                             ('remote_path', lambda name: name + ':folder'), ('rclone', lambda *args: self.uploads.append(args))):
             item = patch.object(backup_note.manager, name, value)
             item.start()

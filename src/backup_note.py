@@ -76,7 +76,7 @@ Newest backup: {manager.archive_time(archive)}
 
 def write(names, archive: str, apps: list[str]) -> None:
     """Put the note on every destination. A backup never fails because of it."""
-    folder = manager.staging_directory()
+    folder = manager.staging_directory() if 'local' in names else manager.private_staging()
     path = Path(folder) / NAME
     try:
         manager.atomic_text(path, text(manager.host_facts(), manager.configured(), archive, apps), 0o600)

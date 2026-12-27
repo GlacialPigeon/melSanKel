@@ -70,7 +70,7 @@ class Session:
         if self.dest.exists() or self.tmp.exists():
             raise RuntimeError('Backup filename already exists; existing data was kept.')
         self.recipient_key = recipient_key
-        self.inventory = manager.plan_inventory(self.root_dir, inspect=inspect, only=only)
+        self.inventory = manager.plan_inventory(self.root_dir, inspect=inspect, only=only, place=self.directory)
         self.only = only
         self.changes = None  # backup_changes.Run, when there are big services and destinations for them
         self.groups = backup_groups.plan_groups(self.inventory, _user_apps(self.root_dir) if self.inventory.get('apps') else set())
@@ -84,7 +84,7 @@ class Session:
         if shutil.disk_usage(self.directory).free < required:
             raise RuntimeError('Not enough free space for the backup; existing copies were kept.')
         configured = manager.settings()
-        limit = configured.get('limits', {}).get('local', 0) if configured.get('local') else 0
+        limit = configured.get('limits', {}).get('local', 0) if (configured.get('local') or {}).get('path') == str(self.directory) else 0
         if limit and manager.local_usage(self.directory) + required > limit:
             raise RuntimeError('The local space limit is reached; existing copies were kept.')
         self.writer = None
