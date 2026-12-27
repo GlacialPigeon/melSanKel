@@ -151,12 +151,16 @@ def start_all(host):
     started, already, failed = [], [], {}
     dns_ok = True
     for slug in host.order():
-        if host.running(slug):
+        try:
+            here = host.running(slug)
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):  # Docker is still busy: the start decides
+            here = False
+        if here:
             already.append(slug)
         else:
             try:
                 host.start(slug)
-            except RuntimeError as error:
+            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
                 failed[slug] = str(error) or 'did not start'
                 continue
             started.append(slug)

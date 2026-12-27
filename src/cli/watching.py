@@ -171,10 +171,11 @@ def watch_run():
     try:
         with backup_manager.operation_lock(checks=True):
             host=WatchHost()
-            host.ensure_monitor()
-            proxy.renew_certificate()
-            vault.vault_signups_expire()  # the safety net of the sign-up window (11.4); inside the lock, because it restarts Vaultwarden
-            vault.vault_admin_expire()
+            # The safety net of the sign-up window (11.4) is inside the lock, because it restarts Vaultwarden. None of these may keep the
+            # others or the checks from running.
+            for work in (host.ensure_monitor,proxy.renew_certificate,vault.vault_signups_expire,vault.vault_admin_expire):
+                try:work()
+                except Exception as error:base._operations_log(f'{work.__name__}: {type(error).__name__}: {error}')
             watch.run(host)
             history_versions.look_quietly(base.ROOT)
     except RuntimeError as error:

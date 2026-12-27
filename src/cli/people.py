@@ -19,8 +19,10 @@ def _menu(*labels):
     return int(interaction.choice(tuple(str(n) for n in range(1,len(labels)+1))))-1
 
 def _refresh_mail():
+    """The list is saved already, and the services still have to hear of it."""
     import cli.mail as mail
-    mail.refresh()
+    try:mail.refresh()
+    except (OSError,RuntimeError,ValueError) as error:_status('',f'Mailpit does not have the new list yet: {error}','warning')
 
 def _refresh_services():
     """A new group gets its folders in the services that have them. The list itself is saved already."""

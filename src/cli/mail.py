@@ -1,5 +1,5 @@
 """mlsk mail: where the mail of the services goes (src/mail_relay.py), and mail from printers, cameras and other devices to Mailpit."""
-import smtplib, subprocess, sys
+import contextlib, smtplib, subprocess, sys
 from terminal_format import Progress, blank_line, columns, heading as _heading, status as _status
 from terminal_format import output as print, command_block as _commands
 from catalogue import read_env
@@ -77,7 +77,9 @@ def _apply(values,sender):
         try:
             for slug in changed:base.env_update(slug,changes[slug]);_start(slug)
         except RuntimeError:
-            for slug in changed:base.env_update(slug,before[slug]);_start(slug)
+            for slug in changed:base.env_update(slug,before[slug])
+            for slug in changed:
+                with contextlib.suppress(RuntimeError):_start(slug)  # the others go back too; the first reason is told
             raise
 
 def _choose(*labels):
@@ -142,9 +144,14 @@ def refresh():
     key=mail_relay.PREFIX+'MATCHING'
     if not mail_relay.saved(base.ROOT):return
     wanted=mail_relay.recipients(mail_relay.addresses(base.ROOT))
-    if read_env(base.ROOT/'mailpit/.env').get(key)==wanted:return
+    before=read_env(base.ROOT/'mailpit/.env').get(key,'')
+    if before==wanted:return
     with base.no_line('Changing who gets mail'),backup_manager.operation_lock():
-        base.env_update('mailpit',{key:wanted});_start('mailpit')
+        base.env_update('mailpit',{key:wanted})
+        try:_start('mailpit')
+        except RuntimeError:
+            base.env_update('mailpit',{key:before})  # the next change of the list tries again
+            raise
 
 def test():
     """Through Mailpit, the way of every service, so the whole path is tried."""

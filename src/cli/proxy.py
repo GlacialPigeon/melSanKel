@@ -93,7 +93,7 @@ def renew_certificate():
     renew=getattr(certificates.way(),'renew',None)
     if not renew:return
     try:renew()
-    except (OSError,RuntimeError,ValueError,KeyError) as error:base._operations_log('The certificate was not renewed: '+str(error))
+    except (OSError,RuntimeError,ValueError,KeyError,subprocess.SubprocessError) as error:base._operations_log('The certificate was not renewed: '+str(error))
 
 def upload_certificate(client,name,certificate,key):
     """Puts a certificate of our own into the proxy; the one that is there already gets the new content, so every address keeps it."""

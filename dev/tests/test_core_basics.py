@@ -861,7 +861,7 @@ for row in ('mlsk vault sync', 'sudo mlsk vault signups open [MINUTES]', 'mlsk v
 watch_run = (ROOT / 'src/cli/watching.py').read_text()
 watch_run = watch_run[watch_run.index('def watch_run():'):]
 # the safety net of the sign-up window stays in the timer run: inside the lock (it restarts Vaultwarden), before the checks
-assert watch_run.index('operation_lock(checks=True)') < watch_run.index('vault_signups_expire()') < watch_run.index('vault_admin_expire()') < watch_run.index('watch.run(host)')
+assert watch_run.index('operation_lock(checks=True)') < watch_run.index('vault.vault_signups_expire') < watch_run.index('vault.vault_admin_expire') < watch_run.index('watch.run(host)')
 print('CORE BASICS TEST OK')
 
 # The names are not tied to one device: containers and projects start with mlsk-, the network is mlsk_lab (not rpi-/rpi_)
