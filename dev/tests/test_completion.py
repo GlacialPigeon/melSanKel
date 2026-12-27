@@ -35,7 +35,7 @@ class Completion(unittest.TestCase):
         self.assertNotIn('internal', found)
 
     def test_prefix_filters(self):
-        self.assertEqual(words('st'), ['start', 'stop'])
+        self.assertEqual(words('st'), ['start', 'status', 'stop'])
 
     def test_service_argument_offers_the_services(self):
         self.assertEqual(words('start', ''), sorted(SLUGS))
@@ -84,7 +84,7 @@ class Completion(unittest.TestCase):
         self.assertIn('journal file-after /etc/bash_completion.d/mlsk', generate)
 
     def test_the_command_runs_end_to_end(self):
-        result = subprocess.run([sys.executable, str(ROOT / 'src/labctl.py'), 'internal', 'complete', '--', 'sta'],
+        result = subprocess.run([sys.executable, str(ROOT / 'src/labctl.py'), 'internal', 'complete', '--', 'star'],
                                 capture_output=True, text=True, env={**os.environ, 'RPI_LAB_ROOT': tempfile.gettempdir()})
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.split(), ['start'])

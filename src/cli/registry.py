@@ -19,7 +19,8 @@ TOPIC_TEXT = {'basics': 'Checks, list, version, report', 'apps': 'Your own appli
               'accounts': 'Vaultwarden, new people, updates', 'sending': 'Mail to people, printers and cameras', 'notifications': 'ntfy, Telegram, checks of the server',
               'maintenance': 'Backups, repair, clean up, uninstall', 'advanced': 'What the installation runs for you'}
 # The commands most people need, in the words of a person who does not know the others.
-EVERY_DAY = (('mlsk list', 'Your services and their addresses'),
+EVERY_DAY = (('mlsk status', 'The state of the server on one page'),
+             ('mlsk list', 'Your services and their addresses'),
              ('mlsk doctor', 'Finds out why something does not work'),
              ('mlsk updates', 'Shows which services have an update'),
              ('mlsk restart SERVICE', 'Restarts one service'),

@@ -37,6 +37,7 @@ FORMATS = (
     Format('app-manifest', 'Application manifest (melsankel.yaml)', 'app_manifest', 'SCHEMA_VERSION'),
     Format('answers', 'Answers file (--answers)', 'answers', 'VERSION'),
     Format('snapshot', 'Snapshot', 'snapshot', 'VERSION'),
+    Format('status', 'State of the server (mlsk status --json)', 'server_status', 'VERSION'),
     Format('history', 'History (mlsk history)', 'history', 'VERSION'),
 )
 

@@ -141,14 +141,16 @@ def core_summary():
     base.blank_line();_status('','The core services are running','success');print()
     for name,url in rows:print(f'    {name:<22} {url}')
 
-def updates():
-    """The updates that What's Up Docker has found, with the kind of each (45.2)."""
+def update_items():
+    """The updates that What's Up Docker has found, as plain rows. Raises WudError with one sentence."""
     values=read_env(base.ROOT/'wud/.env')
     address=notifications.container_address('mlsk-wud',wud_api.PORT)
-    if not address:
-        _status('',"What's Up Docker is not running. Start it with: mlsk start wud",'error');sys.exit(1)
-    try:
-        items=wud_api.rows(wud_api.fetch(address,values.get('WUD_AUTH_ADMIN_USER',''),values.get('WUD_AUTH_ADMIN_PASSWORD','')))
+    if not address:raise wud_api.WudError("What's Up Docker is not running. Start it with: mlsk start wud")
+    return wud_api.rows(wud_api.fetch(address,values.get('WUD_AUTH_ADMIN_USER',''),values.get('WUD_AUTH_ADMIN_PASSWORD','')))
+
+def updates():
+    """The updates that What's Up Docker has found, with the kind of each (45.2)."""
+    try:items=update_items()
     except wud_api.WudError as error:
         _status('',str(error),'error');sys.exit(1)
     for line in wud_api.table(items):print(line)
