@@ -12,6 +12,7 @@ ID = "cloudflare"
 LABEL = "Cloudflare"
 NOTE = "Your own domain. Needed if you want to reach services from outside without a VPN."
 DOMAIN_EXAMPLE = "example.com"
+RENEWED = True  # a domain that is paid for ends one day
 TOKEN_LABEL = "Cloudflare API token"
 SITE = "https://dash.cloudflare.com/profile/api-tokens"
 HOME = "https://dash.cloudflare.com"

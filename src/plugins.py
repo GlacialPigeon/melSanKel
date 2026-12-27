@@ -47,6 +47,7 @@ INTERFACES: dict[str, dict] = {
             "token_help": callable,    # () -> where the token is; SITE is shown on the next line
             "npm_certificate_meta": callable,  # (token) -> dict for the NPM certificate request
             "redact": callable,        # (text) -> text without the token
+            "RENEWED": bool,           # the domain is paid for and ends when nobody renews it (`mlsk handover`)
             "ONLY_PIHOLE": bool,       # only the DNS of this server knows the domain, so every device must use it
             "full_name": callable,     # (text) -> the whole domain, when the person types only a part of it
             "HOME": str,               # page for the link on the Homepage, default is SITE
@@ -122,6 +123,7 @@ INTERFACES: dict[str, dict] = {
             "SPACE_GIB": int,          # free disk space that an extra needs before it is added
             "kept_in": callable,       # (root) -> the folder of that, when it is not the folder of the service
             "delete_data": callable,   # (root) -> None; deletes that folder
+            "LEFT_BEHIND": tuple,      # (where, what to do): what is left on other devices after the removal
             "NOT_IN_BACKUP": tuple,    # folders inside the container that the backup of the server leaves out
             "INSTALLED_TEXT": tuple,   # sentences after `mlsk extra add`
             "INSTALLED_NEXT": tuple,   # (sentence, command) after `mlsk extra add`
