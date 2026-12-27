@@ -27,7 +27,7 @@ import backup_service
 import backup_session
 import backup_settings as rules
 import watch_settings
-from terminal_format import Progress, format_age, format_duration, heading, status
+from terminal_format import Progress, blank_line, format_age, format_duration, heading, status
 from terminal_format import output as print
 
 NOTICE_WAIT = 10  # seconds between the notice and the stop; ntfy runs on this device and stops with the rest
@@ -193,6 +193,7 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
     if missing:
         results['local'], errors['local'] = 'FAILED', missing.short
         _failed('local', errors)
+        blank_line()
 
     estimate = backup_estimate.mark_idle(backup_estimate.estimate(session.groups, previous), host.running())
     for line in backup_estimate.preview_lines(estimate, limit):

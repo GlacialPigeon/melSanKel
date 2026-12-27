@@ -135,7 +135,7 @@ class Backup(Case):
         self.assertEqual([path for path in self.folder.iterdir() if path.name.startswith(self.made[-1].name)], [], 'the empty folder of the disk stays empty')
         self.assertEqual(host.notes[-1], ('warning', 'Backup incomplete', f'Not copied to the local folder: {SHORT}.\nThe copy in the Samba share is good. The next backup tries again.'))
         self.assertEqual(screen.count(SHORT), 1, screen)
-        self.assertLess(screen.index(f'✗ Local folder: {SHORT}\n'), screen.index('Samba share: backup verified'))
+        self.assertLess(screen.index(f'✗ Local folder: {SHORT}\n\n  All services stop'), screen.index('Samba share: backup verified'))
         self.assertNotIn('Local folder: backup verified', screen)
         self.assertIn('every destination', self.failed)
         self.assertEqual(host.pushes, ['1 of 2 destinations, 1 MiB'])
