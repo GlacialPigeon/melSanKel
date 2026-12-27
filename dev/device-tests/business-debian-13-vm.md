@@ -20,8 +20,9 @@ V zapis in v pogovor ne sodijo gesla, žetoni, obnovitveni ključ, prava domena 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
 | A1 | Domena v Cloudflare | piše `Active` | |
-| A2 | `bash install.sh snapshot` | posnetek je shranjen | |
-| A3 | Posnetek VM v Hyper-V (Checkpoint) | vrnitev na čist sistem brez nove namestitve | |
+| A2 | Drugi disk za kopije računalnikov: ext4, `/mnt/backup`, zapis v `/etc/fstab` | `findmnt /mnt/backup` ga pokaže | |
+| A3 | `bash install.sh snapshot` | posnetek je shranjen | |
+| A4 | Posnetek VM v Hyper-V (Checkpoint) | vrnitev na čist sistem brez nove namestitve | |
 
 ## B. Namestitev
 
@@ -86,7 +87,7 @@ Dve poskusni osebi s pravima e-naslovoma, ena skupina.
 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
-| G1 | Čist VM (Checkpoint iz A3), `bash install.sh restore` s Sambe | storitve, osebe in dostop od zunaj delajo kot prej | |
+| G1 | Čist VM (Checkpoint iz A4), `bash install.sh restore` s Sambe | storitve, osebe in dostop od zunaj delajo kot prej | |
 | G2 | `bash install.sh uninstall`, `bash install.sh reset`, `bash install.sh snapshot diff` | razlik ni | |
 
 ## Najdeno in popravljeno
