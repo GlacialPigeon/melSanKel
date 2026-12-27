@@ -57,7 +57,9 @@ class RepositoryFiles(unittest.TestCase):
                 self.assertIn(part, text)
 
     def test_the_licence(self):
-        self.assertTrue((ROOT / 'LICENSE').read_text().startswith('MIT License'))
+        text = (ROOT / 'LICENSE').read_text()
+        self.assertIn('\nRequired Notice: Copyright', text)
+        self.assertIn('# PolyForm Shield License 1.0.0\n', text)
 
     def test_the_contributing_commands_exist(self):
         text = (ROOT / 'CONTRIBUTING.md').read_text()

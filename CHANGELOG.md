@@ -47,7 +47,7 @@ The first test release: everything below the line "Development history" is in it
 - **Containers and NetworkManager**: NetworkManager leaves the network interfaces of the containers alone.
 - **Right after a start**: `mlsk doctor` and `mlsk selftest` say that the services need a moment, instead of reporting faults.
 - **Telegram**: connecting the bot survives a dropped connection, and its token is hidden in every form in logs and reports.
-- **Repository**: `SECURITY.md`, `LICENSE` (MIT), `CONTRIBUTING.md`, issue and pull request templates.
+- **Repository**: `SECURITY.md`, `LICENSE` (PolyForm Shield 1.0.0), `CONTRIBUTING.md`, issue and pull request templates.
 
 ## Development history (before the first release)
 
