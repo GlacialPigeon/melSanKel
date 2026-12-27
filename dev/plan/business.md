@@ -379,7 +379,7 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 - [ ] G10c Zasebni dostop (B20): se ne gradi, dokler P5 ne pokaže, da deluje; do takrat je zasebni dostop Tailscale
 - [x] G11a Zgodovina ljudi in dnevnik sprememb (9b)
 - [x] G11 `mlsk handover`, obnova in odstranitev z vsem vklopljenim
-- [ ] G12 Čista namestitev na Debian VM (`dev/device-tests/business-debian-13-vm.md`), najprej brez domene, nato s Cloudflare; za njim Raspberry Pi
+- [ ] G12 Čista namestitev na Debian VM (`dev/device-tests/business-debian-13-vm.md`): DuckDNS s Tailscale, nato Cloudflare, vsaka z obnovo na praznem strežniku; za njim Raspberry Pi
 
 Odloženo: spletna stran za pregled in urejanje pravic, SSO, urejanje dokumentov v brskalniku, Cloudflare Access pred objavljenimi storitvami.
 
@@ -408,6 +408,13 @@ Odprto:
 - V njiju ni gesel, ključev, žetonov in e-naslovov. Po izbrisu osebe ostane njeno ime.
 - Dnevnik sprememb se začne s koncem namestitve. Uspešne nočne kopije se ne zapisujejo. Česar kdo spremeni neposredno v Nextcloudu ali Paperlessu, ni zapisano.
 - `change_journal.py` ostane, kar je: natančen zapis sistemskih datotek za odstranitev, ne zgodovina za ljudi.
+
+## 9c. Stanje strežnika in poročilo o spremembah (B30)
+
+- `mlsk status`: storitve, disk, kopija in posodobitve na eni strani. Pri kopiji so ločene tri stvari: kdaj je bila narejena, kdaj prebrana nazaj in kdaj odprta s ključem. `--json` (`docs/status.md`) nima domene, naslovov in imen.
+- Napoved polnega diska: prvi pregled dneva zapiše prosti prostor, šteje povprečje zadnjih sedmih dni brez dneva z največjo rastjo. Opozorilo pride, ko bi bil disk poln v manj kot 14 dneh, konča se pri 21.
+- `~/melSanKel-changes.txt` ob koncu namestitve in obnove: kaj je namestitev spremenila in zakaj, najprej varnostno pomembno. Vsak razlog je na enem mestu (`src/changes_report.py`), storitev sama pove, zakaj ima odprta vrata ali dostop do Dockerja. Vsebina omrežnih datotek se nikoli ne pokaže, ker je v njih lahko geslo WiFi. Dokler datoteka obstaja, jo redni pregled enkrat na dan osveži, odstranitev jo izbriše.
+- Še odprto pred 1.0: podpisane izdaje in poskusna obnova z zagonom storitve. Oboje po testih na napravah.
 
 ## 10. Kaj lastnik pripravi
 

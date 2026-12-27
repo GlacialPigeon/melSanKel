@@ -1,6 +1,6 @@
 # Test na napravi: poslovna različica, Debian 13 VM
 
-Veliki preizkus iz točke 10 načrta (`dev/plan/business.md`): čista namestitev z vsem vklopljenim, v dveh krogih. Rezultate vpisuje Claude iz izpisov, ki jih pošlje lastnik.
+Veliki preizkus iz točke 10 načrta (`dev/plan/business.md`). Rezultate vpisuje Claude iz izpisov, ki jih pošlje lastnik.
 
 | Polje | Vrednost |
 |---|---|
@@ -8,11 +8,21 @@ Veliki preizkus iz točke 10 načrta (`dev/plan/business.md`): čista namestitev
 | Sistem | Debian 13 (trixie) brez namizja, samo strežnik SSH in običajna orodja |
 | Naprava | VM v Hyper-V, External switch, 4 jedra, 8 GB stalnega pomnilnika (Dynamic Memory izklopljen), sistemski disk 100 GB, drugi disk 100 GB (kopije računalnikov), tretji disk 50 GB (kopije strežnika) |
 | Veja | `feat/business` |
-| Izbire, 1. krog | brez domene (samo lokalno omrežje), dostop od zunaj: ne zdaj, ntfy in Telegram, Nextcloud, Paperless in UrBackup, Verified versions, kopije na `/mnt/server-backup` in na Sambo |
-| Izbire, 2. krog | lastna domena v Cloudflare, dostop od zunaj prek Cloudflare, Latest versions, drugo enako |
 | **Rezultat** | |
 
-Dva kroga (odločitev lastnika 27. 12. 2026): najprej to, kar je na GitHubu že preizkušeno (P16), nato Cloudflare. Med njima se VM vrne na Checkpoint, ker domene po namestitvi ni mogoče zamenjati. Tako napaka v prvem krogu ne more biti posledica Cloudflare.
+Odločitev lastnika 27. 12. 2026: namestitev za vsak način (DuckDNS, Tailscale, Cloudflare) in za vsakega ena obnova.
+
+| Krog | Domena | Od zunaj | Različice | Kaj je novo |
+|---|---|---|---|---|
+| 1 | DuckDNS | Tailscale | Verified versions | poslovne storitve in kopije na dveh mestih |
+| 2 | lastna v Cloudflare | Cloudflare, na koncu še Tailscale | Latest versions | domena, predor, pošta |
+| 3, če ostane čas | brez domene, samo to omrežje | nič | Verified versions | potrdilo na napravah; na GitHubu ga preveri P16 |
+
+- Vsak krog se začne s Checkpointom, ker domene po namestitvi ni mogoče zamenjati.
+- Obnova je na istem Checkpointu, torej na praznem strežniku. Vzame kopijo s Sambe, ker se tretji disk s Checkpointom vrne na prazno.
+- V vseh krogih enako: ntfy in Telegram, Nextcloud, Paperless in UrBackup, kopije na `/mnt/server-backup` in na Sambo.
+- DNS v usmerjevalniku ostane, kot je, ker isti internet uporabljajo tudi drugi.
+- Osebe, dokumenti, računalniki in ostalo (3. del) pridejo na vrsto šele na obnovljenem strežniku iz 2. kroga. Tako se preveri tudi, ali obnovljen strežnik res dela.
 
 V zapis in v pogovor ne sodijo gesla, žetoni, obnovitveni ključ, prava domena in e-naslovi. V zapisu je domena `example.com`.
 
@@ -21,71 +31,50 @@ V zapis in v pogovor ne sodijo gesla, žetoni, obnovitveni ključ, prava domena 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
 | A1 | Domena v Cloudflare | piše `Active` | PASS, lastnik, 27. 12. 2026 |
-| A2 | Drugi disk za kopije računalnikov (`/mnt/backup`) in tretji za kopije strežnika (`/mnt/server-backup`): ext4, zapis v `/etc/fstab` | `findmnt` pokaže oba | |
-| A3 | `bash install.sh snapshot` | posnetek je shranjen | |
-| A4 | Posnetek VM v Hyper-V (Checkpoint) | vrnitev na čist sistem brez nove namestitve | |
+| A2 | Novo brezplačno ime v DuckDNS, samo za ta VM | ime, ki ga ne uporablja nobena druga naprava | |
+| A3 | Nov Telegram bot, samo za ta VM | enega bota lahko posluša samo en strežnik | |
+| A4 | Mapa v skupni rabi (Samba) zunaj VM, vsaj 20 GB prostora | računalnik z njo je med testom prižgan | |
+| A5 | Drugi disk (`/mnt/backup`) in tretji (`/mnt/server-backup`): ext4, zapis v `/etc/fstab` | `findmnt` pokaže oba | |
+| A6 | `bash install.sh snapshot` | posnetek je shranjen | |
+| A7 | Checkpoint v Hyper-V z imenom `pred namestitvijo` | vrnitev na čist sistem brez nove namestitve | |
 
-## 1. krog: samo lokalno omrežje
-
-DNS v usmerjevalniku ostane, kot je, ker isti internet uporabljajo tudi drugi. Strežnik kot DNS dobi samo preizkusni računalnik z Windows.
+## 1. krog: DuckDNS in Tailscale
 
 ### Namestitev
 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
 | B1 | Vprašanja na začetku | razumljiva brez razlage | |
-| B2 | Korak 5: DNS na računalniku z Windows | `nslookup vault.office.home.arpa` pokaže naslov VM | |
-| B3 | Korak 5: potrdilo na računalniku z Windows | `https://vault.office.home.arpa` se odpre brez opozorila | |
-| B4 | Korak 7: računi, Telegram | gesla so v Vaultwardnu, poskusno sporočilo pride na oba kanala | |
+| B2 | Korak 5: domena in certifikat | certifikat velja | |
+| B3 | Korak 7: računi, Telegram | gesla so v Vaultwardnu, poskusno sporočilo pride na oba kanala | |
+| B4 | Korak 8: Tailscale | prijava, pot do strežnika in ključ so potrjeni | |
 | B5 | Korak 9: `/mnt/server-backup` in Samba | brez opozorila o istem disku, obe kopiji sta preverjeni | |
 | B6 | `sudo mlsk selftest` | 0 failed | |
+| B7 | `mlsk status` | vse storitve delajo, kopija je na obeh mestih | |
+| B8 | `cat ~/melSanKel-changes.txt` | nekdo, ki skrbi za strežnike, razume vsako vrstico in ničesar ne pogreša | |
+| B9 | Telefon s Tailscale, brez WiFi | Vaultwarden se odpre | |
 
-### Osebe
-
-Dve poskusni osebi, ena skupina. Pošta ostane na strežniku, vabila so v Mailpitu.
-
-| # | Kaj | Pričakovano | Rezultat |
-|---|---|---|---|
-| C1 | `mlsk people` | osebi in skupina so na seznamu | |
-| C2 | `mlsk people apply` | računi v Vaultwardnu, Nextcloudu in Paperlessu, vabilo je v Mailpitu | |
-| C3 | Oseba sprejme vabilo, nato `mlsk people confirm` | v Vaultwardnu vidi svoja gesla in gesla skupine | |
-| C4 | Oseba se prijavi v Nextcloud in Paperless | vidi mapo in dokumente svoje skupine, drugih ne | |
-| C5 | `mlsk people remove IME` | oseba ne pride nikamor več | |
-| C6 | `mlsk people delete IME` | datoteke dobi druga oseba | |
-
-### Dokumenti in računalniki
+### Obnova
 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
-| D1 | `sudo mlsk scanner on`, PDF v mapo z Windows | dokument je v Paperlessu, besedilo se najde z iskanjem | |
-| D2 | `mlsk computer add IME`, program na računalniku z Windows | računalnik je na seznamu, prva kopija uspe | |
-| D3 | Obnova ene datoteke iz kopije računalnika | datoteka je enaka | |
-
-### Kopije, obnova, zgodovina in odstranitev
-
-| # | Kaj | Pričakovano | Rezultat |
-|---|---|---|---|
-| E1 | `sudo mlsk backup now` | obe kopiji sta preverjeni | |
-| E2 | Izbris datoteke v Nextcloudu, nato obnova samo Nextclouda s `sudo mlsk backup restore` | datoteka je spet tam, druge storitve so ostale enake | |
-| E3 | `sudo mlsk backup undo` | Nextcloud je tak kot pred obnovo | |
-| E4 | Tretji disk odklopljen (`sudo umount /mnt/server-backup`), nato `sudo mlsk backup now` | javi, da disk ni priklopljen (`Backup incomplete`), kopija je na Sambi, na sistemskem disku ne ostane nič; po `sudo mount /mnt/server-backup` je naslednja kopija spet na obeh | |
-| E5 | `mlsk people history` in `mlsk history` | vse od zgoraj je zapisano, z imenom tistega, ki je to naredil | |
-| E6 | `mlsk handover` | stran je razumljiva nekomu, ki strežnika ne pozna | |
-| E7 | Ponovni zagon VM | vse storitve delajo, `sudo mlsk selftest` ima 0 failed | |
-| E8 | `bash install.sh uninstall`, `bash install.sh reset`, `bash install.sh snapshot diff` | razlik ni | |
+| C1 | V Nextcloud daj datoteko, v Paperless PDF, nato `sudo mlsk backup now` | obe kopiji sta preverjeni | |
+| C2 | Checkpoint `pred namestitvijo`, nato `bash install.sh restore` s Sambe | na koncu piše `RESTORE COMPLETE` in `0 failed` | |
+| C3 | Prijava v Vaultwarden, datoteka v Nextcloudu, PDF v Paperlessu | vse je kot prej, gesla so ista | |
+| C4 | Telefon s Tailscale, brez WiFi | Vaultwarden se odpre | |
 
 ## 2. krog: lastna domena in Cloudflare
 
-Začne se s Checkpointom iz A4. DNS na računalniku z Windows gre nazaj na samodejno.
+Začne se s Checkpointom iz A7.
 
 ### Namestitev
 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
-| F1 | Korak 5: prvi žeton | žeton je sprejet, zapisa za domeno sta narejena, certifikat velja | |
-| F2 | Korak 5: usmerjevalnik (P4) | če zavrne zasebni naslov, pove, katero domeno dodati med izjeme | |
-| F3 | Korak 8: drugi žeton in izbira storitev (P5) | predor je povezan, pogled od zunaj uspe | |
-| F4 | `sudo mlsk selftest` | 0 failed | |
+| D1 | Korak 5: prvi žeton | žeton je sprejet, zapisa za domeno sta narejena, certifikat velja | |
+| D2 | Korak 5: usmerjevalnik (P4) | če zavrne zasebni naslov, pove, katero domeno dodati med izjeme | |
+| D3 | Korak 8: drugi žeton in izbira storitev (P5) | predor je povezan, pogled od zunaj uspe | |
+| D4 | `sudo mlsk selftest` | 0 failed | |
 
 ### Dostop od zunaj
 
@@ -93,26 +82,74 @@ Telefon brez WiFi, samo mobilni podatki, brez Tailscale.
 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
-| G1 | Izbrane storitve v brskalniku telefona | odprejo se | |
-| G2 | Naslov storitve, ki ni izbrana, na primer Pi-hole | stran 404 | |
-| G3 | Aplikacije Bitwarden, Nextcloud in ntfy na telefonu | prijava uspe, obvestilo pride | |
-| G4 | Datoteka nad 100 MB z aplikacijo Nextcloud | se prenese v celoti | |
-| G5 | `mlsk logs vaultwarden` po prijavi s telefona | naslov telefona, ne naslov strežnika | |
-| G6 | `mlsk access`: ena storitev manj | ta od zunaj ni več dosegljiva, doma dela naprej | |
+| E1 | Izbrane storitve v brskalniku telefona | odprejo se | |
+| E2 | Naslov storitve, ki ni izbrana, na primer Pi-hole | stran 404 | |
+| E3 | Aplikacije Bitwarden, Nextcloud in ntfy na telefonu | prijava uspe, obvestilo pride | |
+| E4 | Datoteka nad 100 MB z aplikacijo Nextcloud | se prenese v celoti | |
+| E5 | `mlsk logs vaultwarden` po prijavi s telefona | naslov telefona, ne naslov strežnika | |
+| E6 | `mlsk access`: ena storitev manj | ta od zunaj ni več dosegljiva, doma dela naprej | |
+| E7 | `mlsk access`: dodaj Tailscale | s Tailscale se odprejo vse storitve, izbrane se še vedno odprejo tudi brez njega | |
 
 ### Pošta
 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
-| H1 | `sudo mlsk mail on`, `sudo mlsk mail test` | sporočilo pride v pravi nabiralnik, ne med neželeno pošto | |
-| H2 | `mlsk people apply` z osebo, ki ima pravi e-naslov | vabilo pride po pošti, oseba ga sprejme od zunaj | |
-| H3 | `sudo mlsk mail devices on`, sporočilo tiskalnika ali kamere, če je na voljo | sporočilo pride | |
+| F1 | `sudo mlsk mail on`, `sudo mlsk mail test` | sporočilo pride v pravi nabiralnik, ne med neželeno pošto | |
+| F2 | `sudo mlsk mail devices on`, sporočilo tiskalnika ali kamere, če je na voljo | sporočilo pride | |
 
-### Nov strežnik
+### Obnova
 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
-| I1 | Čist VM (Checkpoint iz A4), `bash install.sh restore` s Sambe | storitve, osebe in dostop od zunaj delajo kot prej | |
+| G1 | V Nextcloud daj datoteko, v Paperless PDF, nato `sudo mlsk backup now` | obe kopiji sta preverjeni | |
+| G2 | Checkpoint `pred namestitvijo`, nato `bash install.sh restore` s Sambe | na koncu piše `RESTORE COMPLETE` in `0 failed` | |
+| G3 | Datoteka, PDF in gesla | vse je kot prej | |
+| G4 | Telefon brez WiFi in brez Tailscale | izbrane storitve se odprejo kot prej | |
+
+## 3. del: vse drugo, na obnovljenem strežniku iz 2. kroga
+
+### Osebe
+
+Dve poskusni osebi s pravima e-naslovoma, ena skupina.
+
+| # | Kaj | Pričakovano | Rezultat |
+|---|---|---|---|
+| H1 | `mlsk people` | osebi in skupina so na seznamu | |
+| H2 | `mlsk people apply` | računi v Vaultwardnu, Nextcloudu in Paperlessu, vabilo pride po pošti | |
+| H3 | Oseba sprejme vabilo od zunaj, nato `mlsk people confirm` | v Vaultwardnu vidi svoja gesla in gesla skupine | |
+| H4 | Oseba se prijavi v Nextcloud in Paperless | vidi mapo in dokumente svoje skupine, drugih ne | |
+| H5 | `mlsk people remove IME` | oseba ne pride nikamor več | |
+| H6 | `mlsk people delete IME` | datoteke dobi druga oseba | |
+
+### Dokumenti in računalniki
+
+| # | Kaj | Pričakovano | Rezultat |
+|---|---|---|---|
+| I1 | `sudo mlsk scanner on`, PDF v mapo z Windows | dokument je v Paperlessu, besedilo se najde z iskanjem | |
+| I2 | `mlsk computer add IME`, program na računalniku z Windows | računalnik je na seznamu, prva kopija uspe | |
+| I3 | Obnova ene datoteke iz kopije računalnika | datoteka je enaka | |
+
+### Kopije, zgodovina in odstranitev
+
+| # | Kaj | Pričakovano | Rezultat |
+|---|---|---|---|
+| J1 | Izbris datoteke v Nextcloudu, nato obnova samo Nextclouda s `sudo mlsk backup restore` | datoteka je spet tam, druge storitve so ostale enake | |
+| J2 | `sudo mlsk backup undo` | Nextcloud je tak kot pred obnovo | |
+| J3 | Tretji disk odklopljen (`sudo umount /mnt/server-backup`), nato `sudo mlsk backup now` | javi, da disk ni priklopljen (`Backup incomplete`), kopija je na Sambi, na sistemskem disku ne ostane nič; po `sudo mount /mnt/server-backup` je naslednja kopija spet na obeh | |
+| J4 | `mlsk people history` in `mlsk history` | vse od zgoraj je zapisano, z imenom tistega, ki je to naredil | |
+| J5 | `mlsk handover` | stran je razumljiva nekomu, ki strežnika ne pozna | |
+| J6 | Ponovni zagon VM | vse storitve delajo, `sudo mlsk selftest` ima 0 failed | |
+| J7 | `bash install.sh uninstall`, `bash install.sh reset`, `bash install.sh snapshot diff` | razlik ni, tudi datoteke `melSanKel-changes.txt` ni več | |
+
+## 3. krog: samo lokalno omrežje
+
+DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na samodejno.
+
+| # | Kaj | Pričakovano | Rezultat |
+|---|---|---|---|
+| K1 | Korak 5: DNS na računalniku z Windows | `nslookup vault.office.home.arpa` pokaže naslov VM | |
+| K2 | Korak 5: potrdilo na računalniku z Windows | `https://vault.office.home.arpa` se odpre brez opozorila | |
+| K3 | Obnova na Checkpointu | potrdilo je isto, računalnik ne potrebuje novega | |
 
 ## Najdeno in popravljeno
 
