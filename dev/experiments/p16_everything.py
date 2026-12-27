@@ -39,7 +39,7 @@ ana = None
 def account(_screen):
     """The browser of the owner: the certificate of this server, then an account in Vaultwarden."""
     global ana
-    subprocess.run(['curl', '-fsSo', os.environ['BW_CA'], 'http://127.0.0.1:8080/certificate.crt'], check=True)
+    subprocess.run(['curl', '-fsSo', os.environ['BW_CA'], '-H', 'Host: 10.0.2.15', 'http://127.0.0.1:8080/certificate.crt'], check=True)
     from bitwarden_browser import Person
     ana = Person('ana@example.com', 'Ana Example')
     ana.register()
