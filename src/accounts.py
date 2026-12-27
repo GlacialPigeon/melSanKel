@@ -72,7 +72,7 @@ def spec(person: dict) -> dict:
 
 def vault_spec(data: dict, person: dict) -> dict:
     rights = {group: level(data, group, 'passwords') for group in person['groups']}
-    return {'owner': 'owner' in person['roles'], 'it': 'it' in person['roles'], 'groups': {group: right for group, right in rights.items() if right != 'none'}}
+    return {'email': person['email'], 'owner': 'owner' in person['roles'], 'it': 'it' in person['roles'], 'groups': {group: right for group, right in rights.items() if right != 'none'}}
 
 
 class Plan:
@@ -112,6 +112,12 @@ def record(state, person, service, **values) -> None:
 def groups_before(state, person, service) -> list:
     """The groups an account was in the last time. One that is gone from the list is only known from here."""
     return state.get(person['id'], {}).get('services', {}).get(service, {}).get('spec', {}).get('groups', [])
+
+
+def membership(entry) -> list:
+    """How the membership of a person in Vaultwarden is found."""
+    made = entry.get('services', {}).get(VAULT, {})
+    return [name for name in (made.get('member'), made.get('user')) if name]
 
 
 def make(module, person, existing, password_for, before=()) -> str:

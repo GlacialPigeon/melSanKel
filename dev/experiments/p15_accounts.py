@@ -210,8 +210,14 @@ assert files('bor.example', f'{GROUP}/new.txt', 'PUT', b'x')[0] == 201 and paper
 people.save(STACKS, {**listed, 'groups': {}, 'people': [{**person, 'groups': []} for person in listed['people']]})
 mlsk('apply', '1')
 assert files('bor.example', f'{GROUP}/račun.txt')[0] == 404 and papers('bor.example') == ['own']
+for person in listed['people']:
+    person['email'] = {bor.email: 'boris@example.com', 'dan@example.com': 'daniel@example.com'}.get(person['email'], person['email'])
 people.save(STACKS, listed)
 mlsk('apply', '1')
+with opened() as environment:
+    vault = command.vault_people.Vault(environment, 'https://vault.' + catalogue.DOMAIN)
+    vault.use({'id': organization})
+    assert {item['email'] for item in vault.members()} == {ana.email, bor.email, cene.email, 'daniel@example.com'}, vault.members()
 print('OK    changed rights count everywhere', flush=True)
 
 text = mlsk('remove', '1', name='Bor Example')

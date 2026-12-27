@@ -111,23 +111,29 @@ class Vault:
     def members(self) -> list[dict]:
         return self.call('GET', f'/organizations/{self.organization}/users?includeCollections=true&includeGroups=true')['data']
 
-    def member(self, email):
-        return next((item for item in self.members() if item['email'].casefold() == email.casefold()), None)
+    def member(self, *who):
+        """By the id of the membership first: a person can change the address in the own vault, and the list can change too."""
+        members = self.members()
+        return next((item for name in who if name for item in members if name.casefold() in (item['id'].casefold(), item['email'].casefold())), None)
 
-    def give(self, person, spec) -> str:
-        """Invites a person, or changes what somebody who is there may see. Returns the state of the membership."""
-        collections, found = self.wanted(person, spec), self.member(person['email'])
+    def give(self, person, spec, known=()) -> tuple[str, str]:
+        """Invites a person, or changes what somebody who is there may see. `known`: how the membership was called the last time.
+        Returns the state and the id of the membership."""
+        collections, found = self.wanted(person, spec), self.member(*known, person['email'])
+        if found and found['status'] == INVITED and found['email'].casefold() != person['email'].casefold():
+            self.remove(found)  # the invitation went to an address that is not right any more
+            found = None
         kind = OWNER if spec['owner'] else MEMBER if not found or found['type'] == OWNER else found['type']
         if not found:
             self.call('POST', f'/organizations/{self.organization}/users/invite',
                       {'emails': [person['email']], 'type': kind, 'groups': [], 'accessSecretsManager': False, 'permissions': {}, 'collections': collections})
-            return 'invited'
-        if person['email'].casefold() != self.email.casefold():  # nobody changes the account that is signed in
+            return 'invited', (self.member(person['email']) or {}).get('id', '')
+        if found['email'].casefold() != self.email.casefold():  # nobody changes the account that is signed in
             ours = set(self._collections.values())
             others = [{key: item[key] for key in ('id', 'readOnly', 'hidePasswords', 'manage')} for item in found.get('collections') or [] if item['id'] not in ours]
             self.call('PUT', f'/organizations/{self.organization}/users/{found["id"]}', 
                       {'type': kind, 'groups': found.get('groups') or [], 'accessSecretsManager': False, 'permissions': found.get('permissions') or {}, 'collections': [*others, *collections]})
-        return 'invited' if found['status'] == INVITED else 'waits' if found['status'] == ACCEPTED else 'member'
+        return 'invited' if found['status'] == INVITED else 'waits' if found['status'] == ACCEPTED else 'member', found['id']
 
     def confirm(self, member) -> None:
         cli(['confirm', 'org-member', member['id'], '--organizationid', self.organization], self.env)

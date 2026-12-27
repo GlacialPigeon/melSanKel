@@ -127,8 +127,8 @@ def _one(vault,modules,data,state,person,wanted,existing,invited):
     if VAULT in wanted:
         try:
             spec=accounts.vault_spec(data,person)
-            with base.no_line(f'{person["name"]}: Vaultwarden'):result=vault.give(person,spec)
-            accounts.record(state,person,VAULT,user=person['email'],spec=spec);accounts.save(base.ROOT,state)
+            with base.no_line(f'{person["name"]}: Vaultwarden'):result,member=vault.give(person,spec,accounts.membership(state.get(person['id'],{})))
+            accounts.record(state,person,VAULT,user=person['email'],member=member,spec=spec);accounts.save(base.ROOT,state)
             if result=='invited':invited.append(person)
         except PROBLEMS as error:failed.append((VAULT,_reason(error)))
     return failed
@@ -146,7 +146,7 @@ def _close(vault,modules,state,person):
     known=[]
     try:
         with base.no_line('Closing the shared passwords'):
-            member=vault.member(made[VAULT]['user']) if VAULT in made else None
+            member=vault.member(*accounts.membership(state[person['id']])) if VAULT in made else None
             if member:
                 if member['status']==vault_people.CONFIRMED:known=vault.known_passwords(person,member)
                 vault.remove(member)
@@ -162,7 +162,8 @@ def _close(vault,modules,state,person):
     return []
 
 def _not_own(vault,person):
-    if vault.email.casefold()==person['email'].casefold():base.abort(f"You are signed in as {person['name']}. Another owner has to do this.")
+    member=vault.member(*accounts.membership(person))
+    if member and vault.email.casefold()==member['email'].casefold():base.abort(f"You are signed in as {person['name']}. Another owner has to do this.")
 
 def _find(entries,name,question):
     """The person of that name or address; without a name there is a menu."""
@@ -198,7 +199,7 @@ def remove(name=None):
     if _choose('Remove access','Cancel')==2:
         print('  Nothing was changed.');return
     with _opened() as (env,server):
-        vault=vault_people.Vault(env,server);_organization(vault);_not_own(vault,person)
+        vault=vault_people.Vault(env,server);_organization(vault);_not_own(vault,state[person['id']])
         # Off the list first: when something fails now, `mlsk people apply` still knows that the person has to go.
         people.save(base.ROOT,left)
         failed=_close(vault,modules,state,person)
@@ -239,11 +240,11 @@ def delete(name=None):
     _status('',f"{to['name']} has the files and documents of {person['name']}" if to else f"The files and documents of {person['name']} are deleted",'success')
 
 def confirm():
-    data=people.load(base.ROOT);_modules()
+    data,state=people.load(base.ROOT),accounts.load(base.ROOT);_modules()
     with _opened() as (env,server):
         vault=vault_people.Vault(env,server);_organization(vault)
-        with base.no_line('Looking at the invitations'):members={item['email'].casefold():item for item in vault.members()}
-        waiting=[(person,members[person['email'].casefold()]) for person in data['people'] if person['email'].casefold() in members]
+        with base.no_line('Looking at the invitations'):found=[(person,vault.member(*accounts.membership(state.get(person['id'],{})),person['email'])) for person in data['people']]
+        waiting=[item for item in found if item[1]]
         accepted=[item for item in waiting if item[1]['status']==vault_people.ACCEPTED];silent=[item for item in waiting if item[1]['status']==vault_people.INVITED]
         for person,member in accepted:
             print(f"  {person['name']} accepted the invitation.")

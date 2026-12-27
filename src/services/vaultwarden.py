@@ -26,13 +26,13 @@ def watch(root, now, Reading):
     import sqlite3
     if not (root / '_lab/accounts.json').exists():
         return []
-    mine = {(entry.get('services', {}).get(ID) or {}).get('user', '').casefold(): entry['name'] for entry in json.loads((root / '_lab/accounts.json').read_text()).values() if not entry.get('closed')}
+    mine = {(entry.get('services', {}).get(ID) or {}).get('member'): entry['name'] for entry in json.loads((root / '_lab/accounts.json').read_text()).values() if not entry.get('closed')}
     try:
         with contextlib.closing(sqlite3.connect(f'file:{root / ID}/data/db.sqlite3?mode=ro', uri=True, timeout=5)) as database:
-            rows = database.execute('SELECT users.email FROM users_organizations JOIN users ON users.uuid = users_organizations.user_uuid WHERE users_organizations.status = 1').fetchall()
+            rows = database.execute('SELECT uuid FROM users_organizations WHERE status = 1').fetchall()
     except sqlite3.Error:
         return [Reading('people', 'people', 'People', 'skipped', 'the invitations cannot be read')]
-    names = sorted(mine[email.casefold()] for email, in rows if email.casefold() in mine)
+    names = sorted(mine[member] for member, in rows if member in mine)
     if not names:
         return [Reading('people', 'people', 'People', 'ok', 'nobody waits for a confirmation')]
     return [Reading('people', 'people', 'People', 'warning', f"{', '.join(names)} accepted the invitation and {'waits' if len(names) == 1 else 'wait'} for the shared passwords.", advice='Confirm: mlsk people confirm')]

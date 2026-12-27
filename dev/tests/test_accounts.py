@@ -81,16 +81,19 @@ class Vault:
     def password_for(self, person, name, address, user, new):
         return self.entries.setdefault((person['id'], name, user), new)
 
-    def give(self, person, spec):
-        new = person['email'] not in self.people
-        self.people.setdefault(person['email'], {'id': 'm-' + person['id'], 'email': person['email'], 'status': 0})['spec'] = spec
-        return 'invited' if new else 'member'
+    def give(self, person, spec, known=()):
+        found = self.member(*known, person['email'])
+        new = not found
+        if new:
+            found = self.people[person['email']] = {'id': 'm-' + person['id'], 'email': person['email'], 'status': 0}
+        found['spec'] = spec
+        return 'invited' if new else 'member', found['id']
 
     def members(self):
         return list(self.people.values())
 
-    def member(self, email):
-        return self.people.get(email)
+    def member(self, *who):
+        return next((item for name in who for item in self.people.values() if name in (item['id'], item['email'])), None)
 
     def confirm(self, member):
         member['status'] = 2
@@ -102,7 +105,7 @@ class Vault:
         return ['Bank', 'Supplier portal']
 
     def remove(self, member):
-        del self.people[member['email']]
+        self.people = {key: item for key, item in self.people.items() if item['id'] != member['id']}
 
     def forget(self, person):
         self.log.append(('forget', person['id']))
@@ -157,7 +160,7 @@ class Create(Case):
         self.assertIn('  ✓ The accounts of Ana Example are ready\n  ✓ The accounts of Bor Žagar are ready\n', text)
         self.assertIn('Then confirm them with: mlsk people confirm', text)
         self.assertEqual(set(self.cloud.users), {'admin', 'ana.example', 'bor.zagar'}, 'the administrator with the same address is not taken over')
-        self.assertEqual(self.vault.people['ana@example.com']['spec'], {'owner': True, 'it': False, 'groups': {'accounting': 'edit'}})
+        self.assertEqual(self.vault.people['ana@example.com']['spec'], {'email': 'ana@example.com', 'owner': True, 'it': False, 'groups': {'accounting': 'edit'}})
         password = self.vault.entries['p-1', 'Nextcloud', 'ana.example']
         self.assertIn(('create', 'ana.example', password), self.cloud.log)
         self.assertNotEqual(password, self.vault.entries['p-1', 'Paperless', 'ana.example'])
@@ -271,6 +274,14 @@ class Leaving(Case):
         self.assertEqual(len(people.load(self.root)['people']), 2)
         self.assertTrue(self.cloud.users['ana.example']['active'])
 
+    def test_a_new_address_does_not_leave_the_old_membership_open(self):
+        self.save(ANA, {**BOR, 'email': 'new@example.com'})
+        self.run_it('apply', '1')
+        self.assertEqual(set(self.vault.people), {'ana@example.com', 'bor@example.com'}, 'no second membership; the address in the vault is changed by the person')
+        self.vault.people['bor@example.com']['email'] = 'other@example.com'
+        self.run_it('remove', '1', name='new@example.com')
+        self.assertEqual(set(self.vault.people), {'ana@example.com'})
+
     def test_somebody_comes_back(self):
         self.run_it('remove', '1', name='Bor Žagar')
         self.save(ANA, BOR)
@@ -289,8 +300,8 @@ class Leaving(Case):
         data = self.root / 'vaultwarden/data'
         data.mkdir(parents=True)
         with contextlib.closing(sqlite3.connect(data / 'db.sqlite3')) as database:
-            database.executescript("create table users(uuid, email); create table users_organizations(user_uuid, status); insert into users values('u','BOR@example.com'),('x','other@example.com');"
-                                   "insert into users_organizations values('u',1),('x',1);")
+            database.executescript("create table users(uuid, email); create table users_organizations(uuid, user_uuid, status); insert into users values('u','BOR@example.com'),('x','other@example.com');"
+                                   "insert into users_organizations values('m-p-2','u',1),('m','x',1);")
         reading, = plugins.get('services', 'vaultwarden').watch(self.root, 0, watch.Reading)
         self.assertEqual((reading.state, reading.detail), ('warning', 'Bor Žagar accepted the invitation and waits for the shared passwords.'))
 
@@ -356,8 +367,8 @@ class Organization(unittest.TestCase):
         self.vault.use({'id': 'o'})
 
     def test_an_invitation_with_only_the_own_and_the_shared_collections(self):
-        self.assertEqual(self.vault.give(BOR, {'owner': False, 'it': True, 'groups': {'sales': 'view'}}), 'invited')
-        method, path, body, sign_in = self.sent[-1]
+        self.assertEqual(self.vault.give(BOR, {'owner': False, 'it': True, 'groups': {'sales': 'view'}})[0], 'invited')
+        method, path, body, sign_in = next(item for item in self.sent if item[0] == 'POST')
         self.assertEqual((method, path, sign_in, body['emails'], body['type']), ('POST', '/organizations/o/users/invite', 'Bearer a.b.c', ['bor@example.com'], 2))
         self.assertEqual([(item['id'], item['readOnly'], item['manage']) for item in body['collections']], [('new1', False, False), ('c1', True, False), ('new2', False, False), ('new3', True, False)])
         self.assertEqual([value['externalId'] for _, value in self.made], ['melsankel-person-p-2', 'melsankel-it', 'melsankel-group-sales'])
@@ -365,13 +376,19 @@ class Organization(unittest.TestCase):
     def test_a_change_keeps_what_somebody_gave_by_hand(self):
         old = {'readOnly': True, 'hidePasswords': False, 'manage': False}
         self.users.append({'id': 'm', 'email': 'BOR@example.com', 'type': 0, 'status': 2, 'collections': [{'id': 'theirs', **old}, {'id': 'c1', **old}]})
-        self.assertEqual(self.vault.give(BOR, {'owner': False, 'it': False, 'groups': {}}), 'member')
+        self.assertEqual(self.vault.give(BOR, {'owner': False, 'it': False, 'groups': {}}), ('member', 'm'))
         method, path, body, _ = self.sent[-1]
         self.assertEqual((method, path, body['type'], [item['id'] for item in body['collections']]), ('PUT', '/organizations/o/users/m', 2, ['theirs', 'new1', 'c1']))
 
+    def test_an_invitation_to_a_wrong_address_is_taken_back(self):
+        self.users.append({'id': 'm', 'email': 'wrong@example.com', 'type': 2, 'status': 0, 'collections': []})
+        with patch.object(self.vault, 'remove', lambda member: self.users.clear()):
+            self.assertEqual(self.vault.give(BOR, {'owner': False, 'it': False, 'groups': {}}, ['m'])[0], 'invited')
+        self.assertEqual([item[2]['emails'] for item in self.sent if item[0] == 'POST'], [['bor@example.com']])
+
     def test_the_own_account_is_never_changed(self):
         self.users.append({'id': 'm', 'email': 'ana@example.com', 'type': 0, 'status': 2, 'collections': []})
-        self.assertEqual(self.vault.give(ANA, {'owner': True, 'it': False, 'groups': {}}), 'member')
+        self.assertEqual(self.vault.give(ANA, {'owner': True, 'it': False, 'groups': {}}), ('member', 'm'))
         self.assertEqual({item[0] for item in self.sent}, {'GET'})
 
     def test_passwords_that_somebody_knew(self):
