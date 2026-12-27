@@ -68,7 +68,7 @@ server.run(f"cat > answers.yaml <<'END'\n{ANSWERS}END")
 started = time.monotonic()
 screen = server.typed('cd melSanKel && bash install.sh --answers ~/answers.yaml', RULES)
 for _ in range(6):
-    if 'INSTALLATION COMPLETE' in screen:
+    if 'INSTALLATION COMPLETE' in screen or server.code not in (0, 255, None):
         break
     if re.search(r'sudo reboot', screen[-1500:]):
         server.reboot()
