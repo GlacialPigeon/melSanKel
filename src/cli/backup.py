@@ -46,13 +46,23 @@ class BackupHost:
     def running(self):
         found={}
         for item in app_registry.with_project(base.apps(),base.ROOT):
-            result=base.compose(item['slug'],'--profile','*','ps','--status','running','--services',capture_output=True,text=True)
-            if result.stdout.strip():found[item['slug']]=result.stdout.split()
+            try:said=base.compose(item['slug'],'--profile','*','ps','--status','running','--services',capture_output=True,text=True).stdout
+            except subprocess.CalledProcessError:said=self._containers(item['slug'],'{{.Label "com.docker.compose.service"}}')
+            if said.strip():found[item['slug']]=said.split()
         return found
+
+    def _containers(self,slug,what='{{.ID}}'):
+        """What runs of a service, without its Compose file: that of one application can be broken, and the others must not wait for it."""
+        return base.run(['docker','ps','--filter','status=running','--filter','label=com.docker.compose.project='+app_registry.project_name(slug),
+                         '--filter','label=com.docker.compose.oneoff=False','--format',what],capture_output=True,text=True).stdout
 
     def stop(self,slugs):
         with _together(slugs,'Stopping services'):
-            for slug in slugs:base.compose(slug,'--profile','*','stop','--timeout','60')
+            for slug in slugs:
+                try:base.compose(slug,'--profile','*','stop','--timeout','60')
+                except RuntimeError:
+                    left=self._containers(slug).split()
+                    if left:base.run(['docker','stop','-t','60',*left],capture_output=True,text=True)
 
     def restart(self,running,clear=True):return _restart_backup_services(running,clear)
 

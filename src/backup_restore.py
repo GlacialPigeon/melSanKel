@@ -7,6 +7,7 @@ Tailscale is not part of an archive: after a restore the device signs in again.
 """
 import plugins
 import base64
+import contextlib
 import json
 import os
 import pwd
@@ -235,13 +236,23 @@ def adopt_disks(root):
 
 
 def undo(moved):
+    """Put back what was moved aside. What cannot be put back stays aside (`_all_back`) and keeps nothing else away."""
     for target, aside in reversed(moved):
-        if target.is_dir() and not target.is_symlink():
-            shutil.rmtree(target, ignore_errors=True)
-        else:
-            target.unlink(missing_ok=True)
-        if aside is not None and (aside.exists() or aside.is_symlink()):
-            shutil.move(str(aside), str(target))
+        with contextlib.suppress(OSError):
+            if target.is_dir() and not target.is_symlink():
+                shutil.rmtree(target, ignore_errors=True)
+            else:
+                target.unlink(missing_ok=True)
+            if aside is not None and os.path.lexists(aside) and not os.path.lexists(target):
+                shutil.move(str(aside), str(target))
+
+
+def _all_back(previous):
+    """Whether nothing is left of what was moved aside; only then its folder goes."""
+    if any(path.is_symlink() or not path.is_dir() for path in previous.rglob('*')):
+        return False
+    shutil.rmtree(previous, ignore_errors=True)
+    return True
 
 
 def default_archive(folder=None):
@@ -399,9 +410,9 @@ def _replace(host, manifest, content, root, name, stamp, new_device, documents, 
     previous = root / '_lab' / ('restore-previous-' + stamp)
     _notice(host, 'info', 'Restore starting',
             f'All data is replaced with the backup {name}.\nAll services stop now, Pi-hole too. You get a message when it is done.')
-    host.stop(sorted(running, key=lambda slug: 0 if slug in _STOP_FIRST else 1))
     moved = []
     try:
+        host.stop(sorted(running, key=lambda slug: 0 if slug in _STOP_FIRST else 1))
         moved = replace_data(manifest, content, root, previous, stays)
         for slug in big:
             if slug not in without:
@@ -411,14 +422,17 @@ def _replace(host, manifest, content, root, name, stamp, new_device, documents, 
         if not host.healthy(core):
             raise RuntimeError('The restored services are not healthy.')
     except BaseException as exc:
-        host.stop(core)
+        stop_if_possible(host, core)
         undo(moved)
-        shutil.rmtree(previous, ignore_errors=True)
-        host.up(sorted(running))
+        back = 'the previous data is back in place' if _all_back(previous) else f'not all previous data is back, the rest is in {previous}'
+        known = app_registry.names(root)
+        down = app_registry.spoken(bring_back(host, sorted(running), known), known)
         _notice(host, 'critical', 'Restore failed',
-                'The data from before is back and the services run again.\nThe reason is in the terminal where the restore was started.')
+                ('The data from before is back and the services run again.' if not down and not previous.exists() else
+                 ('Not all data from before is back.' if previous.exists() else 'The data from before is back.') + (f' Not running: {down}.' if down else ''))
+                + '\nThe reason is in the terminal where the restore was started.')
         if isinstance(exc, Exception):
-            raise RuntimeError(f'The restore failed and the previous data is back in place: {exc}') from None
+            raise RuntimeError(f'The restore failed and {back}: {exc}') from None
         raise
     notes, done = [], set()
     known = app_registry.names(content)
@@ -467,6 +481,33 @@ def _replace(host, manifest, content, root, name, stamp, new_device, documents, 
             else f'The core services run again. Not running: {names}.\nThe reason is in the terminal where the restore was started.')
     finish(host, new_device)
     return failed
+
+
+def stop_if_possible(host, slugs):
+    """Before the data from before comes back. What the restore has put there can be so broken that it does not even stop."""
+    try:
+        host.stop(slugs)
+    except manager.FAILS:
+        for slug in slugs:
+            with contextlib.suppress(*manager.FAILS):
+                host.stop([slug])
+
+
+def bring_back(host, slugs, known):
+    """Start what ran before. One service that does not start keeps no other one away; returns those that do not run."""
+    try:
+        host.up(slugs)
+        return []
+    except manager.FAILS:
+        pass
+    down = []
+    for slug in slugs:
+        try:
+            host.up([slug])
+        except manager.FAILS as error:
+            status('', f'{known.get(slug, slug)} did not start: {(str(error).splitlines() or [""])[0]}', 'error')
+            down.append(slug)
+    return down
 
 
 def _missing_programs(running):
@@ -588,21 +629,28 @@ def rotate_key(host, *, create_key, confirm_word=None, run=None):
         manager.restore(source, with_temp / 'check', new_key, allow_staging=True)
     finally:
         shutil.rmtree(with_temp, ignore_errors=True)
-    for name in names:
-        if name == 'local':
-            manager.delete_local_copies(keep=archive)
-        else:
-            manager.delete_remote_copies(name, keep=archive)
-    for name in names:
-        place = backup_changes.store(name)
-        if place.exists():
-            place.clean([archive], keep_all=False)
-    backup_changes.remove_old_passwords(names)
-    if not data.get('local'):
-        for leftover in (source, Path(str(source) + '.sha256')):
-            leftover.unlink(missing_ok=True)
+    # The new backup is everywhere, so the new key counts from here on, also when a destination is gone in the middle of the rest.
     manager.atomic_text(manager.public_path(), public + '\n', 0o644)
     manager.atomic_text(manager.verified_marker(), 'verified\n', 0o644)
     history.add('backup.key', root=manager.root())
+    kept = []
+    for name in names:
+        try:
+            if name == 'local':
+                manager.delete_local_copies(keep=archive)
+            else:
+                manager.delete_remote_copies(name, keep=archive)
+            place = backup_changes.store(name)
+            if place.exists():
+                place.clean([archive], keep_all=False)
+            backup_changes.remove_old_passwords([name])
+        except manager.FAILS:
+            kept.append(rules.spoken(name))
+    if not data.get('local'):
+        for leftover in (source, Path(str(source) + '.sha256')):
+            leftover.unlink(missing_ok=True)
+    if kept:
+        status('', f"The recovery key was changed. The old backups in the {' and the '.join(kept)} could not all be deleted. The old key still opens them.", 'warning')
+        return
     status('  ✓', 'The recovery key was changed and the old backups were deleted', 'success')
     print('  Only the new key opens your backups now.')

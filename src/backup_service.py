@@ -177,7 +177,7 @@ def replace(host, manifest, content, slug, name, part, when, documents=None):
         restore_images.fetch_all(content, [slug], images, host.platform(), core=[slug])
     aside, changed = root / '_lab' / ('service-undo-' + stamp), []
     wanted = lambda child, directory: _wanted(slug, child, directory, part)
-    host.stop([slug])
+    host.stop([slug])  # when it does not stop, nothing was changed
     try:
         _move(folder, aside / 'files', wanted)
         full._put(content, {'files': selection(manifest, slug, part)}, {'archive': slug}, folder)
@@ -190,7 +190,7 @@ def replace(host, manifest, content, slug, name, part, when, documents=None):
             restore_extra.put_back(manifest, content, slug, app_registry.project_name(slug), full._put, aside / 'extra', stamp, set(), changed)
         _start(host, slug)
     except BaseException as error:
-        host.stop([slug])
+        full.stop_if_possible(host, [slug])
         _back(folder, aside, wanted, changed)
         shutil.rmtree(aside, ignore_errors=True)
         host.up([slug])
