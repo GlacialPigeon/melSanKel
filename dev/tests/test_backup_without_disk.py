@@ -29,6 +29,18 @@ WHOLE = f'The disk for the backups is not connected ({DISK}).'
 DAYS = iter(range(1, 29))
 
 
+def other_disk(folder):
+    """`Path.stat` for a folder on a disk of its own."""
+    real = Path.stat
+
+    def stat(self, **options):
+        found = real(self, **options)
+        if self != folder:
+            return found
+        return os.stat_result((*found[:2], found.st_dev + 1, *found[3:10]))
+    return stat
+
+
 class Host:
     def __init__(self):
         self.notes, self.stops, self.pushes = [], 0, []
@@ -177,6 +189,37 @@ class Backup(Case):
             host, _ = self.go()
         self.assertEqual(host.notes[-1][2].splitlines()[0], 'Not copied to the local folder: it cannot be written (Read-only file system).')
         self.assertEqual(self.record['targets'], {'local': 'FAILED', 'samba': 'VERIFIED'})
+
+    def test_a_full_disk(self):
+        """The folder has a disk of its own: only that one is full."""
+        def usage(path):
+            return SimpleNamespace(free=1 if Path(path) == self.folder else 10 ** 12)
+        with patch.object(manager.shutil, 'disk_usage', usage), patch.object(manager.Path, 'stat', other_disk(self.folder)):
+            host, screen = self.go()
+        self.assertEqual(self.record['targets'], {'local': 'FAILED', 'samba': 'VERIFIED'})
+        self.assertEqual(host.notes[-1], ('warning', 'Backup incomplete', 'Not copied to the local folder: there is not enough free space on its disk.\n'
+                                          'The copy in the Samba share is good. The next backup tries again.'))
+        self.assertEqual((self.made[-1].parent, self.left()), (self.private, []))
+        # on the same disk there is no other place, and with the local folder alone nobody else wants the backup
+        for remotes, disk in ((('samba',), Path.stat), ((), other_disk(self.folder))):
+            self.choose(*remotes)
+            with patch.object(manager.shutil, 'disk_usage', usage), patch.object(manager.Path, 'stat', disk):
+                host, _ = self.go()
+            self.assertEqual((self.failed, host.stops), ('Not enough free space for the backup on the server. Free some space or move the local backup folder.', 0))
+
+    def test_the_space_limit(self):
+        data = json.loads((self.root / '_lab/backup-settings.json').read_text())
+        data['limits']['local'] = 1000
+        (self.root / '_lab/backup-settings.json').write_text(rules.dump(data))
+        host, _ = self.go()
+        self.assertEqual(host.notes[-1][2].splitlines()[0], 'Not copied to the local folder: the space limit is reached; existing backups were kept.')
+        self.assertEqual(self.record['targets'], {'local': 'FAILED', 'samba': 'VERIFIED'})
+
+    def test_a_new_recovery_key_needs_every_place(self):
+        self.connected = False
+        with redirect_stdout(io.StringIO()), self.assertRaises(RuntimeError) as caught:
+            backup_run.run(Host(), public='age1new', retain=False, keep=True)
+        self.assertEqual((str(caught.exception), self.made, self.uploads), (WHOLE, [], []))
 
     def test_a_folder_that_was_deleted(self):
         self.folder.rmdir()

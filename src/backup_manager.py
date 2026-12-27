@@ -170,6 +170,11 @@ def remotes():
     return [name for name in selected() if name!='local']
 
 
+# What a service, a program or a destination can say. Whoever works on several of them catches these for each one, so that one that fails
+# does not take the others away.
+FAILS=(OSError,RuntimeError,ValueError,subprocess.SubprocessError)
+
+
 class LocalUnavailable(RuntimeError):
     """The local folder cannot be used now. `short` says the same after the name of the destination."""
     def __init__(self,text,short):
@@ -214,6 +219,18 @@ def place_for_archive():
     except LocalUnavailable as error:
         if not remotes():raise
         return private_staging(),error
+
+
+def no_room(directory,needed):
+    """Why the new archive does not fit into the local folder, or None. Only when there is another place for it: another destination that
+    wants it, and for a full disk a server with a disk of its own."""
+    if not remotes() or not settings().get('local'):return None
+    limit=settings().get('limits',{}).get('local',0)
+    if limit and local_usage(directory)+needed>limit:
+        return LocalUnavailable('The local space limit is reached; existing copies were kept.','the space limit is reached; existing backups were kept')
+    if shutil.disk_usage(directory).free<needed and directory.stat().st_dev!=private_staging().stat().st_dev:
+        return LocalUnavailable('There is not enough free space in the local backup folder.','there is not enough free space on its disk')
+    return None
 
 
 def waiting_archive(name):

@@ -11,11 +11,13 @@ tests provide stand-ins):
     notify(level, title, body)
     sleep(seconds)
 """
-import plugins
+import configparser
+import contextlib
 import json
 import shutil
 import subprocess
 import time
+from pathlib import Path
 
 import app_registry
 import backup_changes
@@ -26,6 +28,8 @@ import backup_sequence
 import backup_service
 import backup_session
 import backup_settings as rules
+import plugins
+import redact
 import watch_settings
 from terminal_format import Progress, blank_line, format_age, format_duration, heading, status
 from terminal_format import output as print
@@ -111,9 +115,13 @@ def preflight(host):
     if not manager.public_path().exists():
         raise RuntimeError('The recovery key is missing. Set up backups again with: mlsk backup configure')
     for name in data['remotes']:
-        getattr(manager.target(name), 'refresh', lambda root: None)(manager.root())
+        with contextlib.suppress(*manager.FAILS, configparser.Error):  # the copy itself says what is wrong with this destination
+            getattr(manager.target(name), 'refresh', lambda root: None)(manager.root())
     directory, missing = manager.place_for_archive()
     needed = manager.estimate_size(place=directory) * 1.03 + 256 * 1024 ** 2
+    full = None if missing else manager.no_room(directory, needed)
+    if full:
+        directory, missing = manager.private_staging(), full
     if shutil.disk_usage(directory).free < needed:
         if missing:
             raise RuntimeError(f"{str(missing).rstrip('.')}. This server has too little free space to make the backup without it.")
@@ -137,7 +145,7 @@ def upload_pending(names, results, errors):
                 manager.retain_remote(name, keep=archive)
                 progress.done(True, f'{rules.LABELS[name]}: the earlier backup arrived')
             results[name] = 'VERIFIED'
-        except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+        except manager.FAILS as exc:
             left[name] = archive
             results[name] = 'FAILED'
             errors[name] = str(exc)[:200]
@@ -152,6 +160,14 @@ def clean_staging(left):
         base = path.name[:-7] if path.name.endswith('.sha256') else path.name
         if base not in keep:
             path.unlink(missing_ok=True)
+
+
+def _said(exc):
+    """What went wrong, for a message. A command says it in its last line."""
+    if not isinstance(exc, subprocess.CalledProcessError):
+        return str(exc)
+    lines = [line.strip() for line in (exc.stderr if isinstance(exc.stderr, str) else '').splitlines() if line.strip()]
+    return redact.redact_secrets(lines[-1]) if lines else f'The command {Path(str(exc.cmd[0])).name} failed.'
 
 
 def _reason(name, errors):
@@ -173,13 +189,16 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
         raise RuntimeError('Services from an interrupted backup are not running. Run: sudo mlsk internal backup-recover')
     try:
         data, names, directory, missing = preflight(host)
+        if missing and public:
+            raise missing  # a new recovery key needs every destination
         session = backup_session.Session(manager.root(), directory, recipient_key=public)
         if getattr(session, 'inventory', {}).get('changes'):
             session.changes = backup_changes.Run([name for name in names if not missing or name != 'local'], session.stamp)
         limit = watch_settings.load(manager.root())['backup.downtime']
-    except (OSError, ValueError, RuntimeError) as exc:
-        write_json('backup-result.json', {**previous, 'time': time.time(), 'failed': str(exc)[:200]})
-        host.notify('critical', 'Backup failed', f'{str(exc)[:160]}\nNo service was stopped. {last_good(previous)}')
+        running = host.running()
+    except Exception as exc:  # whatever it is, the person has to know that there is no backup
+        write_json('backup-result.json', {**previous, 'time': time.time(), 'failed': _said(exc)[:200]})
+        host.notify('critical', 'Backup failed', f'{_said(exc)[:160]}\nNo service was stopped. {last_good(previous)}')
         raise
     remotes = [name for name in names if name != 'local']
     results = {name: 'PENDING' for name in names}
@@ -195,7 +214,7 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
         _failed('local', errors)
         blank_line()
 
-    estimate = backup_estimate.mark_idle(backup_estimate.estimate(session.groups, previous), host.running())
+    estimate = backup_estimate.mark_idle(backup_estimate.estimate(session.groups, previous), running)
     for line in backup_estimate.preview_lines(estimate, limit):
         print(line)
     sent = host.notify('info', 'Backup starting', notice_body(estimate))
@@ -204,7 +223,6 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
             host.sleep(NOTICE_WAIT)
             progress.clear()
 
-    running = host.running()
     manager.atomic_text(resume, json.dumps(running, indent=2) + '\n', 0o644)
     archive = None
     failure = None
@@ -259,7 +277,7 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
                     progress.done(True, f'{rules.LABELS[name]}: backup verified')
                 results[name] = 'VERIFIED'
                 last_success[name] = time.time()
-            except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+            except manager.FAILS as exc:
                 results[name] = 'FAILED'
                 errors[name] = str(exc)[:200]
                 _failed(name, errors)
@@ -298,7 +316,7 @@ def finish_changes(changes, names, results, errors, last_success, previous, reta
         try:
             if results[name] == 'VERIFIED' and retain:
                 changes.clean(name, manager.finished_archives() if name == 'local' else manager.remote_archives(name))
-        except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
+        except manager.FAILS as exc:
             changes.errors.setdefault(name, str(exc)[:200])
         if name in changes.errors and results[name] == 'VERIFIED':
             results[name] = 'FAILED'

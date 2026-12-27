@@ -78,11 +78,17 @@ def write(names, archive: str, apps: list[str]) -> None:
     """Put the note on every destination. A backup never fails because of it."""
     folder = manager.staging_directory() if 'local' in names else manager.private_staging()
     path = Path(folder) / NAME
+    failed = []
     try:
         manager.atomic_text(path, text(manager.host_facts(), manager.configured(), archive, apps), 0o600)
         manager._share_with_user(path)
         for name in names:
             if name != 'local':
-                manager.rclone('copyto', str(path), manager.remote_path(name) + '/' + NAME)
-    except (OSError, ValueError, KeyError, RuntimeError, subprocess.CalledProcessError) as error:
+                try:
+                    manager.rclone('copyto', str(path), manager.remote_path(name) + '/' + NAME)
+                except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+                    failed.append(error)
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
+        failed.append(error)
+    for error in failed:
         status('  !', f'{NAME}, the note on how to restore, was not written: {error}', 'warning')
