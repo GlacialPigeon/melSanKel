@@ -371,7 +371,7 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 - [x] G10a Izklop tunela (`mlsk access`)
 - [x] G10b Lastna aplikacija prek Cloudflare (B25)
 - [ ] G10c Zasebni dostop (B20)
-- [ ] G11a Zgodovina ljudi in dnevnik sprememb (9b)
+- [x] G11a Zgodovina ljudi in dnevnik sprememb (9b)
 - [x] G11 `mlsk handover`, obnova in odstranitev z vsem vklopljenim
 - [ ] G12 Čista namestitev na Debian VM, nato Raspberry Pi; zapis v `dev/device-tests/`
 
@@ -395,12 +395,13 @@ Odprto:
 
 ## 9b. Zgodovina ljudi in dnevnik sprememb (B27)
 
-Naslednja točka po G11, pred veliko namestitvijo. Besedila in ukaz se najprej potrdijo.
-
-- Dva ločena zapisa: zgodovina ljudi in dnevnik vseh sprememb strežnika. Vsak vnos: čas, kdo, kaj, izid.
-- Datoteki sta v obliki, ki jo prebere tudi drug program (ena vrstica JSON na vnos, z različico oblike), ker ju bo bral upravljalnik strežnikov.
-- V njiju ni gesel, ključev ali žetonov. Obnova starejše kopije ne izbriše vnosov, ki so nastali po njej.
-- Obstoječi `change_journal.py` ostane, kar je: natančen zapis sistemskih datotek za odstranitev, ne zgodovina za ljudi.
+- Dva ločena zapisa: `mlsk people history` (ljudje) in `mlsk history` (vse drugo). `src/history.py` piše, `src/history_events.py` ima vse dogodke in njihove stavke.
+- Oblika je za splet (`--json`, opis v `docs/history.md`): stalna oznaka dogodka, čas v UTC, kdo, o čem, podatki, izid in že sestavljen stavek. Upravljalnik strežnikov bo bral to.
+- Seznam ljudi in shranjene nastavitve se primerjajo tam, kjer se shranijo, zato noben način spremembe ni izpuščen. Posodobitve se zaznajo po slikah vsebnikov ob rednem pregledu, tudi če jih kdo sproži na strani What's Up Docker.
+- Vnosi ostanejo za vedno in gredo v kopijo. Obnova starejše kopije jih združi z novejšimi, nobenega ne izbriše.
+- V njiju ni gesel, ključev, žetonov in e-naslovov. Po izbrisu osebe ostane njeno ime.
+- Dnevnik sprememb se začne s koncem namestitve. Uspešne nočne kopije se ne zapisujejo. Česar kdo spremeni neposredno v Nextcloudu ali Paperlessu, ni zapisano.
+- `change_journal.py` ostane, kar je: natančen zapis sistemskih datotek za odstranitev, ne zgodovina za ljudi.
 
 ## 10. Kaj lastnik pripravi
 
