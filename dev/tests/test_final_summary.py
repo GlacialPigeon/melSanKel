@@ -59,9 +59,9 @@ OTHER PEOPLE
   To let someone else use your services:
 
   1. Invite the person in the Tailscale admin console, page Users.
-  2. Allow new Vaultwarden accounts for 15 minutes:
+  2. Add them to the list, melSanKel makes their accounts:
 
-       sudo mlsk vault signups open
+       mlsk people
 
 TELEGRAM BOT
 ────────────
@@ -119,7 +119,7 @@ class Summary(unittest.TestCase):
         _, text = self.show(outside='none')
         self.assertNotIn('Tailscale', text)
         self.assertIn('  A phone in your network reaches your services by itself. For the alerts it\n  needs ntfy.\n', text)
-        self.assertIn('  Allow new Vaultwarden accounts for 15 minutes:\n\n    sudo mlsk vault signups open\n', text)
+        self.assertIn('  Add them to the list, melSanKel makes their accounts:\n\n    mlsk people\n', text)
 
     def test_the_dns_of_a_local_domain_is_no_choice(self):
         text = self.show(provider='lan', outside='none')[1]

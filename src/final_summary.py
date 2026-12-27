@@ -177,8 +177,8 @@ def next_steps(cfg,start_page,bot):
     print('  To let someone else use your services:')
     blank_line()
     if tailscale:print('  1. Invite the person in the Tailscale admin console, page Users.')
-    print(('  2. ' if tailscale else '  ')+'Allow new Vaultwarden accounts for 15 minutes:')
-    _commands('sudo mlsk vault signups open',indent=' '*(7 if tailscale else 4))
+    print(('  2. ' if tailscale else '  ')+'Add them to the list, melSanKel makes their accounts:')
+    _commands('mlsk people',indent=' '*(7 if tailscale else 4))
     rows=[('sudo mlsk telegram bot enable','answers, for example to /status','enabled'),
           ('sudo mlsk telegram bot actions enable','stop, restart or update a service','actions'),
           ('sudo mlsk telegram bot danger enable','reboot the server, update everything','danger')]
@@ -224,7 +224,8 @@ def main():
             _status('',message,'warning')
             _commands(*commands)
         return 1
-    import telegram_bot
+    import history, release, telegram_bot
+    history.installed(root,release.VERSION)
     next_steps(cfg,next(app['url'] for app in apps if app['slug']=='homepage'),telegram_bot.settings(root))
     return 0
 
