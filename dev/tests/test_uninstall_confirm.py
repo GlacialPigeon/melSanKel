@@ -319,10 +319,10 @@ with tempfile.TemporaryDirectory() as temp:
     assert uninstall_docker.repository("registry:5000/team/app:1.2@sha256:ff") == "registry:5000/team/app"
     assert uninstall_docker.compose_repositories(projects) == {"pihole/pihole", "ghcr.io/getwud/wud"}
     answers = {
-        "ps": "mlsk-pihole\ttrue\tmlsk-pihole\tpihole/pihole:2025.1\nweb\t\t\tnginx:1\nwud-self-update\t\t\tghcr.io/getwud/wud:9.7.0\n"
+        "ps": "mlsk-pihole\ttrue\tmlsk-pihole\tpihole/pihole:2025.1\t/opt/stacks/pihole/data," + "e" * 64 + "\nweb\t\t\tnginx:1\nwud-self-update\t\t\tghcr.io/getwud/wud:9.7.0\t\n"
               "other-self-update\t\t\talpine\n",
         "image": "aaa\tpihole/pihole\tlatest\nbbb\tnginx\t1\nccc\t<none>\t<none>\nddd\tghcr.io/getwud/wud\naaa\tpihole/pihole\n",
-        "volume": "mlsk-pihole_data\tmlsk-pihole\nanonymous\t\n",
+        "volume": "mlsk-pihole_data\tmlsk-pihole\nanonymous\t\n" + "e" * 64 + "\t\n",  # the last one was made for the image of one of our containers
     }
     calls = []
     def docker(argv):
@@ -332,7 +332,7 @@ with tempfile.TemporaryDirectory() as temp:
     assert counts["available"] and counts["containers"] == 4
     assert counts["foreign_containers"] == ["web", "other-self-update"], counts
     assert counts["images"] == 4 and counts["foreign_images"] == 1, "only nginx; untagged leftovers and our repositories are ours"
-    assert counts["volumes"] == 2 and counts["our_volumes"] == 1 and counts["foreign_volumes"] == 1
+    assert counts["volumes"] == 3 and counts["our_volumes"] == 2 and counts["foreign_volumes"] == 1
     assert uninstall_docker.foreign_count(counts) == 4
     assert counts[uninstall_docker.NAMES] == [("container", ["web", "other-self-update"]), ("image", ["nginx:1"]), ("volume", ["anonymous"])], counts
     assert not uninstall_docker.inventory(projects, lambda argv: (False, ""))["available"]
@@ -344,7 +344,7 @@ with tempfile.TemporaryDirectory() as temp:
     answers["volume"] += "mlsk-web_data\tmlsk-web\n"
     counts = uninstall_docker.inventory(projects, docker, apps=[root / "web", root / "gone"])
     assert counts["foreign_containers"] == ["other-self-update"] and counts["foreign_images"] == 0, counts
-    assert counts["our_volumes"] == 1 and counts["foreign_volumes"] == 1, counts
+    assert counts["our_volumes"] == 2 and counts["foreign_volumes"] == 1, counts
     # The helper WUD leaves behind goes; a container of the same name from another image stays.
     removed = []
     def helper(argv):

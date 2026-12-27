@@ -7,7 +7,8 @@ installation itself needs a server without any container.
 A container is ours when it carries our label and belongs to one of our Compose projects, or is the helper that
 WUD creates to replace itself. An image is ours when its repository is one of the repositories in our Compose files
 (older versions of it stay on the disk after an update) or when it has no name at all (what an update leaves
-behind). A volume is ours when it belongs to one of our Compose projects.
+behind). A volume is ours when it belongs to one of our Compose projects or to one of our containers: Docker makes one
+without a name for a folder that only the image asks for.
 
 The applications the owner added are not foreign either: the preview names them in lines of their own.
 """
@@ -55,19 +56,21 @@ def inventory(projects, run, apps=()) -> dict:
     repositories = compose_repositories(projects)
     app_names = {'mlsk-' + Path(path).name for path in apps}
     app_repositories = compose_repositories(path for path in apps if (Path(path) / 'compose.yaml').is_file())
-    containers = _lines(run, 'ps', '-a', '--format',
-                        '{{.Names}}\t{{.Label "' + LABEL + '"}}\t{{.Label "com.docker.compose.project"}}\t{{.Image}}')
+    containers = _lines(run, 'ps', '-a', '--no-trunc', '--format',
+                        '{{.Names}}\t{{.Label "' + LABEL + '"}}\t{{.Label "com.docker.compose.project"}}\t{{.Image}}\t{{.Mounts}}')
     images = _lines(run, 'image', 'ls', '--format', '{{.ID}}\t{{.Repository}}\t{{.Tag}}')
     volumes = _lines(run, 'volume', 'ls', '--format', '{{.Name}}\t{{.Label "com.docker.compose.project"}}')
     if containers is None or images is None or volumes is None:
         return {'available': False, 'containers': 0, 'foreign_containers': [], 'images': 0, 'foreign_images': 0,
                 'volumes': 0, 'our_volumes': 0, 'foreign_volumes': 0}
-    foreign_containers = []
+    foreign_containers, mounted = [], {True: set(), False: set()}
     for line in containers:
-        name, managed, project, image = (line.split('\t') + ['', '', '', ''])[:4]
+        name, managed, project, image, mounts = (line.split('\t') + [''] * 5)[:5]
         ours = (managed == 'true' and project in names) or (name in HELPER_NAMES and repository(image) in repositories)
         if not ours and project not in app_names:
             foreign_containers.append(name)
+        else:
+            mounted[ours].update(mounts.split(','))
     image_ids = {}
     for line in images:
         image_id, repo, tag = (line.split('\t') + ['', ''])[:3]
@@ -75,9 +78,8 @@ def inventory(projects, run, apps=()) -> dict:
     foreign_images = [repo + (':' + tag if tag not in ('', '<none>') else '') for repo, tag in image_ids.values()
                       if repo not in repositories | app_repositories and repo != '<none>']
     volumes = [(line.split('\t') + [''])[:2] for line in volumes]
-    owners = [owner for _, owner in volumes]
-    foreign_volumes = [name for name, owner in volumes if owner not in names | app_names]
-    our_volumes = sum(1 for owner in owners if owner in names)
+    foreign_volumes = [name for name, owner in volumes if owner not in names | app_names and name not in mounted[True] | mounted[False]]
+    our_volumes = sum(1 for name, owner in volumes if owner in names or name in mounted[True])
     return {'available': True, 'containers': len(containers), 'foreign_containers': foreign_containers,
             'images': len(image_ids), 'foreign_images': len(foreign_images),
             'volumes': len(volumes), 'our_volumes': our_volumes, 'foreign_volumes': len(foreign_volumes),
