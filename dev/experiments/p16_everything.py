@@ -4,7 +4,7 @@ import re
 import subprocess
 import time
 
-from virtual_server import SECRET, WORK, Server, say
+from virtual_server import SECRET, USER, WORK, Server, say
 
 DOMAIN = 'office.home.arpa'
 ANSWERS = f'''version: 1
@@ -56,7 +56,7 @@ RULES = [
     (r'\[default: |\(Enter = ', ''),
 ]
 server = Server('first')
-subprocess.run(['scp', '-q', '-i', str(WORK / 'key'), '-P', '2222', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'LogLevel=ERROR', str(WORK / 'melsankel.bundle'), 'operator@127.0.0.1:'], check=True)
+subprocess.run(['scp', '-q', '-i', str(WORK / 'key'), '-P', '2222', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'LogLevel=ERROR', str(WORK / 'melsankel.bundle'), USER + '@127.0.0.1:'], check=True)
 
 
 def clone():
