@@ -69,19 +69,26 @@ for _ in range(40):  # only for this test: the program for Linux arrives a littl
         break
     time.sleep(5)
 Path('/tmp/client.sh').write_bytes(program)
+module.api(STACKS).change_computer(1, default_dirs='/documents')  # the test computer is not a Windows one
 documents = Path('/tmp/pc')
 documents.mkdir(exist_ok=True)
 (documents / 'one.txt').write_text('first')
 sh('docker', 'run', '-d', '--name', 'pc', '--add-host', f"{env['APP_DOMAIN']}:{address}", '-v', '/tmp/client.sh:/client.sh:ro', '-v', f'{documents}:/documents', 'debian:13', 'bash', '-c',
-   'apt-get update -qq && apt-get install -yqq procps >/dev/null; TF=1 bash /client.sh -- silent; urbackupclientctl wait-for-backend; urbackupclientctl add-backupdir -d /documents; sleep 9999')
+   'apt-get update -qq && apt-get install -yqq procps >/dev/null; TF=1 bash /client.sh -- silent; urbackupclientctl wait-for-backend; sleep 9999')
 
 
 def backed_up(after=0):
+    begin, last = time.monotonic(), None
     for _ in range(100):
         item = module.api(STACKS).computers()[0]
+        state = (item['online'], item['status'], [process.get('action') for process in item['processes']], item['ip'])
+        if state != last:
+            print(f'INFO  {time.monotonic() - begin:.0f} s:', state, flush=True)
+            last = state
         if item['lastbackup'] > after:
             return item['lastbackup']
         time.sleep(4)
+    print(sh('docker', 'exec', 'pc', 'tail', '-40', '/var/log/urbackupclient.log', check=False), sh('docker', 'exec', 'pc', 'cat', '/usr/local/var/urbackup/data/settings.cfg', check=False))
     raise RuntimeError('no backup')
 
 
