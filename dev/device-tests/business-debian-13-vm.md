@@ -6,9 +6,9 @@ Veliki preizkus iz točke 10 načrta (`dev/plan/business.md`): čista namestitev
 |---|---|
 | Datum | |
 | Sistem | Debian 13 (trixie) brez namizja, samo strežnik SSH in običajna orodja |
-| Naprava | VM v Hyper-V, External switch, 4 jedra, 8 GB stalnega pomnilnika (Dynamic Memory izklopljen), disk 100 GB, drugi disk 100 GB |
+| Naprava | VM v Hyper-V, External switch, 4 jedra, 8 GB stalnega pomnilnika (Dynamic Memory izklopljen), sistemski disk 100 GB, drugi disk 100 GB (kopije računalnikov), tretji disk 50 GB (kopije strežnika) |
 | Veja | `feat/business` |
-| Izbire, 1. krog | brez domene (samo lokalno omrežje), dostop od zunaj: ne zdaj, ntfy in Telegram, Nextcloud, Paperless in UrBackup, Verified versions, kopije v lokalno mapo in na Sambo |
+| Izbire, 1. krog | brez domene (samo lokalno omrežje), dostop od zunaj: ne zdaj, ntfy in Telegram, Nextcloud, Paperless in UrBackup, Verified versions, kopije na `/mnt/server-backup` in na Sambo |
 | Izbire, 2. krog | lastna domena v Cloudflare, dostop od zunaj prek Cloudflare, Latest versions, drugo enako |
 | **Rezultat** | |
 
@@ -21,7 +21,7 @@ V zapis in v pogovor ne sodijo gesla, žetoni, obnovitveni ključ, prava domena 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
 | A1 | Domena v Cloudflare | piše `Active` | PASS, lastnik, 27. 12. 2026 |
-| A2 | Drugi disk za kopije računalnikov: ext4, `/mnt/backup`, zapis v `/etc/fstab` | `findmnt /mnt/backup` ga pokaže | |
+| A2 | Drugi disk za kopije računalnikov (`/mnt/backup`) in tretji za kopije strežnika (`/mnt/server-backup`): ext4, zapis v `/etc/fstab` | `findmnt` pokaže oba | |
 | A3 | `bash install.sh snapshot` | posnetek je shranjen | |
 | A4 | Posnetek VM v Hyper-V (Checkpoint) | vrnitev na čist sistem brez nove namestitve | |
 
@@ -37,7 +37,7 @@ DNS v usmerjevalniku ostane, kot je, ker isti internet uporabljajo tudi drugi. S
 | B2 | Korak 5: DNS na računalniku z Windows | `nslookup vault.office.home.arpa` pokaže naslov VM | |
 | B3 | Korak 5: potrdilo na računalniku z Windows | `https://vault.office.home.arpa` se odpre brez opozorila | |
 | B4 | Korak 7: računi, Telegram | gesla so v Vaultwardnu, poskusno sporočilo pride na oba kanala | |
-| B5 | Korak 9: lokalna mapa in Samba | obe kopiji sta preverjeni | |
+| B5 | Korak 9: `/mnt/server-backup` in Samba | brez opozorila o istem disku, obe kopiji sta preverjeni | |
 | B6 | `sudo mlsk selftest` | 0 failed | |
 
 ### Osebe
@@ -68,10 +68,11 @@ Dve poskusni osebi, ena skupina. Pošta ostane na strežniku, vabila so v Mailpi
 | E1 | `sudo mlsk backup now` | obe kopiji sta preverjeni | |
 | E2 | Izbris datoteke v Nextcloudu, nato obnova samo Nextclouda s `sudo mlsk backup restore` | datoteka je spet tam, druge storitve so ostale enake | |
 | E3 | `sudo mlsk backup undo` | Nextcloud je tak kot pred obnovo | |
-| E4 | `mlsk people history` in `mlsk history` | vse od zgoraj je zapisano, z imenom tistega, ki je to naredil | |
-| E5 | `mlsk handover` | stran je razumljiva nekomu, ki strežnika ne pozna | |
-| E6 | Ponovni zagon VM | vse storitve delajo, `sudo mlsk selftest` ima 0 failed | |
-| E7 | `bash install.sh uninstall`, `bash install.sh reset`, `bash install.sh snapshot diff` | razlik ni | |
+| E4 | Tretji disk odklopljen (`sudo umount /mnt/server-backup`), nato `sudo mlsk backup now` | javi, da disk ni priklopljen, na sistemskem disku ni nič novega; ali gre kopija vseeno na Sambo, je odvisno od odločitve spodaj | |
+| E5 | `mlsk people history` in `mlsk history` | vse od zgoraj je zapisano, z imenom tistega, ki je to naredil | |
+| E6 | `mlsk handover` | stran je razumljiva nekomu, ki strežnika ne pozna | |
+| E7 | Ponovni zagon VM | vse storitve delajo, `sudo mlsk selftest` ima 0 failed | |
+| E8 | `bash install.sh uninstall`, `bash install.sh reset`, `bash install.sh snapshot diff` | razlik ni | |
 
 ## 2. krog: lastna domena in Cloudflare
 
@@ -117,3 +118,4 @@ Telefon brez WiFi, samo mobilni podatki, brez Tailscale.
 
 | # | Kaj | Popravek |
 |---|---|---|
+| 1 | Najdeno v kodi 27. 12. 2026, še pred testom: brez diska za lokalne kopije se kopija ustavi v celoti, tudi na Sambo ne pride nič. Sporočilo `Backup failed` pride. | čaka na odločitev lastnika |
