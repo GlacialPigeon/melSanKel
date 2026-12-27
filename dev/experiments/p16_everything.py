@@ -113,6 +113,8 @@ def app(name, path, user, password, method='GET', data=None, headers=()):
 
 def passwords():
     """What the owner sees in the vault: {(user, service): password}."""
+    ana.bw('logout', ok=False)
+    ana.session = None
     ana.sign_in()
     return {(item['login']['username'], item['name']): item['login']['password'] for item in json.loads(ana.bw('list', 'items')) if item.get('login') and item['name'] in ('Nextcloud', 'Paperless')}
 
@@ -163,7 +165,7 @@ def same_server():
     assert 'has no access any more' in server.typed('mlsk people remove "Bor Example"', RULES)
     assert file()[0] in (401, 503)
     screen = server.typed('sudo mlsk backup restore', RESTORE)
-    assert server.code == 0 and 'Bor Example lost access after this backup was made' in ' '.join(screen.split()) and 'has access again' in screen
+    assert server.code == 0 and 'Bor Example lost access after this backup was made' in ' '.join(screen.split()) and 'has access again' in screen and 'without these folders' not in screen
     assert file()[1] == b'first' and papers() == ['scan']
     say('OK    everything is as in the backup, and Bor is back')
     assert 'has no access any more' in server.typed('mlsk people remove "Bor Example"', RULES)
@@ -177,10 +179,12 @@ def same_server():
 def removal():
     subprocess.run('ssh ' + ' '.join(SSH) + ' "tar -C ~ -cf - melSanKel_backups" > /tmp/vm/backups.tar', shell=True, check=True)
     say('INFO  the backups: ' + subprocess.run(['du', '-h', '/tmp/vm/backups.tar'], capture_output=True, text=True).stdout.split()[0])
+    say('INFO  volumes: ' + server.run('''docker volume ls --format '{{.Name}} {{.Labels}}'; docker ps -a --no-trunc --format '{{.Names}} {{.Mounts}}' | grep -E '[0-9a-f]{64}' '''))
     screen = server.typed('cd melSanKel && bash install.sh uninstall', [(r'(?i)type the host name', 'office-server'), *RULES])
     say('INFO  left: ' + server.run('ls -la /opt/stacks 2>&1; command -v docker age restic node bw mlsk; ls /etc/systemd/system | grep -i melsankel; ls ~; true'))
     assert 'melSanKel IS REMOVED' in screen and 'This also deletes the files in Nextcloud, the documents in Paperless and the backups of the computers in UrBackup.' in ' '.join(screen.split())
     assert not server.run('ls -d /opt/stacks 2>/dev/null; true')
+    assert 'did not install' not in screen, 'there is nothing foreign on this server'
     say('OK    removed with everything')
 
 
@@ -200,7 +204,7 @@ def new_server():
         if re.search(r'sudo reboot', screen[-1500:]):
             server.reboot()
         screen = server.typed('cd melSanKel && bash install.sh restore', RESTORE)
-    assert 'RESTORE COMPLETE' in screen
+    assert 'RESTORE COMPLETE' in screen and 'is not running' not in screen and '0 failed' in screen
     assert file()[1] == b'first' and papers() == ['scan'], (file(), papers())
     assert passwords() == known
     server.typed('mlsk list', RULES)

@@ -143,3 +143,17 @@ changes.put(STACKS / '_lab/staging/nextcloud', STACKS / 'nextcloud')
 services.start('nextcloud', show_address=False)
 assert files('ana', 'Računovodstvo/račun.txt')[1] == b'second' and files('ana', 'private.bin')[1] == private
 print('OK    restored from the backup: the files of that moment, people and rights')
+
+# How long a stop takes: every backup waits for it.
+for signal in ([], ['--signal', 'SIGTERM']):
+    seconds = {}
+    for part in ('-cron', '', '-redis', '-db'):
+        begin = time.monotonic()
+        sh('docker', 'stop', *signal, '--time', '60', 'mlsk-nextcloud' + part)
+        seconds['nextcloud' + part] = round(time.monotonic() - begin, 1)
+    print('INFO  a stop takes', ' '.join(signal) or 'with the signal of the image', seconds)
+    base.compose('nextcloud', 'start', '--wait')
+begin = time.monotonic()
+base.compose('nextcloud', '--profile', '*', 'stop', '--timeout', '60')
+print(f'INFO  all together {time.monotonic() - begin:.0f} s')
+assert time.monotonic() - begin < 25, 'a backup should not wait for Nextcloud'
