@@ -311,7 +311,7 @@ def restore(host, archive_path, *, ask_key=None, confirm_word=None):
         columns([('Backup', manager.archive_time(archive.name) if manager.ARCHIVE_RE.fullmatch(archive.name) else archive.name), (' ', archive.name),
                  ('Services', name_list(sorted((known.get(slug, slug) for slug in apps), key=str.casefold)))])
         incomplete = missing.find(manifest)
-        lines = missing.notice_lines(incomplete, known)
+        lines = missing.left_lines(manifest, known) + missing.notice_lines(incomplete, known)
         if lines:
             blank_line()
         for line in lines:
@@ -458,6 +458,14 @@ def _replace(host, manifest, content, root, name, stamp, new_device, documents, 
                 host.up([slug])
             except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
                 failed[slug] = 'it did not start: ' + str(exc).splitlines()[0]
+    # What ran here and is not in the backup stopped with the others. Its folder was not touched, so it goes on.
+    here = app_registry.names(root)
+    for slug in sorted(set(running) - set(apps)):
+        if slug in here and (root / slug / 'compose.yaml').is_file():
+            try:
+                host.up([slug])
+            except manager.FAILS as exc:
+                failed[slug] = 'it did not start: ' + (str(exc).splitlines() or [''])[0]
     record_ownership(manifest, root)
     adopt_disks(root)
     shutil.rmtree(previous, ignore_errors=True)

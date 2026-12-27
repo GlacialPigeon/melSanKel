@@ -2,7 +2,8 @@
 
 Everything that can go wrong is looked at when the session is made, while all services still run: the inventory,
 the groups, the sizes and the free space. Then `write_group` copies one group at the moment the caller has stopped
-it, and `finish` closes the archive. If anything fails, `abort` removes the unfinished file.
+it, and `finish` closes the archive. If anything fails, `abort` removes the unfinished file. An application that cannot be copied is no
+such failure: it is in `left` with the reason, from the start (backup_plan) or from the moment it failed (`skip_group`).
 
     session = backup_session.Session(root, recipient_key=public)   # plans, stops nothing
     session.groups                                                 # [{name, core, slugs, roots, size}]
@@ -18,9 +19,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
-import json
 import shutil
-import stat
 from pathlib import Path
 
 import app_registry
@@ -28,32 +27,9 @@ import backup_archive
 import backup_groups
 import backup_inventory
 import backup_manager as manager
-import extras
+import backup_plan
 from backup_estimate import label, size_text
 from terminal_format import Progress
-
-
-def _user_apps(root_dir: Path) -> set[str]:
-    apps = json.loads((root_dir / '_lab/apps.json').read_text())
-    # An extra service stops on its own too, so the core is not away for it.
-    optional = {module.ID for module in extras.modules()}
-    return {entry['slug'] for entry in apps if app_registry.is_user_app(entry) or entry['slug'] in optional}
-
-
-def sizes(inventory: dict, groups: list[dict], directory) -> dict[str, int]:
-    """The bytes of regular files in each group. Reads no content, only sizes."""
-    result = {}
-    for group in groups:
-        total = 0
-        for _, path in backup_inventory.entries(inventory, directory, only=set(group['roots'])):
-            try:
-                info = path.lstat()
-            except OSError:
-                continue
-            if stat.S_ISREG(info.st_mode):
-                total += info.st_size
-        result[group['name']] = total
-    return result
 
 
 def new_stamp():
@@ -70,16 +46,13 @@ class Session:
         if self.dest.exists() or self.tmp.exists():
             raise RuntimeError('Backup filename already exists; existing data was kept.')
         self.recipient_key = recipient_key
-        self.inventory = manager.plan_inventory(self.root_dir, inspect=inspect, only=only, place=self.directory)
+        self.inventory, self.groups, self.left = backup_plan.make(self.root_dir, self.directory, only=only, inspect=inspect)
         self.only = only
         self.changes = None  # backup_changes.Run, when there are big services and destinations for them
-        self.groups = backup_groups.plan_groups(self.inventory, _user_apps(self.root_dir) if self.inventory.get('apps') else set())
         known = app_registry.names(self.root_dir)
-        self.sizes = sizes(self.inventory, self.groups, self.directory)
         for group in self.groups:
-            group['size'] = self.sizes[group['name']]
             group['names'] = [known.get(slug, slug) for slug in group['slugs']]
-        self.size = sum(self.sizes.values())
+        self.size = sum(group['size'] for group in self.groups)
         required = int(self.size * 1.03) + 256 * 1024 ** 2
         if shutil.disk_usage(self.directory).free < required:
             raise RuntimeError('Not enough free space for the backup; existing copies were kept.')
@@ -105,6 +78,16 @@ class Session:
     def group(self, name):
         return next(group for group in self.groups if group['name'] == name)
 
+    def skip_group(self, name, reason):
+        """Go on without one application. Returns False when that is not possible: it is the core, or the archive itself is broken."""
+        group = self.group(name)
+        if group['core'] or self.only or self._writer().stopped:
+            return False
+        self._writer().skip(name, group['slugs'], reason)
+        self.left.update(dict.fromkeys(group['slugs'], reason))
+        self.done.append(name)
+        return True
+
     def write_group(self, name):
         """Copy one group. The caller has stopped everything that belongs to it."""
         group = self.group(name)
@@ -115,7 +98,7 @@ class Session:
         # One group is everything there is to copy; with user applications the core is one part of it.
         what = f"{'the data' if len(self.groups) == 1 else label(group)}, {size_text(group['size'])}"
         with Progress('Copying ' + what) as progress:
-            self._writer().add_part(name, files, selected)
+            self._writer().add_part(name, files, selected, may_fail=not group['core'] and not self.only)
             progress.done(True, 'Copied ' + what)
         if self.changes:
             self.changes.finish(group['slugs'])

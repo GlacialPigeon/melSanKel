@@ -23,8 +23,8 @@ def _apps(names: list[str]) -> str:
     return text.replace('\0', ' ')
 
 
-def text(facts: dict, config: dict, archive: str, apps: list[str]) -> str:
-    """`apps` are names as the owner knows them."""
+def text(facts: dict, config: dict, archive: str, apps: list[str], older=()) -> str:
+    """`apps` are names as the owner knows them. `older`: [(name, archive)] of what only an older backup has."""
     system, network = config['system'], config['network']
     kept = 'reserved in the router' if network.get('stable_ip') == 'router' else 'static address, set on this server'
     user_id = f"{facts['username']} (user id {facts['uid']}, the first user of a new system has 1000)"
@@ -38,7 +38,8 @@ def text(facts: dict, config: dict, archive: str, apps: list[str]) -> str:
 
 Newest backup: {manager.archive_time(archive)}
                {archive}
-{_apps(apps)}
+{_apps(apps)}{''.join(f"""
+{'Not in it:' if not number else '':15}{name}, take the backup from {manager.archive_time(other)}""" for number, (name, other) in enumerate(older))}
 
 1. INSTALL THE NEW SYSTEM. THIS MUST BE THE SAME AS BEFORE:
 
@@ -74,13 +75,13 @@ Newest backup: {manager.archive_time(archive)}
 """
 
 
-def write(names, archive: str, apps: list[str]) -> None:
+def write(names, archive: str, apps: list[str], older=()) -> None:
     """Put the note on every destination. A backup never fails because of it."""
     folder = manager.staging_directory() if 'local' in names else manager.private_staging()
     path = Path(folder) / NAME
     failed = []
     try:
-        manager.atomic_text(path, text(manager.host_facts(), manager.configured(), archive, apps), 0o600)
+        manager.atomic_text(path, text(manager.host_facts(), manager.configured(), archive, apps, older), 0o600)
         manager._share_with_user(path)
         for name in names:
             if name != 'local':

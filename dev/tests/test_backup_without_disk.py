@@ -78,13 +78,13 @@ class Case(unittest.TestCase):
         self.folder.mkdir(parents=True)
         (self.root / '_lab/backup-recipient.txt').write_text('age1test\n')
         self.mount = {'target': DISK, 'source': '/dev/sdc', 'fstype': 'ext4', 'uuid': 'disk-of-the-backups'}
-        self.connected, self.uploads, self.refuse, self.made, self.big = True, [], '', [], []
+        self.connected, self.uploads, self.refuse, self.made, self.big, self.left_out = True, [], '', [], [], {}
         self.choose('samba')
         config = sample_config()
         config['system'].update(username='root', uid=os.getuid(), gid=os.getgid())
         for target, name, value in (
                 (manager, 'root', lambda: self.root), (manager, 'configured', lambda: config), (manager, 'estimate_size', lambda *a, **k: 0),
-                (manager, 'upload', self.upload), (manager, 'retain_remote', lambda *a, **k: None), (manager, 'retain_local', lambda *a, **k: None),
+                (manager, 'upload', self.upload), (manager, 'retain_remote', lambda *a, **k: set()), (manager, 'retain_local', lambda *a, **k: set()),
                 (manager, '_share_with_user', lambda path: None), (manager, 'rclone', lambda *args: None), (manager, 'remote_path', lambda name: name + ':copies'),
                 (backup_inventory, 'mount_identity', lambda path: self.mount if self.connected else {'target': '/', 'source': '/dev/sda1', 'fstype': 'ext4', 'uuid': 'system'}),
                 (backup_session, 'Session', self.session)):
@@ -111,7 +111,7 @@ class Case(unittest.TestCase):
             Path(str(path) + '.sha256').write_text(backup_run.backup_session.hashlib.sha256(b'encrypted').hexdigest() + f'  {path.name}\n')
             self.made.append(path)
             return path
-        return SimpleNamespace(groups=[{'name': 'core', 'core': True, 'slugs': ['pihole'], 'roots': [], 'size': 0}], stamp='20261101T030000Z',
+        return SimpleNamespace(left=self.left_out, groups=[{'name': 'core', 'core': True, 'slugs': ['pihole'], 'roots': [], 'size': 0}], stamp='20261101T030000Z',
                                inventory={'changes': self.big}, write_group=lambda name: None, finish=finish, abort=lambda: None)
 
     def go(self):

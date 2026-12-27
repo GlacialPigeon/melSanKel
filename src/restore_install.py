@@ -277,17 +277,24 @@ def discard() -> None:
 
 
 def unpack(archive: Path) -> None:
+    import app_registry
+    import backup_restore_missing
     from backup_restore import extract_checked
     discard()
     STAGE.mkdir(mode=0o700)
     try:
         print('  The whole backup is opened and checked first.')
         blank_line()
-        extract_checked(archive, STAGE / 'content')
+        manifest = extract_checked(archive, STAGE / 'content')
     except BaseException:
         discard()
         raise
     status('  ✓', 'The recovery key fits and the backup is complete', 'success')
+    left = backup_restore_missing.left_lines(manifest, app_registry.names(STAGE / 'content'))
+    if left:
+        blank_line()
+    for line in left:
+        print(line)
 
 
 def content() -> tuple[dict, Path]:

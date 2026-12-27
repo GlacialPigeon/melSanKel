@@ -53,7 +53,7 @@ class Session:
     def __init__(self, root_dir=None, destination=None, inspect=True, recipient_key=None, make=None):
         self.make = Session.archive or (lambda: fake_archive(manager.staging_directory()))
         self.groups = [{'name': 'core', 'core': True, 'slugs': ['autokuma', 'vaultwarden', 'pihole'], 'roots': [], 'size': 0}]
-        self.aborted = False
+        self.aborted, self.left = False, {}
 
     def write_group(self, name):
         pass
@@ -93,7 +93,7 @@ def patches(root, folder, host_cfg=None, upload=None, archive=None, local=True):
             patch.object(manager, 'estimate_size', return_value=0),
             patch.object(manager, 'local_directory', return_value=folder),
             patch.object(manager, 'upload', side_effect=upload or (lambda path, name: None)),
-            patch.object(backup_note, 'write', side_effect=lambda names, archive, apps: NOTES.append((names, archive, apps))),  # tests/test_backup_note.py
+            patch.object(backup_note, 'write', side_effect=lambda names, archive, apps, _older=(): NOTES.append((names, archive, apps))),  # tests/test_backup_note.py
             patch.object(manager, 'retain_remote'), patch.object(manager, 'retain_local'),
             patch.object(backup_session, 'Session', Session)]
 

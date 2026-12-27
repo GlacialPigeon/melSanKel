@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory(prefix='melsankel-full-') as temp:
         restored=base/'restored';backup.restore(archive,restored,key)
         for name,data in required.items():assert (restored/name).read_bytes()==data,name
         manifest=backup.verify_restored(restored)
-        assert manifest['profile']=='full' and manifest['version']==4 and manifest['host']['domain']==cfg['domain']['name']
+        assert manifest['profile']=='full' and manifest['version']==5 and manifest['host']['domain']==cfg['domain']['name']
         assert manifest['files']['nginx-proxy-manager/letsencrypt/live/cert.pem']['type']=='link'
         assert not (restored/'nginx-proxy-manager/letsencrypt/live/cert.pem').exists()
         assert backup.latest()==archive

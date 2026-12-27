@@ -67,6 +67,7 @@ with tempfile.TemporaryDirectory() as temp:
                 raise KeyboardInterrupt()
         except KeyboardInterrupt:pass
         assert not list(root.iterdir()),'Interrupted remote tests left downloaded archives behind'
+    (root/'_lab').mkdir();(root/'_lab/apps.json').write_text('[]')
     (root/'incoming').mkdir();(root/'incoming/legacy.age').write_bytes(b'x'*100)
     with patch.object(backup,'local_directory',return_value=root),patch.object(backup,'staging_directory',return_value=root),patch.object(backup,'plan_inventory',return_value={'roots':[],'apps':[],'images':{}}), \
          patch.object(backup,'settings',return_value={'local':{'path':str(root)},'limits':{'local':256*1024**2+99}}), \

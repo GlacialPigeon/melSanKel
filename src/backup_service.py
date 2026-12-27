@@ -176,6 +176,7 @@ def replace(host, manifest, content, slug, name, part, when, documents=None):
     if part != DATA:
         restore_images.fetch_all(content, [slug], images, host.platform(), core=[slug])
     aside, changed = root / '_lab' / ('service-undo-' + stamp), []
+    folder.mkdir(mode=0o700, exist_ok=True)  # gone after a restore from a backup that did not have this service
     wanted = lambda child, directory: _wanted(slug, child, directory, part)
     host.stop([slug])  # when it does not stop, nothing was changed
     try:
@@ -259,7 +260,8 @@ def restore(host, archive=None, *, ask_key=None):
         if difference:
             raise RuntimeError(full.refusal(difference, full.advice(difference)))
         if slug not in manifest['inventory'].get('apps', []) or slug not in manifest['files']:
-            raise RuntimeError(f'This backup does not hold {name}')
+            older = manager.last_with(slug)
+            raise RuntimeError(f'This backup does not hold {name}' + (f'. The backup from {manager.archive_time(older)} does' if older and older != archive.name else ''))
         blank_line()
         documents = None
         if slug in manifest['inventory'].get('changes', []):

@@ -27,6 +27,15 @@ def find(manifest: dict) -> dict[str, list[str]]:
     return {slug: sorted(paths) for slug, paths in found.items()}
 
 
+def left_lines(manifest: dict, known=None) -> list[str]:
+    """Applications that could not be copied when the backup was made (backup_plan.py)."""
+    left = manifest.get('inventory', {}).get('left_out') or {}
+    if not left:
+        return []
+    return [f'  Not in this backup: {(known or {}).get(slug, slug)}, {why}.' for slug, why in sorted(left.items())] + \
+        [f"  To bring {'it' if len(left) == 1 else 'one of them'} back, restore only it from an older backup: sudo mlsk backup restore FILE"]
+
+
 def mark_prepared(root: Path, found: dict[str, list[str]]) -> list[str]:
     """Set each app to `prepared` in the restored registry. Returns the apps that were changed."""
     changed = []

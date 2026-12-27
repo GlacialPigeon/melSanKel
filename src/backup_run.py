@@ -24,6 +24,7 @@ import backup_changes
 import backup_estimate
 import backup_manager as manager
 import backup_note
+import backup_plan
 import backup_sequence
 import backup_service
 import backup_session
@@ -73,6 +74,43 @@ def pause_estimate(previous):
     if not isinstance(seconds, (int, float)) or seconds <= 0:
         return 'unknown'
     return 'about ' + format_duration(max(60, round(seconds / 60) * 60))
+
+
+def _apps():
+    try:
+        return json.loads((manager.root() / '_lab/apps.json').read_text())
+    except (OSError, ValueError):
+        return []
+
+
+def _whole(session):
+    """A new recovery key deletes every old backup, so nothing may be missing in the new one."""
+    for slug, why in session.left.items():
+        raise RuntimeError(f'{_spoken([slug])} cannot be copied: {why}. Repair it or remove it first, a new recovery key needs a backup with everything.')
+
+
+def left_lines(left):
+    """One line for every application that is not in the backup."""
+    return [f'Not in this backup: {_spoken([slug])}, {why}.' for slug, why in sorted(left.items())]
+
+
+def still_in(left, stay):
+    """[(service, archive)] of the older backups that have what this one does not, of those that are really there."""
+    return [(slug, name) for slug in sorted(left) if (name := manager.last_with(slug)) in stay]
+
+
+def saved_line(left, kept):
+    """What the person has all the same."""
+    names, lines = dict(kept), ['Everything else is saved.']
+    if len(names) == 1:
+        [(slug, name)] = kept
+        lines.append(f'The backup from {manager.archive_time(name)} still has {_spoken([slug])} and is kept.')
+    elif names:
+        lines.append('The backups that still have them are kept: ' + ', '.join(f'{_spoken([slug])} {manager.archive_time(name)}' for slug, name in kept) + '.')
+    never = [slug for slug in sorted(left) if slug not in names]
+    if never:
+        lines.append(f'There is no backup with {_spoken(never)}.')
+    return ' '.join(lines)
 
 
 def _known():
@@ -185,13 +223,16 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
     previous = previous_result()
     last_success = dict(previous.get('last_success', {}))
     resume = resume_path()
-    if resume.exists() and host.restart(json.loads(resume.read_text())):
-        raise RuntimeError('Services from an interrupted backup are not running. Run: sudo mlsk internal backup-recover')
     try:
+        still = host.restart(json.loads(resume.read_text())) if resume.exists() else []
+        if set(still) - backup_plan.optional(_apps()):
+            raise RuntimeError('Services from an interrupted backup are not running. Run: sudo mlsk internal backup-recover')
         data, names, directory, missing = preflight(host)
         if missing and public:
             raise missing  # a new recovery key needs every destination
         session = backup_session.Session(manager.root(), directory, recipient_key=public)
+        if public:
+            _whole(session)
         if getattr(session, 'inventory', {}).get('changes'):
             session.changes = backup_changes.Run([name for name in names if not missing or name != 'local'], session.stamp)
         limit = watch_settings.load(manager.root())['backup.downtime']
@@ -212,6 +253,9 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
     if missing:
         results['local'], errors['local'] = 'FAILED', missing.short
         _failed('local', errors)
+    for line in left_lines(session.left):
+        status('!', line, 'warning')
+    if missing or session.left:
         blank_line()
 
     estimate = backup_estimate.mark_idle(backup_estimate.estimate(session.groups, previous), running)
@@ -229,10 +273,13 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
     groups = []
     down = {}
     restart_failures = []
+    told = set(session.left)
     started = time.monotonic()
     try:
         host.maintenance(True)
-        groups = backup_sequence.copy_groups(host, session, running, down, first=_STOP_FIRST)
+        groups = backup_sequence.copy_groups(host, session, running, down, first=_STOP_FIRST, lost=restart_failures)
+        if public:
+            _whole(session)
         archive = session.finish(groups)
         manager.verify_checksum(archive)
     except backup_sequence.SequenceStopped as exc:
@@ -247,7 +294,9 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
     finally:
         if down:
             restart_failures = sorted({*restart_failures, *host.restart(down)})
-        elif not restart_failures:
+        elif restart_failures:
+            manager.atomic_text(resume, json.dumps({slug: running[slug] for slug in restart_failures if slug in running}, indent=2) + '\n', 0o644)
+        else:
             host.restart({})  # nothing is stopped: this only removes the resume file
         try:
             host.maintenance(False)
@@ -257,10 +306,14 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
     size = archive.stat().st_size if archive else 0
 
     if archive is not None:
+        for line in left_lines({slug: why for slug, why in session.left.items() if slug not in told}):
+            status('!', line, 'warning')
+        stay = set()
+        manager.note_holds(archive, [slug for group in session.groups for slug in group['slugs'] if slug not in session.left], session.left)
         if 'local' in names and not missing:
             try:
                 if retain:
-                    manager.retain_local(keep=archive)
+                    stay |= set(manager.retain_local(keep=archive))
                 results['local'] = 'VERIFIED'
                 last_success['local'] = time.time()
                 status('', f"{rules.LABELS['local']}: backup verified", 'success')
@@ -273,7 +326,7 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
                 with Progress(f'Copying to the {rules.spoken(name)}') as progress:
                     manager.upload(archive, name)
                     if retain:
-                        manager.retain_remote(name, keep=archive)
+                        stay |= set(manager.retain_remote(name, keep=archive))
                     progress.done(True, f'{rules.LABELS[name]}: backup verified')
                 results[name] = 'VERIFIED'
                 last_success[name] = time.time()
@@ -286,7 +339,8 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
         known = _known()
         backup_service.forget_undo()
         backup_note.write([name for name in names if results[name] == 'VERIFIED'], archive.name,
-                          [known.get(slug, slug) for group in session.groups for slug in group['slugs']])
+                          [known.get(slug, slug) for group in session.groups for slug in group['slugs'] if slug not in session.left],
+                          [(_spoken([slug]), name) for slug, name in still_in(session.left, stay)])
         left = {name: archive.name for name in remotes if results[name] != 'VERIFIED' and name not in getattr(getattr(session, 'changes', None), 'errors', {})}
         manager.save_pending(left)
         if not keep:
@@ -299,6 +353,10 @@ def run(host, *, reason='manual', public=None, retain=True, keep=False):
     record = {'time': time.time(), 'targets': results, 'errors': errors, 'archive': archive.name if archive else '',
               'size': size, 'duration_s': round(time.monotonic() - started), 'stopped_s': paused_for, 'groups': groups,
               'restart_failures': restart_failures, 'last_success': last_success, 'reason': reason}
+    if archive and session.left:
+        record['left_out'], record['kept'] = dict(session.left), still_in(session.left, stay)
+        blank_line()
+        print('  ' + saved_line(record['left_out'], record['kept']))
     write_json('backup-result.json', record)
     report(host, previous, record, data, failure)
     if failure is not None:
@@ -341,12 +399,15 @@ def report(host, previous, record, data, failure):
             reasons = [_reason(name, record['errors']) for name in bad]
         host.notify('critical', 'Backup failed', '\n'.join([*(reason[:160] for reason in reasons), last]))
         return
+    left = left_lines(record['left_out']) + [saved_line(record['left_out'], record['kept'])] if record.get('left_out') else []
     if bad:
         missing = [f"Not copied to the {rules.spoken(name)}: {(record['errors'].get(name) or 'unknown reason').removeprefix(rules.LABELS[name] + ': ').rstrip('.')}." for name in bad]
         there = ' and '.join('the ' + rules.spoken(name) for name in good)
-        host.notify('warning', 'Backup incomplete', '\n'.join([*missing, f'The copy in {there} is good. The next backup tries again.']))
+        host.notify('warning', 'Backup incomplete', '\n'.join([*missing, *left, f'The copy in {there} is good. The next backup tries again.']))
+    elif left:
+        host.notify('warning', 'Backup incomplete', '\n'.join(left))
     else:
-        was_bad = bool(previous) and (previous.get('failed') or any(state != 'VERIFIED' for state in previous.get('targets', {}).values()))
+        was_bad = bool(previous) and (previous.get('failed') or previous.get('left_out') or any(state != 'VERIFIED' for state in previous.get('targets', {}).values()))
         body = f"{backup_estimate.size_text(record['size'])}, took {format_duration(record['duration_s'])}.\n{rules.sentence(data['schedule'])}."
         host.notify('recovery' if was_bad else 'info', 'Backup finished', body)
     try:

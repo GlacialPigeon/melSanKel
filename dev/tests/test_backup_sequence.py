@@ -76,7 +76,14 @@ class FakeSession:
     def __init__(self, host, groups=GROUPS, fail_in=None, interrupt_in=None, directory=None):
         self.host, self.groups, self.fail_in, self.interrupt_in = host, [dict(g) for g in groups], fail_in, interrupt_in
         self.written, self.aborted, self.finished, self.directory = [], False, None, directory
-        self.during = {}
+        self.during, self.left = {}, {}
+
+    def skip_group(self, name, reason):
+        group = next(g for g in self.groups if g['name'] == name)
+        if group.get('core'):
+            return False
+        self.left.update(dict.fromkeys(group['slugs'], reason))
+        return True
 
     def write_group(self, name):
         group = next(g for g in self.groups if g['name'] == name)
@@ -123,23 +130,43 @@ class Copy(unittest.TestCase):
         stops = [i for i, call in enumerate(host.log) if call == ('stop', 'video')]
         self.assertTrue(starts and stops and starts[0] < stops[0])
 
-    def test_an_app_that_does_not_return_stops_the_sequence(self):
-        host, down = FakeHost(stuck=['video']), {}
+    def test_a_core_that_does_not_return_stops_the_sequence(self):
+        host, down = FakeHost(stuck=['pihole']), {}
         session = FakeSession(host)
         with self.assertRaises(backup_sequence.SequenceStopped) as caught:
             backup_sequence.copy_groups(host, session, dict(APPS), down)
-        self.assertEqual(caught.exception.group, 'app:video')
-        self.assertEqual(caught.exception.slugs, ['video'])
+        self.assertEqual((caught.exception.group, caught.exception.slugs), ('core', ['pihole']))
         self.assertIn('backup-recover', str(caught.exception))
-        self.assertNotIn(('stop', 'wiki'), host.log, 'the later app is never touched')
-        self.assertNotIn('app:wiki', session.written)
+        self.assertEqual(session.written, ['core'], 'no app is touched')
         self.assertEqual(down, {}, 'the failure was reported, the caller does not try again')
 
-    def test_an_error_while_copying_leaves_the_group_listed_as_down(self):
+    def test_an_app_that_does_not_return_is_copied_and_the_rest_goes_on(self):
+        host, down, lost = FakeHost(stuck=['blog']), {}, []
+        session = FakeSession(host)
+        done = backup_sequence.copy_groups(host, session, dict(APPS), down, lost=lost)
+        self.assertEqual([group['name'] for group in done], ['core', 'app:blog', 'app:video', 'app:wiki'])
+        self.assertEqual((lost, down, session.left), (['blog'], {}, {}))
+
+    def test_after_two_of_them_the_others_are_not_stopped_any_more(self):
+        host, lost = FakeHost(stuck=['blog', 'video']), []
+        session = FakeSession(host)
+        done = backup_sequence.copy_groups(host, session, dict(APPS), {}, lost=lost)
+        self.assertEqual([group['name'] for group in done], ['core', 'app:blog', 'app:video'])
+        self.assertEqual((lost, session.left), (['blog', 'video'], {'wiki': 'other applications did not start again after their copy'}))
+        self.assertNotIn(('stop', 'wiki'), host.log)
+
+    def test_an_app_that_cannot_be_copied_runs_again_and_the_rest_goes_on(self):
+        host, down = FakeHost(), {}
+        session = FakeSession(host, fail_in='app:blog')
+        done = backup_sequence.copy_groups(host, session, dict(APPS), down)
+        self.assertEqual([group['name'] for group in done], ['core', 'app:video', 'app:wiki'])
+        self.assertEqual((session.left, down, set(host.stopped)), ({'blog': 'app:blog changed while it was copied'}, {}, set()))
+
+    def test_an_error_while_copying_the_core_leaves_it_listed_as_down(self):
         host, down = FakeHost(), {}
         with self.assertRaises(RuntimeError):
-            backup_sequence.copy_groups(host, FakeSession(host, fail_in='app:blog'), dict(APPS), down)
-        self.assertEqual(set(down), {'blog'})
+            backup_sequence.copy_groups(host, FakeSession(host, fail_in='core'), dict(APPS), down)
+        self.assertEqual(set(down), {'autokuma', 'pihole', 'ntfy'})
 
     def test_interrupt_leaves_the_group_listed_as_down(self):
         host, down = FakeHost(), {}
@@ -233,24 +260,32 @@ class WholeRun(unittest.TestCase):
         self.assertIn('video about 1 h', host.notes[0][2])
         self.assertIn('video about 1 min', host2.notes[0][2])
 
-    def test_an_app_that_does_not_return_is_critical_and_the_archive_is_thrown_away(self):
-        host = FakeHost(stuck=['video'])
+    def test_a_core_that_does_not_return_is_critical_and_the_archive_is_thrown_away(self):
+        host = FakeHost(stuck=['pihole'])
         with self.assertRaises(RuntimeError) as caught:
             self.go(host)
-        self.assertIn('video', str(caught.exception))
+        self.assertIn('pihole', str(caught.exception))
         titles = [(level, title) for level, title, _ in host.notes]
         self.assertIn(('critical', 'Services did not start'), titles)
         self.assertIn(('critical', 'Backup failed'), titles)
         saved = json.loads((self.root / '_lab/backup-result.json').read_text())
-        self.assertEqual(saved['restart_failures'], ['video'])
-        self.assertEqual(set(saved['targets'].values()), {'FAILED'})
-        self.assertEqual(saved['archive'], '')
-        self.assertNotIn(('stop', 'wiki'), host.log)
+        self.assertEqual((saved['restart_failures'], set(saved['targets'].values()), saved['archive']), (['pihole'], {'FAILED'}, ''))
+        self.assertNotIn(('stop', 'blog'), host.log)
         self.assertTrue((self.root / '_lab/backup-resume.json').exists(), 'the recovery command still knows what to start')
         self.assertFalse(any(call[0] == 'push' for call in host.log))
 
+    def test_an_app_that_does_not_return_is_critical_and_the_backup_is_good(self):
+        host = FakeHost(stuck=['video'])
+        with self.assertRaises(RuntimeError) as caught:
+            self.go(host)
+        self.assertIn('video', str(caught.exception))
+        self.assertEqual([(level, title) for level, title, _ in host.notes], [('info', 'Backup starting'), ('critical', 'Services did not start'), ('info', 'Backup finished')])
+        saved = json.loads((self.root / '_lab/backup-result.json').read_text())
+        self.assertEqual((saved['restart_failures'], set(saved['targets'].values())), (['video'], {'VERIFIED'}))
+        self.assertEqual(list(json.loads((self.root / '_lab/backup-resume.json').read_text())), ['video'], 'only that one is left to start')
+
     def test_the_failed_run_throws_the_unfinished_archive_away(self):
-        host = FakeHost(stuck=['blog'])
+        host = FakeHost(stuck=['pihole'])
         holder = []
 
         def factory(*a, **k):
@@ -270,10 +305,10 @@ class WholeRun(unittest.TestCase):
         self.assertEqual(host.log[-1], ('maintenance', False))
         self.assertFalse((self.root / '_lab/backup-resume.json').exists())
 
-    def test_an_error_while_copying_an_app_starts_it_again_and_reports(self):
+    def test_an_error_while_copying_the_core_starts_it_again_and_reports(self):
         host = FakeHost()
         with self.assertRaises(RuntimeError) as caught:
-            self.go(host, fail_in='app:blog')
+            self.go(host, fail_in='core')
         self.assertIn('Data changed', str(caught.exception))
         self.assertFalse(host.stopped)
         self.assertNotIn(('stop', 'video'), host.log)

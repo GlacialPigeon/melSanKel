@@ -173,6 +173,7 @@ def remotes():
 # What a service, a program or a destination can say. Whoever works on several of them catches these for each one, so that one that fails
 # does not take the others away.
 FAILS=(OSError,RuntimeError,ValueError,subprocess.SubprocessError)
+HOLDS='backup-holds.json'
 
 
 class LocalUnavailable(RuntimeError):
@@ -434,13 +435,42 @@ def valid_local_archives(directory=None):
     return valid
 
 
+# --- the last backup with an application that cannot be copied now ------------------------------------------------------
+
+def _holds():
+    """{'last': {service: the newest archive that has it}, 'left': [services that are not in the newest archive]}"""
+    try:
+        data=json.loads((root()/'_lab'/HOLDS).read_text())
+        return {'last':dict(data['last']),'left':list(data['left'])}
+    except (OSError,ValueError,KeyError,TypeError):return {'last':{},'left':[]}
+
+
+def note_holds(archive,has,left):
+    """After every archive, before the old ones are cleaned up."""
+    last=_holds()['last']
+    last={**{slug:last[slug] for slug in left if slug in last},**dict.fromkeys(has,Path(archive).name)}
+    atomic_text(root()/'_lab'/HOLDS,json.dumps({'last':last,'left':sorted(left)},indent=2)+'\n',0o644)
+
+
+def last_with(slug):
+    """The newest archive that has a service, or None."""
+    return _holds()['last'].get(slug)
+
+
+def _kept_for_apps():
+    data=_holds()
+    return {data['last'][slug] for slug in data['left'] if slug in data['last']}
+
+
 def retain_local(count=None,*,keep=None):
+    """Deletes the old copies. Returns the names of those that stay, as retain_remote does."""
     count=count or settings().get('retain',{}).get('local',7)
     valid=valid_local_archives()
-    retained=_retained_names([p.name for p in valid],count,Path(keep).name if keep else None)
+    retained=_retained_names([p.name for p in valid],count,Path(keep).name if keep else None)|{p.name for p in valid if p.name in _kept_for_apps()}
     for old in valid:
         if old.name not in retained:
             old.unlink();Path(str(old)+'.sha256').unlink(missing_ok=True)
+    return retained
 
 
 def remote_archives(name):
@@ -460,11 +490,12 @@ def retain_remote(name,count=None,*,keep=None):
     count=count or settings().get('retain',{}).get(name,30)
     remote=remote_path(name)
     valid=remote_archives(name)
-    retained=_retained_names(valid,count,Path(keep).name if keep else None)
+    retained=_retained_names(valid,count,Path(keep).name if keep else None)|(_kept_for_apps()&set(valid))
     for archive in valid:
         if archive in retained:continue
         rclone('deletefile',remote+'/'+archive)
         rclone('deletefile',remote+'/'+archive+'.sha256')
+    return retained
 
 
 def delete_changes(name):
@@ -549,22 +580,15 @@ def check_destinations():
 
 # --- The archive --------------------------------------------------------------------------------
 
-def plan_inventory(root_dir, inspect=True, only=None, place=None):
+def plan_inventory(root_dir, inspect=True, only=None, place=None, left=None):
     """What a full backup holds, from the registry and Docker: roots, images, applications. Stops and writes nothing.
-    `place`: the folder where the archive is made."""
+    `place`: the folder where the archive is made. `left`: {application: why} of those that cannot be copied (backup_plan)."""
     root_dir=Path(root_dir)
-    apps=[entry for entry in json.loads((root_dir/'_lab/apps.json').read_text()) if only in (None,entry['slug'])]
+    apps=[entry for entry in json.loads((root_dir/'_lab/apps.json').read_text()) if only in (None,entry['slug']) and entry['slug'] not in (left or {})]
     import backup_changes
     big=[] if only else backup_changes.services([entry['slug'] for entry in apps])  # the copy of one service holds all of it
     if big:backup_changes.ensure_password(root_dir/'_lab')
-    return backup_inventory.plan(root_dir,apps,configured(),load_config_path(),place or staging_directory(),inspect=inspect,changes=big)
-
-
-def file_plan(root_dir, inspect=True, place=None):
-    place=place or staging_directory()
-    inventory=plan_inventory(root_dir,inspect=inspect,place=place)
-    selected_files=list(backup_inventory.entries(inventory,place))
-    return inventory,selected_files
+    return backup_inventory.plan(root_dir,apps,configured(),load_config_path(),place or staging_directory(),inspect=inspect,changes=big,left=left)
 
 
 def load_config_path():
@@ -587,13 +611,9 @@ def host_facts(cfg=None):
 
 def estimate_size(root_dir=None, place=None):
     """The size of the data to back up, counted before any service is stopped."""
-    root_dir=Path(root_dir) if root_dir else root()
-    total=0
-    for _,path in file_plan(root_dir,place=place)[1]:  # with Docker: named volumes and resolved paths are known only there
-        try:
-            if path.is_file() and not path.is_symlink():total+=path.stat().st_size
-        except OSError:pass
-    return total
+    import backup_plan
+    # With Docker: named volumes and resolved paths are known only there.
+    return sum(group['size'] for group in backup_plan.make(root_dir or root(),place or staging_directory()).groups)
 
 
 def archive(root_dir=None,destination=None,inspect=True,recipient_key=None):

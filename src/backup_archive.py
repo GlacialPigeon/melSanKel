@@ -11,8 +11,9 @@ from pathlib import Path, PurePosixPath
 
 MANIFEST = 'melsankel-manifest.json'
 PART = 'melsankel-part-{}.json'  # the files of one part come right after this list of them
+SKIP = 'melsankel-skip-{}.json'  # after a part that could not be copied: whatever is there of it does not count
 END = 'melsankel-end.json'  # the last member: without it the archive is not complete
-VERSION = 4  # 4: the archive is written in parts (core, then one per application); no compatibility with 3 (18.2)
+VERSION = 5  # 5: a part can be skipped; 4: the archive is written in parts (core, then one per application); no compatibility (18.2)
 HOST_FIELDS = ('os_id', 'os_version', 'domain', 'username', 'uid', 'lan_ip', 'architecture')
 
 
@@ -100,15 +101,18 @@ class Writer:
     The header lists the parts that are planned. Each part is written as the list of its files followed by the files,
     so a reader knows every file before it meets it. `finish` writes the end marker: an archive without it is never
     accepted. Nothing is ever appended to a finished file; an interrupted writer removes what it made.
+
+    A part with `may_fail` leaves the archive usable when its data cannot be read: `skip` then says that it is not there.
     """
 
     def __init__(self, destination, recipient, header):
         header = {key: value for key, value in header.items() if key not in ('files', 'groups')}
         validate_manifest({**header, 'files': {}})
         self.destination, self.header = destination, header
+        self.counts = header  # what a reader will see: without the skipped parts
         self.parts = [part['name'] for part in header['parts']]
         self.roots = dict(validate_parts(header['parts'], header['inventory']['roots']))
-        self.written, self.files, self.stopped, self.tar = [], {}, False, None
+        self.written, self.files, self.stopped, self.tar, self.listed = [], {}, False, None, None
         self.process = subprocess.Popen(['age', '-r', recipient, '-o', str(destination)], stdin=subprocess.PIPE, stderr=subprocess.PIPE)
         try:
             self.tar = tarfile.open(fileobj=self.process.stdin, mode='w|gz')
@@ -117,7 +121,7 @@ class Writer:
             self.abort()
             raise
 
-    def add_part(self, name, files, selected):
+    def add_part(self, name, files, selected, may_fail=False):
         """Write the part `name`: `files` is {archive name: metadata}, `selected` the [(archive name, path)] to copy."""
         if self.stopped:
             raise RuntimeError('The backup writer was stopped.')
@@ -130,10 +134,33 @@ class Writer:
             for archive in files:
                 if not any(archive == root or archive.startswith(root + '/') for root in roots):
                     raise RuntimeError('Backup entry is outside its part: ' + archive)
-            validate_manifest({**self.header, 'files': {**self.files, **files}})
-            self.tar.addfile(*_member(PART.format(len(self.written)), {'name': name, 'files': files}))
+            validate_manifest({**self.counts, 'files': {**self.files, **files}})
+            self._list(name, files)
             _copy(self.tar, files, selected)
             self.files.update(files)
+            self.written.append(name)
+        except BaseException as error:
+            if not may_fail or not isinstance(error, (OSError, RuntimeError, ValueError)) or self.process.poll() is not None:
+                self.abort()
+            raise
+
+    def _list(self, name, files):
+        self.tar.addfile(*_member(PART.format(len(self.written)), {'name': name, 'files': files}))
+        self.listed = name
+
+    def skip(self, name, apps, reason):
+        """The part `name` is not in this archive. `apps`: the services that belong to it."""
+        if self.stopped:
+            raise RuntimeError('The backup writer was stopped.')
+        try:
+            if len(self.written) >= len(self.parts) or name != self.parts[len(self.written)]:
+                raise RuntimeError('Backup parts must be written in the planned order')
+            if self.listed != name:
+                self._list(name, {})
+            marker = {'name': name, 'apps': list(apps), 'reason': str(reason)}
+            self.counts = _without(self.counts, {name: marker})
+            validate_manifest({**self.counts, 'files': self.files})  # nothing that is written already may lead into it
+            self.tar.addfile(*_member(SKIP.format(len(self.written)), marker))
             self.written.append(name)
         except BaseException:
             self.abort()
@@ -152,7 +179,7 @@ class Writer:
             if self.process.wait() != 0:
                 raise RuntimeError('Backup encryption failed')
             self.process.stderr.close()
-            return {**self.header, 'files': self.files, 'groups': list(groups)}
+            return {**self.counts, 'files': self.files, 'groups': list(groups)}
         except BaseException:
             self.abort()
             raise
@@ -176,6 +203,25 @@ class Writer:
         Path(self.destination).unlink(missing_ok=True)
 
 
+class _Whole:
+    """A file that always gives as much as was asked for. When the disk fails in the middle, zeros follow: the archive stays readable for
+    the other parts, and `problem` says why this file does not count."""
+
+    def __init__(self, stream, name):
+        self.stream, self.name, self.problem = stream, name, None
+
+    def read(self, size):
+        data = b''
+        if not self.problem:
+            try:
+                data = self.stream.read(size)
+            except OSError as error:
+                self.problem = error
+            if len(data) < size and not self.problem:
+                self.problem = RuntimeError('Data changed during backup: ' + self.name)
+        return data + bytes(size - len(data))
+
+
 def _copy(archive, files, selected):
     """The files of one part, with the checks that nothing changed while they were copied."""
     for name, path in selected:
@@ -193,7 +239,10 @@ def _copy(archive, files, selected):
             before = path.stat()
             info.size = meta['size']
             with path.open('rb') as stream:
-                archive.addfile(info, stream)
+                whole = _Whole(stream, name)
+                archive.addfile(info, whole)
+            if whole.problem:
+                raise whole.problem
             after = path.stat()
             if (before.st_ino, before.st_size, before.st_mtime_ns) != (after.st_ino, after.st_size, after.st_mtime_ns):
                 raise RuntimeError('Data changed during backup: ' + name)
@@ -217,6 +266,19 @@ def write(destination, recipient, manifest, selected):
     writer.finish()
 
 
+def _without(header, skipped):
+    """The header as if the skipped parts had never been planned. {part: its marker}"""
+    gone = {root for part in header['parts'] if part['name'] in skipped for root in part['roots']}
+    apps = {slug: marker['reason'] for marker in skipped.values() for slug in marker['apps']}
+    inventory = {**header['inventory'], 'roots': [root for root in header['inventory']['roots'] if root['archive'] not in gone],
+                 'apps': [slug for slug in header['inventory'].get('apps', []) if slug not in apps],
+                 'images': {name: image for name, image in (header['inventory'].get('images') or {}).items() if name.split('/')[0] not in apps},
+                 'left_out': {**(header['inventory'].get('left_out') or {}), **apps}}
+    if 'changes' in inventory:
+        inventory['changes'] = [slug for slug in inventory['changes'] if slug not in apps]
+    return {**header, 'inventory': inventory, 'parts': [part for part in header['parts'] if part['name'] not in skipped]}
+
+
 def _read_json(tar, entry, available, what):
     if not entry.isfile() or entry.size > available:
         raise RuntimeError('Invalid ' + what)
@@ -234,6 +296,7 @@ def extract(archive, destination, key):
 
     The archive is read once, in order: the header, then for every part its file list and its files, then the end
     marker. A file that no list has named yet, a file listed twice and anything after the end marker is refused.
+    A part with the mark that it was skipped is taken out again, and the manifest does not name it any more.
     """
     process = subprocess.Popen(['age', '-d', '-i', '-', str(archive)], stdin=subprocess.PIPE,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -241,6 +304,7 @@ def extract(archive, destination, key):
     try:
         destination.mkdir(mode=0o700, parents=True)
         seen = set(); header = None; files = {}; planned = []; finished = None
+        part = {}; damaged = ''; skipped = {}; ignored = set()
         available = shutil.disk_usage(destination).free - 256 * 1024**2
         total = 0
         with tarfile.open(fileobj=process.stdout, mode='r|gz') as tar:
@@ -261,6 +325,22 @@ def extract(archive, destination, key):
                     continue
                 if header is None:
                     raise RuntimeError('Unlisted backup entry')
+                if written and entry.name == SKIP.format(written - 1) and part['name'] not in skipped:
+                    marker = _read_json(tar, entry, available, 'backup part')
+                    if marker.get('name') != part['name'] or part['name'] == 'core' or not isinstance(marker.get('reason'), str) \
+                            or not isinstance(marker.get('apps'), list) or not set(marker['apps']) <= set(header['inventory'].get('apps', [])):
+                        raise RuntimeError('Invalid backup part')
+                    skipped[part['name']], damaged = marker, ''
+                    ignored |= seen & set(part['files'])
+                    for name in part['files']:
+                        del files[name]
+                    for root in planned[written - 1][1]:
+                        shutil.rmtree(destination / root, ignore_errors=True)
+                        if (destination / root).is_file():
+                            (destination / root).unlink()
+                    continue
+                if damaged and entry.name in (PART.format(written), END):
+                    raise RuntimeError('Restored checksum mismatch: ' + damaged)
                 if entry.name == PART.format(written) and written < len(planned):
                     part = _read_json(tar, entry, available, 'backup part')
                     if part.get('name') != planned[written][0] or not isinstance(part.get('files'), dict) or set(part['files']) & set(files):
@@ -303,16 +383,17 @@ def extract(archive, destination, key):
                         for data in iter(lambda: source.read(1024 * 1024), b''):
                             out.write(data); digest.update(data)
                     if digest.hexdigest() != meta['sha256']:
-                        raise RuntimeError('Restored checksum mismatch: ' + entry.name)
+                        damaged = damaged or entry.name  # an error, unless the part is marked as skipped
         while process.stdout.read(1024 * 1024):
             pass
         process.stderr.read()
         if process.wait() != 0:
             raise RuntimeError('Decryption failed; check the recovery key and archive')
-        members = set(files) | {MANIFEST, END} | {PART.format(index) for index in range(len(planned))}
+        members = set(files) | ignored | {MANIFEST, END} | {PART.format(index) for index in range(len(planned))} | \
+            {SKIP.format(index) for index, (name, _) in enumerate(planned) if name in skipped}
         if header is None or finished is None or seen != members:
             raise RuntimeError('Incomplete full backup')
-        manifest = {**header, 'files': files, 'groups': finished.get('groups', [])}
+        manifest = {**(_without(header, skipped) if skipped else header), 'files': files, 'groups': finished.get('groups', [])}
         (destination / MANIFEST).write_text(json.dumps(manifest)); (destination / MANIFEST).chmod(0o600)
         verify(destination)
         return manifest
