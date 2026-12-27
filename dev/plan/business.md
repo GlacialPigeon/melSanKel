@@ -370,10 +370,10 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 - [x] G10 Tunnel za Vaultwarden in ntfy (B18, B19); Nextcloud in Paperless se dodata z njima (G6, G7)
 - [x] G10a Izklop tunela (`mlsk access`)
 - [x] G10b Lastna aplikacija prek Cloudflare (B25)
-- [ ] G10c Zasebni dostop (B20)
+- [ ] G10c Zasebni dostop (B20): se ne gradi, dokler P5 ne pokaže, da deluje; do takrat je zasebni dostop Tailscale
 - [x] G11a Zgodovina ljudi in dnevnik sprememb (9b)
 - [x] G11 `mlsk handover`, obnova in odstranitev z vsem vklopljenim
-- [ ] G12 Čista namestitev na Debian VM, nato Raspberry Pi; zapis v `dev/device-tests/`
+- [ ] G12 Čista namestitev na Debian VM (`dev/device-tests/business-debian-13-vm.md`), nato Raspberry Pi v lokalnem načinu
 
 Odloženo: spletna stran za pregled in urejanje pravic, SSO, urejanje dokumentov v brskalniku, Cloudflare Access pred objavljenimi storitvami.
 
