@@ -243,6 +243,18 @@ Izvedeno (G6), kar je drugače ali natančneje kot v osnutku spodaj:
 
 ### 5.3 UrBackup
 
+Izvedeno (G8), kar je drugače ali natančneje kot v osnutku spodaj:
+
+- `src/services/urbackup.py`, `src/urbackup_api.py` in `src/cli/computer.py` (`mlsk computer [add|remove]`).
+- Kopije so v mapi `melsankel-computers` na svojem disku ali v `/opt/stacks/computer-backups`. Nikoli niso v mapi storitve, ker obnova strežnika to mapo zamenja.
+- Brez svojega diska se storitev ne zažene, da ne bi polnila diska strežnika.
+- Privzeto se kopira `C:\Users`. Na svojem disku tudi slika diska C, na disku strežnika ne.
+- Naslov s programom za računalnik vsebuje njegov ključ. `mlsk computer add` z istim imenom izda nov ključ.
+- Pri odstranitvi z ohranjenimi kopijami računalnik dobi ključ, ki ga ne pozna. Izbrisane kopije UrBackup odstrani ponoči.
+- Prva kopija se začne nekaj minut po prijavi računalnika. Po prekinitvi se računalnik javi v petih minutah.
+- Odprto za veliki preizkus: Windows, obnova datotek in slike, prenos programa prek NPM.
+
+
 - Uradna slika `uroni/urbackup-server`, internetni način na vratih 55415, brez `network_mode: host`. Lokalni način ni šifriran in se ne uporablja.
 - Spletna stran prek NPM. Geslo skrbnika se nastavi takoj ob prvem zagonu, ker je stran brez njega odprta vsem.
 - `mlsk computer add NAME` pripravi račun računalnika in pove, kje je namestitveni program zanj.
@@ -317,6 +329,7 @@ Tečejo na GitHubu s pravimi vsebniki, na AMD64 in ARM64. Če preizkus ne uspe, 
 - [x] P9 SFTP z različicama `rclone` v Debianu 13 in Ubuntu 26.04: navaden strežnik in NAS (samo SFTP, zaprt v mapo), prstni odtis, odvzet ključ, druga naprava na istem naslovu, prenos na nov strežnik.
 - [x] P10 in P11 Paperless in skener na AMD64 in ARM64: slovenska prepoznava, sken skupine dobi njeno oznako, Wordov dokument, kopija med delovanjem in po kratki ustavitvi, obnova.
 - [x] P12 Nextcloud 34 in 35: skupne mape in pravice skupin, neuspela nadgradnja z vrnitvijo, uspela nadgradnja, kopija in obnova. Poraba v mirovanju okoli 300 MB.
+- [x] P13 in P14 UrBackup: geslo pred prvim zagonom, program za računalnik brez prijave v stran, pravi odjemalec (Linux), svoj disk, odklopljen disk, odstranitev z ohranjenimi kopijami. Odjemalec za Windows še ni preizkušen.
 - [ ] P5 Tunnel: objava ene storitve, naslov obiskovalca, datoteka nad 100 MB z odjemalcem, zasebna pot prek Cloudflare One. Teče na napravi.
 
 Ugotovitve (26. 12. 2026, AMD64 in ARM64, Vaultwarden 1.38.0, Nextcloud 32 in 33, PostgreSQL 17, restic 0.16.4):
@@ -347,7 +360,7 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 - [x] G5b Kopija samo sprememb (`restic`), skupaj s Paperlessom, ker je on prvi uporabnik (prej: G5 Kopija samo sprememb, cilj SFTP, obnova ene storitve (B23))
 - [x] G6 Neobvezne storitve v čarovniku, Paperless, skener
 - [x] G7 Nextcloud
-- [ ] G8 UrBackup
+- [x] G8 UrBackup
 - [ ] G9 Osebe, skupine, pravice, odhod
 - [x] G10 Tunnel za Vaultwarden in ntfy (B18, B19); Nextcloud in Paperless se dodata z njima (G6, G7)
 - [x] G10a Izklop tunela (`mlsk access`)
