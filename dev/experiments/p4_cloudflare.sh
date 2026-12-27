@@ -15,7 +15,7 @@ key = p.npm_certificate_meta('x')['dns_provider_credentials'].split('=')[0]
 assert key in entry['credentials'], entry
 print('PASS  Nginx Proxy Manager knows the provider and the name of the credential')
 for token in ('a' * 40, 'cfut_' + 'b' * 48):
-    code, answer = p._ask('/zones?name=example.com', token, __import__('urllib.request').request.urlopen)
+    code, answer = p.ask('/zones?name=example.com', token, __import__('urllib.request').request.urlopen)
     print('INFO  Cloudflare answers', code)
     assert p.token_problem(token, 'example.com') == p.NOT_ACCEPTED
 print('PASS  a token that does not exist is refused at once with our sentence')
