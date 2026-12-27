@@ -155,11 +155,35 @@ def _backup_details(root: Path, storage_available: bool) -> tuple[str, list]:
     return path, remotes
 
 
+def _kept_data(root: Path, owned: list[Path]) -> tuple[list, list]:
+    """What people keep in the optional services: ([(what, service)] that is deleted, [what] whose own disk is not connected)."""
+    here,away=[],[]
+    for module in plugins.load('services'):
+        if not hasattr(module,'KEEPS') or root/module.ID not in owned:continue
+        if hasattr(module,'kept_in') and not module.kept_in(root).is_dir():away.append(module.KEEPS)
+        else:here.append((getattr(module,'EXTRA_ORDER',module.ORDER),module.KEEPS,module.LABEL))
+    return [(what,label) for _,what,label in sorted(here)],away
+
+
+def _delete_elsewhere(root: Path, owned: list[Path]) -> list[dict]:
+    """Data that is not in the folder of its service, for example on a disk of its own. The settings that name the place are still there."""
+    results=[]
+    for module in plugins.load('services'):
+        if not hasattr(module,'delete_data') or root/module.ID not in owned:continue
+        place=module.kept_in(root)
+        if not place.is_dir():continue
+        try:module.delete_data(root)
+        except (OSError,RuntimeError) as error:results.append({"path":str(place),"status":"FAILED","detail":str(error)})
+        else:results.append({"path":str(place),"status":"REMOVED"})
+    return results
+
+
 def describe(root: Path, storage_available: bool = True, config: dict | None = None) -> dict:
     owned=_owned_directories(root) if storage_available else []
     files=journal.plan()
     events=journal._events()
     projects=_project_list(root,owned) if storage_available else []
+    kept,not_connected=_kept_data(root,owned)
     backup_path,remote_backups=_backup_details(root,storage_available)
     docker_ours='docker-ce' in managed_packages(events)
     user_apps=uninstall_apps.listing(root, storage_available)
@@ -171,6 +195,8 @@ def describe(root: Path, storage_available: bool = True, config: dict | None = N
             "compose_projects": [str(p) for p in projects],
             "apps": [p.name for p in projects],
             "user_app_list": user_apps,
+            "kept_data": kept,
+            "kept_data_not_connected": not_connected,
             "packages": managed_packages(events),
             PULLED_IN: pulled_in(events),
             "tracked_file_changes": files,
@@ -233,6 +259,11 @@ def _preview(details: dict) -> None:
     changed=[x["path"] for x in changes if x.get("kind")=="file" and x.get("status") in ("PRESERVED_USER_CHANGED","MANUAL_ACTION_REQUIRED")]
     replaced=replaced_folders(changes)
     attention=[]
+    kept=[f'the {what} in {label}' for what,label in details.get('kept_data',[])]
+    if kept:
+        attention.append('This also deletes '+(', '.join(kept[:-1])+' and '+kept[-1] if len(kept)>1 else kept[0])+'.')
+    for what in details.get('kept_data_not_connected',[]):
+        attention.append(f'The disk with the {what} is not connected. They stay on it.')
     if docker.get('ours') and counts.get('available') and docker.get('foreign'):
         attention.append(uninstall_docker.foreign_text(counts))
     if details.get('dns_stops'):
@@ -407,6 +438,7 @@ def _closing(config: dict, events: list[dict], details: dict, applications: str 
             'apps':{item['slug']:item['name'] for item in details.get('user_app_list',[])},
             'tailscale':ours or any(e.get('kind')=='tailscale_prefs' for e in events),
             'domain':config.get('domain',{}).get('name',''),'provider':_provider_label(config),'removal':_provider_removal(config),'applications':applications,
+            'left_behind':[module.LEFT_BEHIND for module in plugins.load('services') if module.ID in details.get('apps',[]) and hasattr(module,'LEFT_BEHIND')],
             'outside':_outside_alarm(config),'ways':_ways_removal(config),
             'group':any(e.get('kind')=='group_change' and e.get('status')=='applied' and not e.get('previously_member') for e in events)}
 
@@ -453,6 +485,7 @@ def _still_to_do(closing: dict, docker_removed: bool) -> None:
     if closing.get('outside'):rows.append(('Outside alarm','delete the check there, or it writes to you'))
     rows.append(('Phones','remove the topics in the ntfy app'+(', sign out of Tailscale' if closing.get('tailscale') else '')))
     if domain:rows.append(('Computers','restart them, they remember the old names for a while'))
+    rows+=closing.get('left_behind',[])
     if closing.get('backups'):rows.append(('Backups','delete them yourself, they are never removed'))
     blank_line();print("  Only if you do not want melSanKel any more");columns(rows,indent='    ')
 
@@ -785,6 +818,7 @@ def _carry_out(config: dict, root: Path, details: dict, storage_available: bool,
     results.extend(undo_host(allow_foreign=docker_ours,step=step))
     if storage_available:
         with step('Data of the services') as found:
+            found.extend(_delete_elsewhere(root,_owned_directories(root)))
             found.extend(_delete_folders(root))
         results.extend(found)
     if storage_available and root.is_dir() and not root.is_symlink():
