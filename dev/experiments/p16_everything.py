@@ -226,6 +226,30 @@ sudo useradd -m nas && sudo -u nas mkdir -m 700 /home/nas/.ssh && sudo -u nas mk
     say('OK    with the disk everything is as before')
 
 
+# --- an application whose Compose file is broken ----------------------------------------------------------------------------------
+
+
+def broken_app():
+    """It must not keep the whole server from being restored."""
+    server.run('''mkdir -p ~/apps/blog
+printf 'services:\\n  web:\\n    image: traefik/whoami:v1.11.0\\n' > ~/apps/blog/compose.yaml
+printf 'name: Blog\\nservice: web\\nport: 80\\n' > ~/apps/blog/melsankel.yaml''')
+    runs = lambda: server.run("docker ps --filter label=com.docker.compose.service=web --format '{{.Image}}'")
+    server.typed('sudo mlsk app apply /home/mia/apps', RULES)
+    assert server.code == 0 and 'whoami' in runs()
+    server.typed('sudo mlsk backup now', RULES)
+    assert server.code == 0
+    newest = server.run('ls /mnt/server-backup/*/*full.tar.gz.age').split()[-1]
+    server.run("echo 'services: [' | sudo tee /opt/stacks/blog/compose.yaml")
+    server.typed('sudo mlsk backup now', RULES)
+    say('INFO  the record: ' + json.dumps(json.loads(server.run('sudo cat /opt/stacks/_lab/backup-result.json')).get('failed')))
+    screen = server.typed('sudo mlsk backup restore ' + newest, RESTORE)
+    assert server.code == 0 and 'The data is restored and the core services are running' in screen and 'is not running' not in screen
+    assert 'whoami' in runs() and 'whoami' in server.run('cat /opt/stacks/blog/compose.yaml')
+    server.typed('sudo mlsk app remove blog --delete-data', RULES)
+    say('OK    a broken application does not stop the restore')
+
+
 # --- the removal ------------------------------------------------------------------------------------------------------------------
 
 
@@ -270,7 +294,7 @@ def new_server():
 
 
 failed = []
-for part in (people, backup, same_server, without_the_disk, removal, new_server):
+for part in (people, backup, same_server, without_the_disk, broken_app, removal, new_server):
     try:
         part()
     except Exception:  # the next part can still say something
