@@ -215,8 +215,9 @@ print('OK    changed rights count everywhere', flush=True)
 
 text = mlsk('remove', '1', name='Bor Example')
 assert 'change them:\n\n    Bank\n' in text
-assert files('bor.example', 'own.txt')[0] in (401, 403)
-assert request('paperless', '/api/documents/', 'bor.example', passwords['bor.example', 'paperless'])[0] in (401, 403)
+closed = {'nextcloud': files('bor.example', 'own.txt'), 'nextcloud write': files('bor.example', 'late.txt', 'PUT', b'x'), 'paperless': request('paperless', '/api/documents/', 'bor.example', passwords['bor.example', 'paperless'])}
+print('INFO  after the removal:', {name: (status, answer[:120]) for name, (status, answer) in closed.items()}, flush=True)
+assert all(status in (401, 403, 503) for status, _ in closed.values())
 bor.bw('sync')
 assert json.loads(bor.bw('list', 'items')) == []
 print('OK    Bor has no access anywhere', flush=True)

@@ -217,6 +217,7 @@ def edit():
             people.save(base.ROOT,data);_refresh_mail();_refresh_services()
             n=len(data['people'])
             _status('','1 person is on the list' if n==1 else f'{n} people are on the list','success')
+            if n:print('  The accounts follow with: mlsk people apply')
             return
     except EOFError:return
     finally:copy_of.unlink(missing_ok=True)
