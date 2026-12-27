@@ -61,7 +61,11 @@ class BackupHost:
         ordered=sorted(slugs,key=lambda slug:BACKUP_PRIORITY.index(slug) if slug in BACKUP_PRIORITY else len(BACKUP_PRIORITY))
         # The first start on a new device can take minutes: Nginx Proxy Manager installs its certificate plugin again.
         with _together(ordered,'Starting services'):
-            for slug in ordered:base.compose(slug,'up','-d','--wait','--wait-timeout','600','--pull','never')
+            for slug in ordered:
+                service=next((module for module in plugins.load('services') if module.ID==slug),None)
+                # A new device does not have everything yet, for example the folder for the backups of the computers.
+                if hasattr(service,'before_start'):service.before_start()
+                base.compose(slug,'up','-d','--wait','--wait-timeout','600','--pull','never')
 
     def create(self,slug):
         """The containers and volumes of an application, without starting it."""

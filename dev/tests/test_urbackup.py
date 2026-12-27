@@ -144,6 +144,15 @@ class Files(unittest.TestCase):
         with patch('os.path.ismount', return_value=False):
             self.assertRaisesRegex(RuntimeError, 'is not connected: /mnt/backup', module.before_start)
 
+    def test_a_new_server_has_no_folder_for_the_backups_yet(self):
+        import cli.backup as cli_backup
+        shutil.rmtree(self.root / 'stacks/computer-backups', ignore_errors=True)
+        calls = []
+        with patch.object(base, 'network'), patch.object(base, 'compose', lambda *args, **_: calls.append((args[:2], (self.root / 'stacks/computer-backups').is_dir()))), \
+                patch.object(module.subprocess, 'run', lambda *_, **__: types.SimpleNamespace(returncode=0)):
+            cli_backup.BackupHost().up(['urbackup'])
+        self.assertEqual(calls, [(('urbackup', 'up'), True)], 'a restore starts it like mlsk start')
+
     def test_the_settings_once(self):
         api = Api()
         with patch.object(module, 'api', lambda _root: api):
