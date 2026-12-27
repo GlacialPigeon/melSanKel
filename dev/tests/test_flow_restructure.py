@@ -229,6 +229,7 @@ assert (ROOT / 'src/setup_config.py').read_text().count("print('  Run:')") == 0
 
 # --- 6. The ten steps of the installation ------------------------------------------------------------------------------------------------
 flow = (ROOT / 'scripts/continue.sh').read_text()
+assert 'phase extras-started sudo mlsk internal extras-start' in flow, 'UrBackup makes a folder where only root may write (P16)'
 positions = [flow.index(f'step_heading {n}') for n in range(1, 11)]
 assert positions == sorted(positions), 'the steps must appear in order'
 for removed in ('step_heading 11', 'vault-email', 'phone-guide', 'guide.sh'):

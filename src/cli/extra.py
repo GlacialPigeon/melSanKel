@@ -227,4 +227,4 @@ def _run_scanner(a):
 @registry.command('extras-start', internal=True)
 def _run_extras_start(a):
     """Step 6 of the installation: the extras that the person chose."""
-    for name in extras.chosen(setup_config.load()):services.start(name)
+    for name in extras.chosen(setup_config.load()):services.start(name,show_address=False)

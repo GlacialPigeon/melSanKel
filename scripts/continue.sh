@@ -211,8 +211,8 @@ phase kuma-connected mlsk kuma-setup
 phase wud-started mlsk start wud
 # Beszel: the hub, then the account, the system and the agent, all without a manual step (B2).
 phase beszel-started mlsk internal beszel-setup
-# The extras of the owner, or nothing.
-phase extras-started mlsk internal extras-start
+# The extras of the owner, or nothing. With sudo, because the folder for the backups of the computers is beside those of the services or on a disk.
+phase extras-started sudo mlsk internal extras-start
 # Homepage last: it lists the services that now exist.
 phase homepage-started mlsk start homepage
 unset MLSK_SERVICE_LIST
