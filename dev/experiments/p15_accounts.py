@@ -51,7 +51,10 @@ def prepare():
         started = time.monotonic()
         services.start(name, show_address=False)
         print(f'OK    {name} is healthy after {time.monotonic() - started:.0f} s', flush=True)
-    sh('chown', f'{uid}:{gid}', STACKS / '_lab')
+    # The installer writes these files as the person, not as root.
+    sh('chown', '-R', f'{uid}:{gid}', STACKS / '_lab')
+    for name in ('vaultwarden', 'nextcloud', 'paperless'):
+        sh('chown', f'{uid}:{gid}', STACKS / name, *(path for path in (STACKS / name).iterdir() if path.is_file()))
 
 
 if sys.argv[1] == 'prepare':
