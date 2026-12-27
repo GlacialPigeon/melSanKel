@@ -94,6 +94,7 @@ def until(words, first, rules):
     return screen
 
 
+server.run('cd melSanKel && bash install.sh snapshot')
 until('INSTALLATION COMPLETE', 'bash install.sh --answers ~/answers.yaml', RULES)
 say(f'OK    installed with everything, {(time.monotonic() - started) / 60:.0f} min')
 
@@ -167,6 +168,48 @@ def backup():
     say(server.run('mlsk history; mlsk people history'))
     server.typed('mlsk handover', RULES)
     assert server.code == 0
+
+
+# --- the server on one page, and the file with everything that was changed -------------------------------------------------------
+
+# On the server: what is different since the snapshot and belongs to no package, but is not in the report. And whether a password is in it.
+COMPARE = '''
+import json, os, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, 'src')
+import snapshot
+text = Path('/home/mia/melSanKel-changes.txt').read_text()
+before, after = json.loads(Path('.snapshots/before.json').read_text()), snapshot.collect('mia', '/home/mia')
+report = snapshot.compare(before, after, ['/home/mia/melSanKel_backups', os.getcwd()])
+files = [line.split(' ')[0] for name in ('Files added', 'Files with another size') for line in report.get(name, [])]
+files = [path for path in files if path.startswith(('/etc/', '/usr/local/', '/boot/')) and not os.path.isdir(path) and path not in text
+         and subprocess.run(['dpkg', '-S', path], capture_output=True).returncode]
+packages = [line.split(' ')[0] for line in report.get('Packages added', [])]
+secrets = {value.strip().strip('"').strip("'") for file in Path('/opt/stacks').glob('*/.env') for line in file.read_text().splitlines()
+           if any(word in line.partition('=')[0] for word in ('PASSWORD', 'SECRET', 'TOKEN', 'KEY')) for value in [line.partition('=')[2]] if len(value) > 11}
+status = subprocess.run(['mlsk', 'status', '--json'], capture_output=True, text=True).stdout
+print(json.dumps({'files': files, 'packages': [name for name in packages if name not in text], 'secrets': sum(value in text or value in status for value in secrets), 'looked': len(secrets),
+                  'other': {name: lines[:40] for name, lines in report.items() if not name.startswith(('Files', 'Packages', 'Firewall', 'Network'))}}))
+'''
+
+
+def overview():
+    server.run('sudo mlsk internal watch-run')
+    screen = server.typed('mlsk status', RULES)
+    assert server.code == 0 and 'are running' in screen and 'opened as test  never: sudo mlsk backup test' in screen, screen
+    text = server.run('mlsk status --json')
+    data = json.loads(text)
+    assert all(service['state'] == 'running' for service in data['services']) and data['backup']['made'] and data['backup']['destinations'][0]['result'] == 'done', data
+    assert not [name for name in (DOMAIN, 'office-server', 'example.com', '/opt/', 'mia', server.run('hostname -I').split()[0]) if name in text], text
+    say('INFO  ' + ' '.join(text.split()))
+    say(server.run('stat -c "%a %U %n" ~/melSanKel-changes.txt; cat ~/melSanKel-changes.txt'))
+    assert server.run('stat -c "%a %U" ~/melSanKel-changes.txt').strip() == '600 mia'
+    server.typed('sudo mlsk changes', RULES)
+    assert server.code == 0
+    found = json.loads(server.run("cd melSanKel && sudo python3 - <<'END'\n" + COMPARE + 'END').strip().splitlines()[-1])
+    say('INFO  not in the report: ' + json.dumps(found, indent=1))
+    assert found['secrets'] == 0 and found['looked'] > 5, 'no password in the report or in the data'
+    say('OK    the state on one page, and the file with the changes')
 
 
 # --- a restore on the same server, after somebody left ----------------------------------------------------------------------------
@@ -276,7 +319,7 @@ def removal():
     screen = server.typed('cd melSanKel && bash install.sh uninstall', [(r'(?i)type the host name', 'office-server'), *RULES])
     say('INFO  left: ' + server.run('ls -la /opt/stacks 2>&1; command -v docker age restic node bw mlsk; ls /etc/systemd/system | grep -i melsankel; ls ~; true'))
     assert 'melSanKel IS REMOVED' in screen and 'This also deletes the files in Nextcloud, the documents in Paperless and the backups of the computers in UrBackup.' in ' '.join(screen.split())
-    assert not server.run('ls -d /opt/stacks 2>/dev/null; true')
+    assert not server.run('ls -d /opt/stacks ~/melSanKel-changes.txt 2>/dev/null; true')
     assert '1 image that belongs to no service here: traefik/whoami:v1.11.0.' in ' '.join(screen.split()), 'only what the removed application has left'
     say('OK    removed with everything')
 
@@ -298,12 +341,14 @@ def new_server():
     assert texts[0] == 'melSanKel was installed' and texts[-1].startswith('Everything was restored from '), texts
     assert 'account made in Vaultwarden, Nextcloud, Paperless' in told('mlsk people history "Bor Example"')
     server.typed('mlsk list', RULES)
+    server.typed('mlsk status', RULES)
+    say(server.run('cat ~/melSanKel-changes.txt'))
     server.typed('sudo mlsk selftest', RULES)
     say('OK    the new server has everything')
 
 
 failed = []
-for part in (people, backup, same_server, without_the_disk, broken_app, removal, new_server):
+for part in (people, backup, overview, same_server, without_the_disk, broken_app, removal, new_server):
     try:
         part()
     except Exception:  # the next part can still say something
