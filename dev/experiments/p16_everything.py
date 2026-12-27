@@ -3,7 +3,9 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
+import traceback
 
 from virtual_server import SECRET, SSH, USER, WORK, Server, say
 
@@ -56,6 +58,8 @@ RULES = [
     (r'Enter the key to confirm', recovery_key),
     (r'\[default: |\(Enter = ', ''),
 ]
+RESTORE = [(r'(?i)type RESTORE', 'RESTORE'), (r'(?i)recovery key', lambda _: key), *RULES]
+known, bor = {}, {'Nextcloud': '', 'Paperless': ''}
 server = Server('first')
 
 
@@ -112,16 +116,6 @@ def passwords():
     return {(item['login']['username'], item['name']): item['login']['password'] for item in json.loads(ana.bw('list', 'items')) if item.get('login') and item['name'] in ('Nextcloud', 'Paperless')}
 
 
-ana.organization('Company')
-server.run(f"cat > people.yaml <<'END'\n{PEOPLE}END")
-server.typed("VISUAL='cp /home/mia/people.yaml' mlsk people edit", RULES)
-server.typed('mlsk people apply', RULES)
-assert server.code == 0
-known = passwords()
-say('INFO  accounts: ' + str(sorted(known)))
-bor = {name: known['bor.example', name] for name in ('Nextcloud', 'Paperless')}
-
-
 def file(method='GET', data=None, name='accounting/invoice.txt', user='bor.example', password=None):
     return app('nextcloud', f'/remote.php/dav/files/{user}/{name}', user, password or bor['Nextcloud'], method, data)
 
@@ -131,57 +125,95 @@ def papers(password=None):
     return sorted(item['title'] for item in json.loads(body)['results']) if status == 200 else status
 
 
-assert file('PUT', b'first')[0] == 201
-server.run('sudo apt-get install -yq imagemagick fonts-dejavu-core >/dev/null 2>&1; convert -size 1240x1754 xc:white -font DejaVu-Sans -pointsize 44 -annotate +100+300 "Electricity invoice" /tmp/scan.pdf && cp /tmp/scan.pdf /opt/stacks/paperless/consume/accounting/')
-for _ in range(60):
-    if papers() == ['scan']:
-        break
-    time.sleep(3)
-assert papers() == ['scan'], papers()
-say('OK    Bor has a file in Nextcloud and a scan in Paperless')
-server.typed('sudo mlsk selftest', RULES)
-server.typed('sudo mlsk backup now', RULES)
-assert server.code == 0
-server.typed('mlsk handover', RULES)
-assert server.code == 0
+def people():
+    global known, bor
+    ana.organization('Company')
+    server.run(f"cat > people.yaml <<'END'\n{PEOPLE}END")
+    server.typed("VISUAL='cp /home/mia/people.yaml' mlsk people edit", RULES)
+    server.typed('mlsk people apply', RULES)
+    assert server.code == 0
+    known = passwords()
+    say('INFO  accounts: ' + str(sorted(known)))
+    bor = {name: known['bor.example', name] for name in ('Nextcloud', 'Paperless')}
+
+    assert file('PUT', b'first')[0] == 201
+    server.run('sudo apt-get install -yq imagemagick fonts-dejavu-core >/dev/null 2>&1; convert -size 1240x1754 xc:white -font DejaVu-Sans -pointsize 44 -annotate +100+300 "Electricity invoice" /tmp/scan.pdf && mkdir -p /opt/stacks/paperless/consume/accounting && cp /tmp/scan.pdf /opt/stacks/paperless/consume/accounting/')
+    for _ in range(60):
+        if papers() == ['scan']:
+            break
+        time.sleep(3)
+    assert papers() == ['scan'], papers()
+    say('OK    Bor has a file in Nextcloud and a scan in Paperless')
+
+
+def backup():
+    server.typed('sudo mlsk selftest', RULES)
+    server.typed('sudo mlsk backup now', RULES)
+    assert server.code == 0
+    server.typed('mlsk handover', RULES)
+    assert server.code == 0
+
 
 # --- a restore on the same server, after somebody left ----------------------------------------------------------------------------
-file('PUT', b'changed after the backup')
-assert 'has no access any more' in server.typed('mlsk people remove "Bor Example"', RULES)
-assert file()[0] in (401, 503)
-RESTORE = [(r'(?i)recovery key', lambda _: key), (r'type RESTORE', 'RESTORE'), *RULES]
-screen = server.typed('sudo mlsk backup restore', RESTORE)
-assert server.code == 0 and 'Bor Example lost access after this backup was made' in ' '.join(screen.split()) and 'has access again' in screen
-assert file()[1] == b'first' and papers() == ['scan']
-say('OK    everything is as in the backup, and Bor is back')
-assert 'has no access any more' in server.typed('mlsk people remove "Bor Example"', RULES)
-assert file()[0] in (401, 503)
-server.typed('mlsk doctor', RULES)
+
+
+def same_server():
+    file('PUT', b'changed after the backup')
+    assert 'has no access any more' in server.typed('mlsk people remove "Bor Example"', RULES)
+    assert file()[0] in (401, 503)
+    screen = server.typed('sudo mlsk backup restore', RESTORE)
+    assert server.code == 0 and 'Bor Example lost access after this backup was made' in ' '.join(screen.split()) and 'has access again' in screen
+    assert file()[1] == b'first' and papers() == ['scan']
+    say('OK    everything is as in the backup, and Bor is back')
+    assert 'has no access any more' in server.typed('mlsk people remove "Bor Example"', RULES)
+    assert file()[0] in (401, 503)
+    server.typed('mlsk doctor', RULES)
+
 
 # --- the removal ------------------------------------------------------------------------------------------------------------------
-subprocess.run('ssh ' + ' '.join(SSH) + ' "tar -C ~ -cf - melSanKel_backups" > /tmp/vm/backups.tar', shell=True, check=True)
-say('INFO  the backups: ' + subprocess.run(['du', '-h', '/tmp/vm/backups.tar'], capture_output=True, text=True).stdout.split()[0])
-screen = server.typed('cd melSanKel && bash install.sh uninstall', [(r'type the host name', 'office-server'), *RULES])
-say('INFO  left: ' + server.run('ls -la /opt/stacks 2>&1; command -v docker age restic node bw mlsk; ls /etc/systemd/system | grep -i melsankel; ls ~; true'))
-assert 'melSanKel IS REMOVED' in screen and 'This also deletes the files in Nextcloud, the documents in Paperless and the backups of the computers in UrBackup.' in ' '.join(screen.split())
-assert not server.run('ls -d /opt/stacks 2>/dev/null; true')
-say('OK    removed with everything')
+
+
+def removal():
+    subprocess.run('ssh ' + ' '.join(SSH) + ' "tar -C ~ -cf - melSanKel_backups" > /tmp/vm/backups.tar', shell=True, check=True)
+    say('INFO  the backups: ' + subprocess.run(['du', '-h', '/tmp/vm/backups.tar'], capture_output=True, text=True).stdout.split()[0])
+    screen = server.typed('cd melSanKel && bash install.sh uninstall', [(r'(?i)type the host name', 'office-server'), *RULES])
+    say('INFO  left: ' + server.run('ls -la /opt/stacks 2>&1; command -v docker age restic node bw mlsk; ls /etc/systemd/system | grep -i melsankel; ls ~; true'))
+    assert 'melSanKel IS REMOVED' in screen and 'This also deletes the files in Nextcloud, the documents in Paperless and the backups of the computers in UrBackup.' in ' '.join(screen.split())
+    assert not server.run('ls -d /opt/stacks 2>/dev/null; true')
+    say('OK    removed with everything')
+
 
 # --- a new server from the backup ---------------------------------------------------------------------------------------------------
-server = Server('second')
-subprocess.run('ssh ' + ' '.join(SSH) + ' "tar -C ~ -xf -" < /tmp/vm/backups.tar', shell=True, check=True)
-send()
-clone()
-screen = server.typed('cd melSanKel && bash install.sh restore', RESTORE)
-for _ in range(5):
-    if 'RESTORE COMPLETE' in screen or server.code not in (0, 255, None):
-        break
-    if re.search(r'sudo reboot', screen[-1500:]):
-        server.reboot()
+
+
+def new_server():
+    global server
+    server = Server('second')
+    subprocess.run('ssh ' + ' '.join(SSH) + ' "tar -C ~ -xf -" < /tmp/vm/backups.tar', shell=True, check=True)
+    send()
+    clone()
     screen = server.typed('cd melSanKel && bash install.sh restore', RESTORE)
-assert 'RESTORE COMPLETE' in screen
-assert file()[1] == b'first' and papers() == ['scan'], (file(), papers())
-assert passwords() == known
-server.typed('mlsk list', RULES)
-server.typed('sudo mlsk selftest', RULES)
-say('OK    the new server has everything')
+    for _ in range(5):
+        if 'RESTORE COMPLETE' in screen or server.code not in (0, 255, None):
+            break
+        if re.search(r'sudo reboot', screen[-1500:]):
+            server.reboot()
+        screen = server.typed('cd melSanKel && bash install.sh restore', RESTORE)
+    assert 'RESTORE COMPLETE' in screen
+    assert file()[1] == b'first' and papers() == ['scan'], (file(), papers())
+    assert passwords() == known
+    server.typed('mlsk list', RULES)
+    server.typed('sudo mlsk selftest', RULES)
+    say('OK    the new server has everything')
+
+
+failed = []
+for part in (people, backup, same_server, removal, new_server):
+    try:
+        part()
+    except Exception:  # the next part can still say something
+        failed.append(part.__name__)
+        traceback.print_exc()
+        sys.stderr.flush()
+say('FAILED: ' + ', '.join(failed) if failed else 'P16 OK')
+raise SystemExit(bool(failed))
