@@ -6,6 +6,8 @@ from terminal_format import output as print
 import app_registry
 import backup_settings
 import bot_device
+import history
+import history_versions
 import notify_history
 import notify_mute
 import backup_manager
@@ -245,7 +247,15 @@ class BotSystem(telegram_bot.System):
 
     def run_update(self,row):
         address,user,password=self._wud()
-        if row.get('self'):return self._update_wud(address,user,password,row)
+        service=row['container'].removeprefix('mlsk-')
+        history_versions.started(base.ROOT,service)
+        try:ok,text=self._update_wud(address,user,password,row) if row.get('self') else self._update(address,user,password,row)
+        finally:history_versions.look_quietly(base.ROOT)
+        if not ok:history.add('service.not_updated',id=service,name=row['app'],to='' if row['kind']=='digest' else str(row['new'] or ''),ok=False)
+        return ok,text
+
+    @staticmethod
+    def _update(address,user,password,row):
         try:wud_api.run_update(address,user,password,row['id'])
         except wud_api.WudError as error:return False,str(error)
         # WUD answers when the update is done (the call returns), and sends its own notice.
@@ -282,6 +292,7 @@ def telegram_bot_run():
     record=telegram_owner()
     if record is None:
         print('  Telegram is not connected. Run: mlsk telegram setup',file=sys.stderr);sys.exit(1)
+    os.environ[history.ACTOR]='Telegram'  # also for the commands that the bot starts
     api=telegram_bot.Api(record['token'],notifications.telegram_request)
     telegram_bot.run(api,BotSystem(),{'user_id':record['user_id'],'chat_id':record['chat_id']},lambda:telegram_bot.settings(base.ROOT),log=lambda text:print(text,flush=True))
 
@@ -316,6 +327,7 @@ def telegram_connect():
         from phase_state import is_done
         record=notifications.telegram_record()
         moved,problems=record!=before,[]  # another bot, or the first one on a server that was installed without Telegram
+        if moved:history.add('telegram.connected')
         if is_done('kuma-channels'):
             changed,problems=_hand_over(record,'the old bot' if before and moved else '',announce=not moved)
             if moved:
@@ -376,6 +388,7 @@ def telegram_rotate():
         try:record=telegram_setup.new_token(notifications.telegram_request,saved,token);break
         except (ValueError,RuntimeError) as error:_status('',str(error),'error')
     notifications.save_telegram(record)
+    history.add('telegram.token')
     blank_line()
     _status('','The new token works and is saved','success')
     changed,problems=_hand_over(record,'the old token')

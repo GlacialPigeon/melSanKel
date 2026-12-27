@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 
 import file_owner
+import history_people
 
 FILE = '_lab/people.yaml'
 ROLES = ('user', 'it', 'owner')
@@ -152,6 +153,10 @@ def load(root) -> dict:
 
 def save(root, data: dict) -> dict:
     data, file = checked(data), path(root)
+    try:
+        before = load(root)
+    except (Problems, OSError):  # it was damaged by hand, so nobody can say what changes now
+        before = None
     fd, temporary = tempfile.mkstemp(prefix='.people-', dir=file.parent)
     try:
         with os.fdopen(fd, 'w', encoding='utf-8') as stream:
@@ -161,4 +166,6 @@ def save(root, data: dict) -> dict:
         os.replace(temporary, file)
     finally:
         Path(temporary).unlink(missing_ok=True)
+    if before is not None:
+        history_people.record(root, before, data)
     return data

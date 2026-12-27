@@ -10,6 +10,7 @@ import uninstall as uninstall_module
 import cleanup
 import devices
 import backup_manager
+import history
 import notifications
 import plugins
 import redact
@@ -410,10 +411,13 @@ def _setup_restart(q):
 @registry.command('stop', docker=True, setup=_setup_stop, rows=[('START AND STOP', 270, 'mlsk stop SERVICE', 'Stop one service')])
 @registry.command('restart', docker=True, setup=_setup_restart, rows=[('START AND STOP', 280, 'mlsk restart SERVICE', 'Restart one service and wait until it is healthy')])
 def _run_start(a):
-    import app_lifecycle_notifications
+    import app_lifecycle_notifications,app_registry
     base.require_deployed(a.slug)
     action={'start':start,'stop':stop,'restart':restart}[a.cmd]
+    before=is_running(a.slug)
     app_lifecycle_notifications.run_command(base.ROOT,a.slug,a.cmd,action,is_running)
+    # A restart leaves everything as it was, and so does starting what runs already.
+    if a.cmd!='restart' and before!=(a.cmd=='start'):history.add('service.started' if a.cmd=='start' else 'service.stopped',id=a.slug,name=app_registry.names(base.ROOT).get(a.slug,a.slug))
 
 def _setup_logs(q):
     q.add_argument('slug')

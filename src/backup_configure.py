@@ -15,6 +15,8 @@ from pathlib import Path
 import backup_inventory
 import backup_manager as manager
 import backup_settings as rules
+import history
+import history_settings
 import rclone_config
 from interaction import Paused, ask, ask_back, choice, choices, reject
 from terminal_format import Progress, blank_line, color, columns, command_block, heading, literal, private_screen, status
@@ -279,7 +281,12 @@ def ask_retention(data, names=None):
 # --- Saving and what follows from it ------------------------------------------------------------
 
 def save(data):
+    try:
+        before = manager.settings() if manager.settings_path().exists() else None
+    except RuntimeError:  # settings of another version
+        before = None
     manager.atomic_text(manager.settings_path(), rules.dump(data), 0o644)
+    history_settings.backups(manager.root(), before, data)
     from backup_timer import write_monitor
     write_monitor(data)
 
@@ -535,6 +542,7 @@ def edit_destination(data, name, key, changed):
             connect(name, key, reconnect=True)
             data['revision'] = os.urandom(16).hex()
             save(data)
+            history.add('backup.destination_changed', root=manager.root(), id=name, destination=label)
         mark_tested(data, name)
         changed['new'].append(name)
     elif picked == '3':

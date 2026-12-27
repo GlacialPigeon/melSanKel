@@ -10,6 +10,8 @@ import json
 import uuid
 from pathlib import Path
 
+import history
+
 from app_import import prepare as prepare_compose
 from app_image import prepare_image
 from app_install import _promote_no_replace, staged_files, _digest
@@ -50,6 +52,7 @@ def _create(root: Path, slug: str, domain: str, builder) -> dict:
         _promote_no_replace(temporary, destination)
         published = True
         result = register(root, manifest, domain)
+        history.add("app.added", root=root, id=slug, name=manifest["app"]["name"])
         return {"slug": slug, "path": str(destination),
                 "deployment": result["deployment"], "docker_started": False}
     except Exception:

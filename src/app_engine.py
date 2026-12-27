@@ -16,6 +16,7 @@ from pathlib import Path
 
 import app_registry
 import app_transaction as journal
+import history
 from app_generate_autokuma import render_autokuma_monitor
 from app_generate_wud import OVERRIDE_FILENAME
 
@@ -235,6 +236,7 @@ def deploy(root: Path, slug: str, host) -> dict:
             if not web:
                 warnings.append("It has no web page, so Uptime Kuma does not watch it. mlsk watch tells you when it stops or keeps restarting.")
         journal.finish(root, slug)
+        history.add("app.started", root=root, id=slug, name=name)
         return {"warnings": warnings, "address": entry.get("url", "")}
     except BaseException as error:
         _fail(root, slug, record, host, error)
@@ -348,5 +350,7 @@ def remove(root: Path, slug: str, host, *, delete_data: bool = False, confirm=No
         for leftover in (root / "_lab" / "app-drafts" / slug,):
             if leftover.is_dir() and not leftover.is_symlink():
                 shutil.rmtree(leftover)
+        history.add("app.removed", root=root, id=slug, name=name, deleted=True)
         return {"warnings": warnings, "deleted": True}
+    history.add("app.removed", root=root, id=slug, name=name, deleted=False)
     return {"warnings": warnings, "deleted": False}

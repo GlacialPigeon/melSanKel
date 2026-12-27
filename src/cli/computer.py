@@ -2,6 +2,7 @@
 import re, secrets, time, urllib.parse
 from terminal_format import format_age, blank_line, columns, command_block, heading as _heading, status as _status
 from terminal_format import output as print
+import history
 import interaction
 import plugins
 import cli.registry as registry
@@ -56,6 +57,7 @@ def add(name=None):
     else:number,key=api.add(name)
     known[name]={'added':int(time.time())}
     module.save_list(base.ROOT,known)
+    if not there:history.add('computer.added',name=name)
     _status('',f'{name} can be backed up now','success');blank_line()
     print('  1. On that computer, open this address and install the program:');blank_line()
     command_block(_link(number,key),indent='     ')
@@ -82,6 +84,7 @@ def remove(name=None):
         api.remove(found['id']);known.pop(name,None)
         _status('',f'{name} is removed, its backups are deleted during the night','success')
     module.save_list(base.ROOT,known)
+    history.add('computer.removed',name=name,deleted=answer=='2')
     print('  You can uninstall the program UrBackup on that computer.')
 
 def _setup(q):

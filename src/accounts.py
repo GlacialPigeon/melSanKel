@@ -142,9 +142,9 @@ def _again(entry, made, service=None) -> dict:
     return {name: item for name, item in {**entry.get('gone', {}), **entry['services']}.items() if item['made'] <= made and service in (None, name)}
 
 
-def lost_after(root, made, service=None) -> list[str]:
-    """The names of the people whose access comes back with a backup from `made`; with `service` only that one is restored."""
-    return [entry['name'] for entry in load(root).values() if _again(entry, made, service)]
+def lost_after(root, made, service=None) -> dict:
+    """{id: name} of the people whose access comes back with a backup from `made`; with `service` only that one is restored."""
+    return {identifier: entry['name'] for identifier, entry in load(root).items() if _again(entry, made, service)}
 
 
 def restored(root, made, service) -> bool:

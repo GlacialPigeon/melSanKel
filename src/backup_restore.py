@@ -27,6 +27,7 @@ import backup_restore_missing as missing
 import backup_settings as rules
 import change_journal
 import extras
+import history
 import restore_extra
 import restore_images
 from interaction import ask, choice
@@ -169,6 +170,8 @@ def replace_data(manifest, content, root, previous, skip=()):
             else:
                 moved.append((target, None))
             _put(content, manifest, item, target)
+            if aside.is_file() and target.name in history.NAMES:
+                history.join(aside, target)
     except BaseException:
         undo(moved)
         raise
@@ -249,10 +252,14 @@ def default_archive(folder=None):
         return None
 
 
-def access_again(names, restored=False):
-    """People who left after the backup was made have their access again with it. Shown before the restore and at its end."""
-    if not names:
+def access_again(people, restored=False):
+    """People who left after the backup was made have their access again with it. Shown before the restore and at its end. {id: name}"""
+    if not people:
         return
+    names = list(people.values())
+    if restored:
+        for identifier, name in people.items():
+            history.add('account.back', root=manager.root(), id=identifier, name=name)
     who = names[0] if len(names) == 1 else ', '.join(names[:-1]) + ' and ' + names[-1]
     blank_line()
     if restored:
@@ -308,6 +315,7 @@ def restore(host, archive_path, *, ask_key=None, confirm_word=None):
         if word != 'RESTORE':
             raise RuntimeError('Nothing was changed.')
         replace(host, manifest, content, root, archive.name, stamp, beside=archive.parent)
+        history.restored(root, manifest['created'])
         access_again(again, restored=True)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
@@ -595,5 +603,6 @@ def rotate_key(host, *, create_key, confirm_word=None, run=None):
             leftover.unlink(missing_ok=True)
     manager.atomic_text(manager.public_path(), public + '\n', 0o644)
     manager.atomic_text(manager.verified_marker(), 'verified\n', 0o644)
+    history.add('backup.key', root=manager.root())
     status('  ✓', 'The recovery key was changed and the old backups were deleted', 'success')
     print('  Only the new key opens your backups now.')

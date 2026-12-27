@@ -4,6 +4,7 @@ from terminal_format import blank_line, columns, heading as _heading, status as 
 from terminal_format import output as print
 import access as ways
 import events
+import history
 import interaction
 import release
 import setup_config
@@ -26,6 +27,7 @@ def _set_up(way):
     """The scripts skip what is finished."""
     code=subprocess.run(['bash',*_script('access.sh')]).returncode
     if code:raise SystemExit(code)
+    history.add('access.on',id=way.ID,way=way.LABEL)
     _status('',f'Your services can be reached from outside with {way.LABEL}','success')
 
 def _add(config,way):
@@ -38,6 +40,7 @@ def _turn_off(config,way):
     note=way.turn_off()
     _save(config,ways.without(ways.saved(config),way.ID))
     subprocess.run(['sudo','bash',*generate],check=True)
+    history.add('access.off',id=way.ID,way=way.LABEL)
     _status('',f'Your services can no longer be reached through {way.LABEL}','success')
     blank_line()
     print(f"  In {way.LABEL}, {way.removal(config['domain']['name'])}.")

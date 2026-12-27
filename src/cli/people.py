@@ -223,15 +223,21 @@ def edit():
     finally:copy_of.unlink(missing_ok=True)
 
 def _setup(q):
-    q.add_argument('action',nargs='?',choices=['edit','apply','confirm','remove','delete']);q.add_argument('name',nargs='*')
+    q.add_argument('action',nargs='?',choices=['edit','apply','confirm','remove','delete','history']);q.add_argument('name',nargs='*')
+    q.add_argument('--all',action='store_true');q.add_argument('--json',action='store_true')
 
 @registry.command('people',setup=_setup,rows=[('ACCOUNTS AND SERVICES',371,'mlsk people','The list of people for mail and accounts: add, change, remove'),
                                               ('ACCOUNTS AND SERVICES',372,'mlsk people edit','The whole list in a text editor, for many people at once'),
                                               ('ACCOUNTS AND SERVICES',373,'mlsk people apply','Creates and changes the accounts of the people on the list'),
                                               ('ACCOUNTS AND SERVICES',374,'mlsk people confirm','Gives the shared passwords to those who accepted the invitation'),
                                               ('ACCOUNTS AND SERVICES',375,'mlsk people remove NAME','Takes the access away, the files stay'),
-                                              ('ACCOUNTS AND SERVICES',376,'mlsk people delete NAME','Gives the files of somebody who left to another person, or deletes them')])
+                                              ('ACCOUNTS AND SERVICES',376,'mlsk people delete NAME','Gives the files of somebody who left to another person, or deletes them'),
+                                              ('ACCOUNTS AND SERVICES',378,'mlsk people history [NAME] [--all]','What happened with the people and their accounts, and who did it')])
 def _run_people(a):
+    if a.action=='history':
+        import cli.history as history
+        return history.show_people(' '.join(a.name).strip(),a.all,a.json)
+    if a.all or a.json:base.abort('This is only for the history:','mlsk people history --all')
     if not sys.stdin.isatty():base.abort('Run this in an interactive terminal:','mlsk people')
     if a.action in (None,'edit'):return edit() if a.action else show()
     import cli.accounts as accounts

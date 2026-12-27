@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 import app_registry
+import history
 from app_import import deployment_preflight
 from app_manifest import ManifestError, validate_manifest
 from compose_files import SOURCE_OVERRIDES
@@ -92,4 +93,5 @@ def adopt(root: Path, target: str, domain: str, *, preflight=deployment_prefligh
         # Never leave a half-adopted entry: a saved draft without a draft folder is not usable.
         app_registry.unregister(root, slug)
         raise
+    history.add("app.added", root=root, id=slug, name=app_registry.names(root).get(slug, slug))
     return {"slug": slug, "state": "prepared", "notices": notices}

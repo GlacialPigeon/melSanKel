@@ -6,6 +6,7 @@ import catalogue
 import channels
 import compose_files
 from catalogue import read_env
+import history
 import notifications
 import plugins
 import cli.registry as registry
@@ -119,6 +120,7 @@ def _run_ntfy_device(a):
             if a.name not in known:
                 base.abort(f'There is no device {a.name}.'+(' The devices are: '+', '.join(known)+'.' if known else ''))
             ntfy_admin.remove_device(_ntfy_runner,a.name)
+            history.add('messages.device_removed',name=a.name)
             _status('',f'{a.name} can no longer send messages','success')
         else:_add_device(a.name,known)
     except ntfy_admin.NtfyError as error:base.abort(str(error),'mlsk logs ntfy')
@@ -129,6 +131,7 @@ def _add_device(name,known):
     if name in known:base.abort(f'{name} is there already. For a new token, remove it first:','sudo mlsk ntfy-device remove '+name)
     if name in {user for user,_,_ in ntfy_admin.users(read_env(base.ROOT/'ntfy/.env'))}:base.abort(f'ntfy uses the name {name} itself. Choose another one.')
     token=ntfy_admin.add_device(_ntfy_runner,name,catalogue.password())
+    history.add('messages.device_added',name=name)
     _status('',f'{name} can send messages','success')
     blank_line();columns([('Address','https://ntfy.'+catalogue.DOMAIN+'/'+ntfy_admin.DEVICE_TOPIC),('Token',token)]);blank_line()
     print('  The token is shown only now. Enter both on the device.')
@@ -148,6 +151,7 @@ def ntfy_rotate():
         token=ntfy_admin.add_token(_ntfy_runner,env)
     except ntfy_admin.NtfyError as error:base.abort(str(error),'sudo mlsk ntfy-rotate')
     base.env_update('ntfy',{'NTFY_READER_PASSWORD':password,'NTFY_PUBLISHER_TOKEN':token})
+    history.add('messages.passwords')
     _status('','ntfy has a new token, and the phones a new password','success')
     changed,problems=[],[]
     try:

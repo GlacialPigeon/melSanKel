@@ -6,6 +6,8 @@ import backup_changes
 import backup_manager
 import backup_session
 import core_images
+import history
+import history_versions
 import interaction
 import nextcloud_upgrade as steps
 import plugins
@@ -71,14 +73,17 @@ def upgrade():
     with backup_manager.operation_lock():
         base.task(['docker','pull','--platform',services.catalogue.PLATFORM,wanted],f'Downloading Nextcloud {major}',f'Downloaded Nextcloud {major}')
         _back_up()
+        history_versions.started(base.ROOT,SERVICE)
         try:steps.run(base.ROOT,wanted,major,Host())
         except steps.Failed as error:
+            history.add('service.not_updated',id=SERVICE,name='Nextcloud',to=str(major),ok=False)
             _status('',f'The upgrade did not work. Nextcloud {current} is back, with all files.','error',file=sys.stderr)
             print('  Reason: '+str(error))
             raise SystemExit(1) from None
         import change_journal
         try:change_journal.reseal_managed_dir(str(base.ROOT/SERVICE))
         except (OSError,ValueError):pass  # an installation in another folder has no record
+    history_versions.look_quietly(base.ROOT)
     _status('',f'Nextcloud is upgraded to {major}','success')
 
 @registry.command('nextcloud', docker=True, setup=lambda q: q.add_argument('action',choices=['upgrade']), rows=[('ACCOUNTS AND SERVICES', 344, 'sudo mlsk nextcloud upgrade', 'The next major version of Nextcloud, with a backup first')])

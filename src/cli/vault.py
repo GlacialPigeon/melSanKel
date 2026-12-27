@@ -8,6 +8,7 @@ from interaction import ask
 from setup_config import load as load_setup
 from vault_sync import sync as vault_sync
 import backup_manager
+import history
 import notifications
 import vault_admin
 import vault_push
@@ -95,6 +96,7 @@ def vault_signups_close():
         if read_env(base.ROOT/'vaultwarden/.env').get('SIGNUPS_ALLOWED')!='false':
             base.abort('Vaultwarden still accepts new accounts. Check its settings:','mlsk logs vaultwarden')
         vault_admin.clear_window(base.ROOT)
+        if not already:history.add('vault.signups_closed')
         if os.geteuid()==0:_timer(vault_admin.TIMER)
         if opened:_tell('recovery',SIGNUPS_CLOSED,_by('Closed')+'.')
         _vault_ready()
@@ -124,6 +126,7 @@ def vault_signups_open(minutes_text=None):
     if not services.is_running('vaultwarden'):base.abort('Start Vaultwarden first:','mlsk start vaultwarden')
     until,scheduled=_open_for(minutes,{'SIGNUPS_ALLOWED':'true'},'Opening the registration',vault_admin.WINDOW,vault_admin.TIMER,'vault-signups-expire',
         'Vaultwarden accepts new accounts',_by('Opened')+('' if _through_bot() else ' on this server'),'mlsk vault signups close')
+    history.add('vault.signups_open',minutes=minutes)
     domain=load_setup()['domain']['name']
     _status('','Vaultwarden accepts new accounts '+vault_admin.spoken_window(until,minutes),'success')
     blank_line();print('  The new person opens this address and chooses Create account:')
@@ -133,7 +136,7 @@ def vault_signups_open(minutes_text=None):
     print('  Registration closes by itself'+('' if scheduled else ' within five minutes after that time')+'. To close it now:')
     blank_line();_commands('mlsk vault signups close')
 
-def _expire(window,setting,doing,title,body):
+def _expire(window,setting,doing,title,body,event):
     """End a window whose time is over; called by its timer and by the periodic check, which tries again when this fails.
 
     The saved end time goes only when Vaultwarden runs with the new setting: until then every run applies it again. The message does not
@@ -148,16 +151,17 @@ def _expire(window,setting,doing,title,body):
             with _one_change():base.env_update('vaultwarden',setting)
     except (OSError,RuntimeError,subprocess.CalledProcessError):return
     vault_admin.clear_window(base.ROOT,window)
+    history.add(event)
     _tell('recovery',title,body)
 
 SIGNUPS_CLOSED='Vaultwarden registration is closed'
 ADMIN_OFF='Vaultwarden admin page is off'
 
 def vault_signups_expire():
-    _expire(vault_admin.WINDOW,{'SIGNUPS_ALLOWED':'false'},'Closing the registration',SIGNUPS_CLOSED,'The time for new accounts is over.')
+    _expire(vault_admin.WINDOW,{'SIGNUPS_ALLOWED':'false'},'Closing the registration',SIGNUPS_CLOSED,'The time for new accounts is over.','vault.signups_closed')
 
 def vault_admin_expire():
-    _expire(vault_admin.ADMIN_WINDOW,{'ADMIN_TOKEN':''},'Turning off the admin page',ADMIN_OFF,'Its time is over.')
+    _expire(vault_admin.ADMIN_WINDOW,{'ADMIN_TOKEN':''},'Turning off the admin page',ADMIN_OFF,'Its time is over.','vault.admin_off')
 
 def _vault_hash(token):
     argv=['docker','compose',*compose_files.arguments(base.ROOT/'vaultwarden'),'exec','app','/vaultwarden','hash']
@@ -174,6 +178,7 @@ def vault_admin_enable(minutes_text=None):
     except vault_admin.VaultError as error:base.abort(str(error),'mlsk logs vaultwarden')
     until,scheduled=_open_for(minutes,{'ADMIN_TOKEN':hashed},'Turning on the admin page',vault_admin.ADMIN_WINDOW,vault_admin.ADMIN_TIMER,'vault-admin-expire',
         'Vaultwarden admin page is on',_by('Turned on')+' on this server','mlsk vault admin disable')
+    history.add('vault.admin_on',minutes=minutes)
     _heading('VAULTWARDEN ADMIN PAGE')
     print('  The admin page is on '+vault_admin.spoken_window(until,minutes)+':')
     web_address('https://vault.'+load_setup()['domain']['name']+'/admin')
@@ -190,6 +195,7 @@ def vault_admin_disable():
         _vault_apply({'ADMIN_TOKEN':''})
         vault_admin.clear_window(base.ROOT,vault_admin.ADMIN_WINDOW)
         if os.geteuid()==0:_timer(vault_admin.ADMIN_TIMER)
+        if was_on:history.add('vault.admin_off')
         if was_on:_tell('recovery',ADMIN_OFF,_by('Turned off')+'.')
         _vault_ready()
 
@@ -215,6 +221,7 @@ def vault_push_on():
         except vault_push.PushError as error:_status('',str(error),'error')
     with base.no_line('Restarting Vaultwarden'):
         _vault_apply(values);_vault_ready()
+    history.add('vault.push_on')
     _status('','Phones are told about changes. Turn it off: sudo mlsk vault push off','success')
     print('  On every phone, log out of the Bitwarden app and log in again.')
 
@@ -225,6 +232,7 @@ def vault_push_off():
         with base.no_line('Restarting Vaultwarden'):_vault_apply(vault_push.OFF);_vault_ready()
     else:  # stopped on purpose: the setting counts from its next start
         with _one_change():base.env_update('vaultwarden',vault_push.OFF)
+    history.add('vault.push_off')
     _status('','Phones are no longer told about changes','success')
 
 def _push_settings():

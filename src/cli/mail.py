@@ -5,6 +5,7 @@ from terminal_format import output as print, command_block as _commands
 from catalogue import read_env
 import backup_manager
 import catalogue
+import history
 import interaction
 import mail_relay
 import people
@@ -43,9 +44,10 @@ def _devices(value):
     base.require_root()
     if value=='off':
         if not is_on:_status('','It was off already','info');return
-        _listen(ONLY_HERE);_status('','Devices in your network can no longer send mail to this server','success')
+        _listen(ONLY_HERE);history.add('mail.devices_off');_status('','Devices in your network can no longer send mail to this server','success')
         return
     _listen(base.HOST+':1025:1025')
+    if not is_on:history.add('mail.devices_on')
     _status('','Devices in your network can send mail to this server','success')
     blank_line();columns([('Server',base.HOST),('Port','1025, without encryption and password')]);blank_line()
     print('  If the device wants a username and a password, write any. The username is shown beside its mail.')
@@ -126,11 +128,13 @@ def turn_on():
         if answer==3:return
         break
     _apply(mail_relay.settings(known['server'],int(known['port']),known['username'],password,kind,known['sender'],[person['email'] for person in listed]),known['sender'])
+    history.add('mail.on')
     _status('',_to_the_list(len(listed)),'success')
 
 def turn_off():
     if not mail_relay.saved(base.ROOT):_status('','It was off already','info');return
     _apply({**mail_relay.OFF,'MAIL_SENDER':''},catalogue.EMAIL)
+    history.add('mail.off')
     _status('','All mail stays on this server, in Mailpit','success')
 
 def refresh():

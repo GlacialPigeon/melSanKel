@@ -6,6 +6,7 @@ from terminal_format import output as print, command_block as _commands
 from catalogue import read_env
 from interaction import ask
 import backup_manager
+import history
 import cli.registry as registry
 import cli.base as base
 
@@ -56,6 +57,7 @@ def setup():
         if not problem:break
         _status('',problem+' Copy the address again.','error')
     _use(address)
+    history.add('alarm.on')
     _status('','The alarm is on. Turn it off: '+OFF,'success')
 
 def off():
@@ -63,6 +65,7 @@ def off():
     if not _is_on():
         _status('','The alarm was off already','info');return
     _use('')
+    history.add('alarm.off')
     _status('','The alarm is off','success')
     print('  Pause or delete the check at the outside service too, or it writes to you.')
 

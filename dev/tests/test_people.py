@@ -95,7 +95,7 @@ class File(Case):
         with patch.object(command, '_editor', lambda: ['editor']), \
                 patch.object(command.subprocess, 'run', lambda argv, check: Path(argv[1]).write_text(versions.pop(0) if versions[0] is not None else (versions.pop(0), Path(argv[1]).read_text())[1])):
             text = self.menu(*typed, run=command.edit)
-        self.assertEqual([path.name for path in (self.root / '_lab').iterdir() if path.name != 'people.yaml'], [], 'no copy is left')
+        self.assertEqual([path.name for path in (self.root / '_lab').iterdir() if path.name not in ('people.yaml', 'history-people.jsonl')], [], 'no copy is left')
         return text
 
     def test_fifteen_people_at_once(self):

@@ -16,6 +16,7 @@ import cli.proxy as proxy
 import default_site
 import dhcp_probe
 import domain_address
+import history
 from terminal_format import Progress, blank_line, status, web_address
 from terminal_format import output as print
 
@@ -168,4 +169,5 @@ def renew():
     client = proxy.Npm()
     client.authenticate(timeout=30, quiet=True)
     make_certificate(catalogue.DOMAIN, folder, _upload(client))
+    history.add('certificate.renewed')
     base._operations_log(f'The certificate for {base.WILDCARD} was renewed on {datetime.date.today()}')

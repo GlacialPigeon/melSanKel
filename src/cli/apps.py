@@ -5,6 +5,7 @@ from terminal_format import blank_line, columns, command_block, heading, status,
 import app_registry
 import backup_manager
 import devices
+import history
 from app_manifest import ManifestError
 from interaction import ask
 from setup_config import load as load_setup
@@ -98,6 +99,7 @@ def _add_device(device):
                 _drop_device(device,host);raise
     except (OSError,ValueError,RuntimeError) as error:
         base.abort(f'{name} was not added. '+str(error),*getattr(error,'commands',()))
+    history.add('device.added',id=device['slug'],name=name)
     if device['host']!=load_setup()['network']['gateway']:  # the router keeps its own address
         print(f"  Its address must stay the same: reserve {device['host']} in your router.")
     _notes(warnings)
@@ -124,6 +126,7 @@ def _device_action(a,device):
     if a.action!='remove':base.abort(name+' is a device in your network, there is nothing to start. Look at it with:','mlsk app list')
     with backup_manager.operation_lock(),base.one_line('Removing '+name,name+' was removed. The device itself stays as it is'):
         left=_drop_device(device,services.LabHost())
+    history.add('device.removed',id=device['slug'],name=name)
     if left:_notes(['This is still there, delete it yourself: '+', '.join(left)])
 
 def _wizard(a):

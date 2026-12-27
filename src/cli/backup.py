@@ -187,10 +187,11 @@ def backup_verify_now():
 def _run_restore_install(a):
     """The data part of `bash install.sh restore`: the backup is unpacked and confirmed, the services are prepared and stopped."""
     base.require_root()
-    import backup_restore,restore_install
+    import backup_restore,history,restore_install
     with backup_manager.operation_lock():
         manifest,content=restore_install.content()
         backup_restore.replace(BackupHost(),manifest,content,backup_manager.root(),restore_install.saved_name(),time.strftime('%Y%m%dT%H%M%S'),new_device=True,beside=restore_install.place())
+        history.restored(backup_manager.root(),manifest['created'])
 
 @registry.command('backup-verify', internal=True)
 def _run_backup_verify(a):

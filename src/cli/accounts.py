@@ -3,6 +3,7 @@ import os, subprocess
 from terminal_format import blank_line, columns, status as _status, web_address
 from terminal_format import output as print
 import accounts
+import history
 import interaction
 import mail_relay
 import people
@@ -56,6 +57,10 @@ def _organization(vault):
 def _opened():
     return vault_sync.opened('melSanKel needs the Vaultwarden account of the owner for this.')
 
+def _note(event,person,services_=None,**values):
+    """In the history of people. An empty list of services says nothing."""
+    if services_!=[]:history.add(event,root=base.ROOT,id=person['id'],name=person['name'],**({} if services_ is None else {'services':[_label(service) for service in services_]}),**values)
+
 def _names(services_):return ', '.join(_label(service) for service in services_)
 
 def _by_id(data):return {person['id']:person for person in data['people']}
@@ -90,6 +95,9 @@ def apply():
         vault=vault_people.Vault(env,server);_organization(vault);_prepare(modules)
         for key in dict.fromkeys([*plan.missing,*plan.changes]):
             person=listed[key];failed=_one(vault,modules,data,state,person,[*plan.missing.get(key,[]),*plan.changes.get(key,[])],existing,invited)
+            wrong=[service for service,_ in failed]
+            for event,done in (('account.made',plan.missing),('account.changed',plan.changes)):_note(event,person,[service for service in done.get(key,[]) if service not in wrong])
+            _note('account.failed',person,wrong,ok=False)
             if failed:
                 problems+=1
                 for service,reason in failed:_status('',f'{person["name"]}, {_label(service)}: {reason}','error')
@@ -154,8 +162,10 @@ def _close(vault,modules,state,person):
     except PROBLEMS as error:failed.append((VAULT,_reason(error)))
     for service,reason in failed:_status('',f'{person["name"]}, {_label(service)}: {reason}','error')
     if failed:
+        _note('account.not_closed',person,[service for service,_ in failed],ok=False)
         _status('',f'{person["name"]} still has access there. Try it again with: mlsk people apply','warning');return failed
     state[person['id']]['closed']=accounts.now();accounts.save(base.ROOT,state)
+    _note('account.closed',person,list(made))
     _status('',f'{person["name"]} has no access any more','success')
     if known:
         blank_line();print(f'  {_first(person["name"])} knew these shared passwords, change them:');blank_line()
@@ -239,6 +249,8 @@ def delete(name=None):
         with base.no_line('Vaultwarden'):vault.forget(person)
     if VAULT in state[person['id']]['services']:accounts.forget(state,person['id'],VAULT)
     state[person['id']]['deleted']=accounts.now();accounts.save(base.ROOT,state)
+    if to:_note('files.given',person,to=to['name'],to_id=to['id'])
+    else:_note('files.deleted',person)
     _status('',f"{to['name']} has the files and documents of {person['name']}" if to else f"The files and documents of {person['name']} are deleted",'success')
 
 def confirm():
@@ -252,11 +264,13 @@ def confirm():
             print(f"  {person['name']} accepted the invitation.")
             if _choose(f"Confirm, {_first(person['name'])} gets the shared passwords",'Not now')==1:
                 with base.no_line('Confirming'):vault.confirm(member)
+                _note('account.confirmed',person)
                 _status('',f"{person['name']} has the shared passwords",'success');blank_line()
         for person,member in silent:
             print(f"  {person['name']} has not accepted the invitation yet. It is valid for five days.")
             if _choose('Send it again','Not now')==1:
                 with base.no_line('Sending'):vault.invite_again(member)
+                _note('account.invited',person)
                 _status('','The invitation is sent again','success');blank_line()
         if not accepted and not silent:_status('','Everybody is confirmed','success')
 

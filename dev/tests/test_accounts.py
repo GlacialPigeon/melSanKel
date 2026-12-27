@@ -17,6 +17,7 @@ import accounts
 import cli.accounts as command
 import cli.base as base
 import cli.people as people_command
+import history
 import people
 import plugins
 import vault_people
@@ -252,6 +253,18 @@ class Leaving(Case):
         self.assertTrue(accounts.load(self.root)['p-2']['deleted'], 'what he had is still known, an old backup holds it')
         self.assertIn('There is nobody.', self.run_it('delete', name='Bor Žagar', stops=True))
 
+    def test_the_history_of_a_person(self):
+        self.vault.people['bor@example.com']['status'] = 1
+        self.run_it('confirm', '1', '2')
+        self.cloud.broken = 'close'
+        self.run_it('remove', '1', name='Bor Žagar', stops=True)
+        self.cloud.broken = ''
+        self.run_it('apply', '1')
+        self.run_it('delete', '1', '1', name='Bor Žagar')
+        lines = [(item['text'], item['result']) for item in history.load(self.root, history.PEOPLE) if item['subject']['id'] == 'p-2']
+        self.assertEqual(lines, [('added to the list: user, it', 'done'), ('account made in Vaultwarden, Nextcloud, Paperless', 'done'), ('confirmed in Vaultwarden', 'done'),
+                                 ('taken off the list', 'done'), ('still has access to Nextcloud', 'failed'), ('lost access everywhere', 'done'), ('files given to Ana Example', 'done')])
+
     def test_delete_needs_the_name(self):
         self.assertIn('mlsk people remove "Bor Žagar"', self.run_it('delete', name='Bor Žagar', stops=True))
         self.run_it('remove', '1', name='bor@example.com')
@@ -321,9 +334,9 @@ class Leaving(Case):
         self.run_it('delete', '2', 'bor', name='Bor Žagar')
         self.times('p-1', made='20260101T000000Z', since='20260101T000000Z')
         self.times('p-2', made='20260101T000000Z', closed='20260601T000000Z', deleted='20260601T000000Z')
-        self.assertEqual(accounts.lost_after(self.root, '20260701T000000Z'), [], 'he was gone already')
-        self.assertEqual(accounts.lost_after(self.root, '20251201T000000Z'), [], 'he was not there yet')
-        self.assertEqual(accounts.lost_after(self.root, '20260501T000000Z'), ['Bor Žagar'])
+        self.assertEqual(accounts.lost_after(self.root, '20260701T000000Z'), {}, 'he was gone already')
+        self.assertEqual(accounts.lost_after(self.root, '20251201T000000Z'), {}, 'he was not there yet')
+        self.assertEqual(accounts.lost_after(self.root, '20260501T000000Z'), {'p-2': 'Bor Žagar'})
         self.assertFalse(accounts.restored(self.root, '20260701T000000Z', 'nextcloud'))
         self.assertTrue(accounts.restored(self.root, '20260501T000000Z', 'nextcloud'))
         self.cloud.users['bor.zagar'] = {'active': True, 'email': 'bor@example.com'}

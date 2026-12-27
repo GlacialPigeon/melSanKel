@@ -6,6 +6,7 @@ import cli.registry as registry
 import cli.base as base
 import events
 import formats
+import history
 import migrations
 import release
 import self_update
@@ -75,6 +76,8 @@ def self_update_command(check=False,to=None,allow_incompatible=False):
     code=subprocess.run(['bash',str(clone/'install.sh'),'refresh-cli']).returncode
     if code:base.abort('The new release is downloaded, but mlsk still runs the old one. Try again in the folder of melSanKel:','bash install.sh refresh-cli')
     subprocess.run(['sudo','/usr/local/bin/mlsk','internal','migrate'],check=False)
+    base.apply_runtime()
+    history.add('server.updated',to=target.lstrip('v'),before=release.VERSION)
     _status('',f'melSanKel is updated to {target.lstrip("v")}','success')
 
 def _setup_self_update(q):

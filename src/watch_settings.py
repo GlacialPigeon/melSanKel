@@ -19,6 +19,8 @@ import os
 import re
 from pathlib import Path
 
+import history_settings
+
 VERSION = 1
 FILE = '_lab/watch-settings.json'
 
@@ -183,7 +185,7 @@ def save(root, values: dict) -> None:
     # The upstream DNS lives in Pi-hole's own settings (pihole/.env), which are the truth; it is not stored here.
     changed = {key: value for key, value in values.items()
                if key in SETTINGS and SETTINGS[key][1] != 'dns' and value != SETTINGS[key][0]}
-    target = path(root)
+    target, before = path(root), load(root)
     text = json.dumps({'version': VERSION, 'values': changed}, indent=2, sort_keys=True) + '\n'
     temporary = target.with_name('.' + target.name + '.tmp')
     fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644)
@@ -192,6 +194,7 @@ def save(root, values: dict) -> None:
         stream.flush()
         os.fsync(stream.fileno())
     os.replace(temporary, target)
+    history_settings.checks(root, *({key: item[key] for key in item if SETTINGS[key][1] != 'dns'} for item in (before, {**before, **values})))
 
 
 def change(values: dict, key: str, text: str) -> dict:

@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import bot_text
+import history_settings
 import plugins
 from bot_text import ACTIONS_OFF, DANGER_OFF, Proposal, ago, esc  # noqa: F401  (the bot's tests and commands use these names)
 
@@ -224,7 +225,7 @@ def settings(root) -> dict:
 def save_settings(root, values: dict) -> None:
     """Written by root, readable by everybody: there is no secret in it, and `mlsk telegram bot status` and `mlsk doctor` run
     without sudo (an unreadable file would look like a bot that is off)."""
-    target = Path(root) / SETTINGS_FILE
+    target, before = Path(root) / SETTINGS_FILE, settings(root)
     text = json.dumps({'version': SETTINGS_VERSION, 'enabled': bool(values['enabled']), 'actions': bool(values['actions']), 'danger': bool(values.get('danger'))}, indent=2) + '\n'
     temporary = target.with_name('.' + target.name + '.tmp')
     fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644)
@@ -234,6 +235,7 @@ def save_settings(root, values: dict) -> None:
         stream.flush()
         os.fsync(stream.fileno())
     os.replace(temporary, target)
+    history_settings.bot(root, before, values)
 
 
 # --- Telegram ---------------------------------------------------------------------------------------------------------------------

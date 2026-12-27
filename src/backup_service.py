@@ -20,6 +20,8 @@ import backup_changes
 import backup_manager as manager
 import backup_restore as full
 import backup_session
+import history
+import history_versions
 import plugins
 import restore_extra
 import restore_images
@@ -277,7 +279,7 @@ def restore(host, archive=None, *, ask_key=None):
             blank_line()
         when = when_made(archive.name)
         stamp = manifest['created']
-        again = [] if part == SETTINGS else accounts.lost_after(manager.root(), stamp, slug)
+        again = {} if part == SETTINGS else accounts.lost_after(manager.root(), stamp, slug)
         _agree(name, when, again)
         replace(host, manifest, content, slug, name, part, when, documents)
     finally:
@@ -324,7 +326,7 @@ def _restore_from_store(host, slug, name):
     _restored(name, slug, stamp, again)
 
 
-def _people(name, slug, stamp, again=()):
+def _people(name, slug, stamp, again=None):
     """The accounts in this service are older than the list of people now."""
     changed = accounts.restored(manager.root(), stamp, slug)
     full.access_again(again, restored=True)
@@ -335,6 +337,7 @@ def _people(name, slug, stamp, again=()):
 
 def _restored(name, slug, stamp, again, accounts_too=True):
     status('', f'{name} is restored', 'success')
+    history.restored(manager.root(), stamp, slug, name)
     print('  Something is wrong? Bring back what was there before:')
     blank_line()
     command_block('sudo mlsk backup undo')
@@ -357,10 +360,13 @@ def undo(host):
     host.stop([slug])
     _back(manager.root() / slug, folder, lambda child, directory: _wanted(slug, child, directory, note['part']), note['changed'])
     forget_undo()
+    history.add('service.restore_undone', root=manager.root(), id=slug, name=name)
     try:
         _start(host, slug)
     except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
         raise RuntimeError(f'{name} is back as it was, but it does not run: {error}. Look at: mlsk logs {slug}') from None
+    finally:
+        history_versions.look_quietly(manager.root(), tell=False, only=slug)
     status('', f'{name} is back as it was before the restore', 'success')
     if note['part'] != SETTINGS:
         _people(name, slug, time.strftime('%Y%m%dT%H%M%SZ', time.gmtime(note['time'])))

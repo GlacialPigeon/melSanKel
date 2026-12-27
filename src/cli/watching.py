@@ -5,6 +5,7 @@ from terminal_format import output as print
 import catalogue
 from catalogue import read_env
 import backup_manager
+import history_versions
 import notifications
 import wud_selfupdate
 import watch
@@ -175,6 +176,7 @@ def watch_run():
             vault.vault_signups_expire()  # the safety net of the sign-up window (11.4); inside the lock, because it restarts Vaultwarden
             vault.vault_admin_expire()
             watch.run(host)
+            history_versions.look_quietly(base.ROOT)
     except RuntimeError as error:
         if str(error).startswith('Another melSanKel maintenance operation'):
             print('  Skipped: a backup or another maintenance operation is running.')

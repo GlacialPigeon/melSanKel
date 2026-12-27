@@ -8,6 +8,8 @@ import backup_manager
 import backup_service
 import catalogue
 import extras
+import history
+import history_versions
 import interaction
 import mail_relay
 import setup_config
@@ -82,6 +84,8 @@ def add(name):
     if answers:blank_line()
     _set_up(config,module,answers)
     entry=base.app(module.ID)
+    history_versions.look_quietly(base.ROOT,tell=False,only=module.ID)
+    history.add('service.installed',id=module.ID,name=module.LABEL)
     _status('',f'{module.LABEL} is installed: '+entry['url'].rstrip('/'),'success')
     if hasattr(module,'installed_note'):
         blank_line();print('  '+module.INSTALLED_TITLE);blank_line();columns(module.installed_note(base.ROOT),indent='    ')
@@ -149,6 +153,7 @@ def remove(name):
         for other in [part for part in extras.modules() if getattr(part,'EXTRA_OF','')==module.ID and part.ID in extras.chosen(config)]:
             _take_away(config,other,True);config=setup_config.load()
         notes=_take_away(config,module,answer==2)
+        history.add('service.removed',id=module.ID,name=module.LABEL,holds=keeps,deleted=answer==2)
         if answer==2 and getattr(module,'CHANGES_ONLY',False):left=_forget_copies(module)
     _status('',f'{module.LABEL} is removed'+('' if answer==1 else f', the {keeps} too'),'success')
     if answer==1:
@@ -186,6 +191,8 @@ def scanner_on():
     if SCANNER not in extras.chosen(config):
         if _port_taken(module.PORT):base.abort('This server shares folders with another program already (Samba), so the folder for scanners cannot be added.')
         _set_up(config,module,{})
+        history_versions.look_quietly(base.ROOT,tell=False,only=SCANNER)
+        history.add('scanner.on')
         _status('','Scanners can save to this server','success');blank_line()
         scanner_show()
         blank_line();print('  Save the password in Vaultwarden:');blank_line();command_block('mlsk vault sync')
@@ -196,6 +203,7 @@ def scanner_off():
     config=setup_config.load()
     if SCANNER in extras.chosen(config):
         with backup_manager.operation_lock():_take_away(config,_scanner(),True)
+        history.add('scanner.off')
     _status('','Scanners cannot save to this server any more. The documents in Paperless stay','success')
 
 def _failed(action,*arguments,service='paperless'):

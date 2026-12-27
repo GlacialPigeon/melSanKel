@@ -3,6 +3,7 @@ import difflib, subprocess
 from terminal_format import blank_line, color, columns, heading as _heading, status as _status
 from terminal_format import output as print
 import backup_manager
+import history
 import watch_settings
 import cli.registry as registry
 import cli.base as base
@@ -69,6 +70,7 @@ def config_set(key,text):
             except subprocess.CalledProcessError:
                 base.env_update('pihole',{'FTLCONF_dns_upstreams':values[key].replace(',',';')})
                 base.abort('Pi-hole did not start with the new servers. The old ones are back.','mlsk logs pihole')
+        history.add('setting.changed',id=key,name=key,to=updated[key].replace(',',', '),before=values[key].replace(',',', '))
         _status('','Pi-hole now asks '+updated[key].replace(',',', ')+'. It restarted; DNS was gone for a moment.','success')
     watch_settings.save(base.ROOT,updated)
     if key!='dns.upstream':_status('',key+' is '+_said(key,updated[key])+' now'+(', the default' if default else ''),'success')
