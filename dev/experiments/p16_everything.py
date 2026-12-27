@@ -163,6 +163,7 @@ def backup():
     server.typed('sudo mlsk selftest', RULES)
     server.typed('sudo mlsk backup now', RULES)
     assert server.code == 0
+    say(server.run('mlsk history; mlsk people history'))
     server.typed('mlsk handover', RULES)
     assert server.code == 0
 
@@ -181,9 +182,22 @@ def same_server():
     assert 'has no access any more' in server.typed('mlsk people remove "Bor Example"', RULES)
     assert file()[0] in (401, 503)
     server.typed('mlsk doctor', RULES)
+    server.run('mlsk stop ntfy && mlsk start ntfy && sudo mlsk internal watch-run')
+    texts = told('mlsk people history "Bor Example"')
+    assert texts.count('lost access everywhere') == 2 and 'has access again, an older backup was restored' in texts, 'what happened after the backup is still there'
+    texts = told('mlsk history')
+    assert texts[0] == 'melSanKel was installed' and texts[1].startswith('Everything was restored from ') and texts[2:] == ['ntfy was stopped', 'ntfy was started'], texts
+    say(server.run('mlsk history; mlsk people history'))
 
 
 # --- the removal ------------------------------------------------------------------------------------------------------------------
+
+
+def told(command):
+    """The sentences of a history, as a web page gets them."""
+    data = json.loads(server.run(command + ' --json'))
+    assert data['server']['domain'] == DOMAIN and all(entry['actor']['name'] == 'mia' for entry in data['entries']), data
+    return [entry['text'] for entry in data['entries']]
 
 
 def removal():
@@ -211,6 +225,9 @@ def new_server():
     assert 'is not running' not in screen and '0 failed' in screen
     assert file()[1] == b'first' and papers() == ['scan'], (file(), papers())
     assert passwords() == known
+    texts = told('mlsk history')
+    assert texts[0] == 'melSanKel was installed' and texts[-1].startswith('Everything was restored from '), texts
+    assert 'account made in Vaultwarden, Nextcloud, Paperless' in told('mlsk people history "Bor Example"')
     server.typed('mlsk list', RULES)
     server.typed('sudo mlsk selftest', RULES)
     say('OK    the new server has everything')
