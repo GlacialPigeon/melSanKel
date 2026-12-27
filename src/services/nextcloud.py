@@ -83,7 +83,8 @@ def build(shared):
                           'interval': '30s', 'timeout': '10s', 'retries': 5, 'start_period': f'{START_SECONDS}s'}
     cron = a.add('cron', 'nextcloud', dict(env), ['./html:/var/www/html'], uid=WEB)
     cron['entrypoint'] = ['/cron.sh']
-    cron['init'] = True  # without it cron does not hear that it should stop, and every backup would wait a minute for it (P16)
+    # The image is stopped with a signal for its web server, which cron does not know: every backup waited a minute for it (P16).
+    cron.update(init=True, stop_signal='SIGTERM')
     cron['depends_on'] = {'app': {'condition': 'service_healthy'}}
     # Only the same major version: the next one needs steps of its own (`mlsk nextcloud upgrade`).
     exact = core_images.MODE == 'verified'
