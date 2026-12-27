@@ -28,7 +28,8 @@ class Extras(unittest.TestCase):
         state = Path(folder.name) / 'journal'
         for item in (patch.object(uninstall, 'STACKS_ROOT', self.root), patch.object(uninstall.os, 'geteuid', lambda: 0), patch.object(uninstall, 'load', lambda **_: {'paths': {'stacks_dir': str(self.root)}}),
                      patch.object(uninstall, '_confirm'), patch.object(uninstall, '_run', return_value=(True, '')), patch.object(uninstall, 'undo_host', return_value=[]),
-                     patch.object(journal, 'STATE', state), patch.object(journal, 'JOURNAL', state / 'changes.jsonl'), patch.object(journal, '_events', lambda: self.events),
+                     patch.object(journal, 'STATE', state), patch.object(journal, 'JOURNAL', state / 'changes.jsonl'), patch.object(journal, 'SNAPSHOTS', state / 'original-configs'),
+                     patch.object(journal, '_events', lambda: self.events),
                      patch.object(journal, 'plan', return_value=[]), patch.object(journal, 'restore_files', return_value=[]),
                      patch.dict(os.environ, {'COLUMNS': '80', 'NO_COLOR': '1', 'LC_ALL': 'C.UTF-8'})):
             item.start()
