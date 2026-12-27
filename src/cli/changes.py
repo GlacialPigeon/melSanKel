@@ -1,7 +1,6 @@
 """mlsk changes: the text file with everything that melSanKel changed on the server (src/changes_report.py)."""
 from terminal_format import blank_line, command_block, status as _status
 from terminal_format import output as print
-import backup_manager
 import changes_report
 import cli.registry as registry
 import cli.base as base
@@ -18,4 +17,4 @@ def _run_changes_write(a):
     """At the end of the installation. The report never stops it."""
     base.require_root()
     try:changes_report.write(base.load_setup())
-    except (*backup_manager.FAILS,KeyError) as error:_status('',f'The file with the changes could not be written: {error}','warning')
+    except Exception as error:_status('',f'The file with the changes could not be written: {error}','warning')

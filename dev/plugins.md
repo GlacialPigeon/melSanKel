@@ -95,6 +95,7 @@ the end (a higher number) unless there is a reason.
 | `CHANGES_ONLY` | true, optional | A big folder: it goes into the backup as changes only (`src/backup_changes.py`) |
 | `START_SECONDS` | number, optional | How long a start may take (default 180) |
 | `STOP_FIRST` | true, optional | The service is stopped while its data is copied or restored |
+| `PORTS`, `DOCKER_ACCESS` | text, optional | What its open ports in the network are for, and why it can control Docker: for the report about the changes (`src/changes_report.py`). A test asks for them when the service has either |
 
 Still outside the file: the one-time setup of Kuma, ntfy and Beszel (`mlsk internal ...`), the
 special checks of `mlsk watch` for ntfy and WUD. They stay in `src/cli/` and `src/watch.py`; moving them needs hooks that no
@@ -217,6 +218,7 @@ for each of them; that script skips what is finished and gets `restore` as its s
 | `NOTE` | text | Lines below the name in the wizard |
 | `STEP_NOTE` | text | The line below the heading of step 8: how long it takes and what the person does |
 | `MANUAL_STEP` | text | What nobody can do for the person, for `--answers` |
+| `SECURITY` | tuple | What is open now, why, and the risk, for the report about the changes (`src/changes_report.py`) |
 | `PROVIDER` | text, optional | The only domain provider it works with |
 | `step()` | function, optional | The part of the script that is written in Python: `mlsk internal access-way ID` |
 | `turn_off()` | function, optional | Stops it on this server, for `mlsk access`. Needs `removal` too |
