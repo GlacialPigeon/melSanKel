@@ -17,6 +17,11 @@ def offered() -> list:
     return sorted((module for module in modules() if hasattr(module, 'EXTRA')), key=lambda module: getattr(module, 'EXTRA_ORDER', module.ORDER))
 
 
+def listed(text: str) -> list[str]:
+    """`nextcloud, paperless` as a person writes it; `none` is an empty list."""
+    return [] if text.strip() == NONE else [name.strip() for name in text.split(',')]
+
+
 def saved(config) -> dict:
     return (config or {}).get('extras') or {'services': NONE}
 

@@ -67,7 +67,8 @@ def _device(value):
 def _extras(value):
     import extras
     known = [module.ID for module in extras.offered()]
-    if value != extras.NONE and (not set(value.split(',')) <= set(known) or len(value.split(',')) != len(set(value.split(',')))):
+    names = extras.listed(value)
+    if not set(names) <= set(known) or len(names) != len(set(names)):
         return 'none, or ' + ', '.join(known) + ' with commas between them is expected.'
 
 

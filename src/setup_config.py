@@ -934,7 +934,7 @@ def _extras_choice() -> dict:
     offered = extras.offered()
     prepared = answers.lookup("extras")
     if prepared is not None:
-        names = [] if prepared == extras.NONE else prepared.split(",")
+        names = extras.listed(prepared)
         _field("Extras", ", ".join(module.LABEL for module in offered if module.ID in names) or "none")
     else:
         print("  Do you want any extras? You can add them later with: mlsk extra")

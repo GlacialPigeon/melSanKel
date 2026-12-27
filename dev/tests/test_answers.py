@@ -131,6 +131,15 @@ class Questions(unittest.TestCase):
         with mock.patch('builtins.input', side_effect=AssertionError('asked')):
             self.assertEqual(interaction.ask('domain', key='domain'), 'a.duckdns.org')
 
+    def test_extras_with_a_space_after_the_comma(self):
+        import setup_config
+        answers.install(answers.Store({'extras': 'nextcloud, urbackup', 'urbackup_place': 'server'}))
+        with contextlib.redirect_stdout(io.StringIO()):
+            chosen = setup_config._extras_choice()
+        self.assertEqual(chosen, {'services': 'nextcloud,urbackup', 'urbackup_place': 'server'})
+        for wrong in ('nextcloud,,urbackup', 'nextcloud, nextcloud', 'nextcloud, other'):
+            self.assertIn('with commas between them', answers.validate_value('extras', wrong))
+
     def test_missing_key_is_asked(self):
         answers.install(answers.Store({'channel': 'both'}))
         with mock.patch('builtins.input', return_value='typed'), mock.patch('interaction.after_input'):
