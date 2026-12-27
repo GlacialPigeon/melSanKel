@@ -43,7 +43,8 @@ def save(root, state: dict) -> None:
 
 def with_accounts(installed) -> list:
     """The services with accounts of their own that are on this server."""
-    return [module for module in plugins.load('services') if hasattr(module, 'Accounts') and module.ID in installed]
+    found = [module for module in plugins.load('services') if hasattr(module, 'Accounts') and module.ID in installed]
+    return sorted(found, key=lambda module: getattr(module, 'EXTRA_ORDER', module.ORDER))
 
 
 def level(data: dict, group: str, area: str) -> str:

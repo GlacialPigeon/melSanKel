@@ -41,7 +41,7 @@ def rules(groups):
             found.actions.add(WorkflowAction.objects.create(type=WorkflowAction.WorkflowActionType.ASSIGNMENT, **action))
         return found.triggers.first(), found.actions.first()
     # A document without an owner is seen by everybody, so a scan belongs to the administrator from the start.
-    workflow('scans', 900, {'type': WorkflowTrigger.WorkflowTriggerType.CONSUMPTION, 'sources': [WorkflowTrigger.DocumentSourceChoices.CONSUME_FOLDER.value]}, {'assign_owner': admin})
+    workflow('scans', 900, {'type': WorkflowTrigger.WorkflowTriggerType.CONSUMPTION, 'sources': [str(WorkflowTrigger.DocumentSourceChoices.CONSUME_FOLDER.value)]}, {'assign_owner': admin})
     changed = set(Document.objects.filter(owner__isnull=True).values_list('pk', flat=True))
     Document.global_objects.filter(owner__isnull=True).update(owner=admin)
     for name, level in groups.items():
