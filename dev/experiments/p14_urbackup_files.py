@@ -62,8 +62,13 @@ link = re.search(r'https://\S+', screen.getvalue())[0]
 assert len(link) < 200
 with urllib.request.urlopen(link.replace('https://' + env['APP_DOMAIN'], f"http://127.0.0.1:{env['HOST_PORT']}"), timeout=60) as answer:
     assert answer.read(2) == b'MZ'
-with urllib.request.urlopen(link.replace('https://' + env['APP_DOMAIN'], f"http://127.0.0.1:{env['HOST_PORT']}").replace('os=windows', 'os=linux'), timeout=60) as answer:
-    Path('/tmp/client.sh').write_bytes(answer.read())
+for _ in range(40):  # only for this test: the program for Linux arrives a little later than the one for Windows
+    with urllib.request.urlopen(link.replace('https://' + env['APP_DOMAIN'], f"http://127.0.0.1:{env['HOST_PORT']}").replace('os=windows', 'os=linux'), timeout=60) as answer:
+        program = answer.read()
+    if len(program) > 5000:
+        break
+    time.sleep(5)
+Path('/tmp/client.sh').write_bytes(program)
 documents = Path('/tmp/pc')
 documents.mkdir(exist_ok=True)
 (documents / 'one.txt').write_text('first')
