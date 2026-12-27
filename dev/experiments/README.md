@@ -16,3 +16,4 @@ Pravi vsebniki na GitHubu, AMD64 in ARM64. Vsa gesla so naključna in veljajo sa
 - `p13_urbackup.sh`: UrBackup: geslo pred prvim zagonom, nastavitve, program za računalnik, pravi odjemalec
 - `p14_urbackup_files.sh`: datoteke melSanKel za UrBackup na svojem disku, `mlsk computer`, odklopljen disk
 - `p15_accounts.sh`: `mlsk people apply`, `confirm`, `remove` in `delete` s pravimi Vaultwarden, Nextcloud in Paperless, lastnik z dvostopenjsko prijavo
+- `p16_everything.sh`: prava namestitev z vsem vklopljenim v navideznem Debianu 13, nato osebe, kopija, obnova, odstranitev in nov strežnik iz kopije (okoli 35 minut, samo AMD64)

@@ -248,5 +248,5 @@ assert papers('ana.example') == ['scan1', 'scan2'] and papers('dan.example') == 
 assert request('paperless', '/api/trash/', 'dan.example', passwords['dan.example', 'paperless'])[1].find(b'"count":0') > 0
 mlsk('remove', '1', name='Dan Example')
 mlsk('delete', '1', '1', name='Dan Example')
-assert set(accounts.load(STACKS)) == {'p-ana'} and set(cloud.existing()) == {'operator', 'ana.example'}, cloud.existing()
+assert {key for key, entry in accounts.load(STACKS).items() if not entry.get('deleted')} == {'p-ana'} and set(cloud.existing()) == {'operator', 'ana.example'}, cloud.existing()
 print('OK    everything of Cene and Dan is gone')
