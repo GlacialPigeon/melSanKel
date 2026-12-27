@@ -1,6 +1,7 @@
 """See p16_everything.sh. Only what a person can do is done here: commands, answers and a browser."""
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -190,6 +191,41 @@ def same_server():
     say(server.run('mlsk history; mlsk people history'))
 
 
+# --- the backups on a disk of their own and on another device, then the disk is gone --------------------------------------------------
+
+
+def allow(screen):
+    """The owner of the other device allows the key of this server."""
+    server.run(f"echo '{re.findall(r'ssh-ed25519 [A-Za-z0-9+/=]+', screen)[-1]}' | sudo -u nas tee /home/nas/.ssh/authorized_keys >/dev/null")
+    return '1'
+
+
+def without_the_disk():
+    server.run('''sudo truncate -s 4G /disk.img && sudo mkfs.ext4 -q /disk.img && sudo mkdir -p /mnt/server-backup
+echo '/disk.img /mnt/server-backup ext4 loop,nofail 0 2' | sudo tee -a /etc/fstab >/dev/null
+sudo systemctl daemon-reload && sudo mount /mnt/server-backup && sudo chown mia: /mnt/server-backup
+sudo useradd -m nas && sudo -u nas mkdir -m 700 /home/nas/.ssh && sudo -u nas mkdir /home/nas/backups''')
+    places = iter('134')
+    server.typed('mlsk backup targets', [
+        (r'(?s)BACKUP DESTINATIONS.*Choice', lambda _: next(places)), (r'(?s)Change the folder.*Choice', '2'), (r'Folder \[', '/mnt/server-backup'),
+        (r'Server', '10.0.2.15'), (r'Username', 'nas'), (r'Folder on that device', '/home/nas/backups'), (r'(?s)Allow this key.*Choice', allow),
+        (r'(?i)recovery key', lambda _: key), *RULES])
+    assert server.code == 0
+    result = lambda: json.loads(server.run('sudo cat /opt/stacks/_lab/backup-result.json'))
+    assert result()['targets'] == {'local': 'VERIFIED', 'sftp': 'VERIFIED'}, result()
+    server.run('sudo umount /mnt/server-backup')
+    screen = server.typed('sudo mlsk backup now', RULES)
+    made = result()
+    assert server.code and 'Local folder: its disk is not connected (/mnt/server-backup)' in screen and made['targets'] == {'local': 'FAILED', 'sftp': 'VERIFIED'}, made
+    assert made['archive'] in server.run('sudo find /home/nas/backups -name "*.age"'), 'the other device has it'
+    assert not server.run('sudo ls -A /mnt/server-backup; sudo find /opt/stacks/_lab/staging -name "melsankel-*"'), 'nothing is left on the disk of the server'
+    say('OK    without the disk the other device still gets the backup')
+    server.run('sudo mount /mnt/server-backup')
+    server.typed('sudo mlsk backup now', RULES)
+    assert server.code == 0 and set(result()['targets'].values()) == {'VERIFIED'}
+    say('OK    with the disk everything is as before')
+
+
 # --- the removal ------------------------------------------------------------------------------------------------------------------
 
 
@@ -234,7 +270,7 @@ def new_server():
 
 
 failed = []
-for part in (people, backup, same_server, removal, new_server):
+for part in (people, backup, same_server, without_the_disk, removal, new_server):
     try:
         part()
     except Exception:  # the next part can still say something
