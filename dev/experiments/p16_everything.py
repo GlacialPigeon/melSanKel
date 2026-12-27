@@ -58,7 +58,8 @@ RULES = [
     (r'Enter the key to confirm', recovery_key),
     (r'\[default: |\(Enter = ', ''),
 ]
-RESTORE = [(r'(?i)type RESTORE', 'RESTORE'), (r'(?i)recovery key', lambda _: key), *RULES]
+RESTORE = [(r'(?i)type RESTORE', 'RESTORE'), (r'(?s)Where is the backup\?.*Choice', '3'), (r'(?i)backup file, or the folder', lambda _: server.run('ls -d ~/melSanKel_backups/*/').split()[0]),
+           (r'(?i)recovery key', lambda _: key), *RULES]
 known, bor = {}, {'Nextcloud': '', 'Paperless': ''}
 server = Server('first')
 
