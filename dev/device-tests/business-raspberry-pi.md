@@ -13,7 +13,11 @@ Navodila za chat: `dev/plan/handoff-business.md`. Rezultate vpisuje Claude iz iz
 
 Zakaj ta kombinacija: edina naprava arm64, edina s ključem USB, ki ga je mogoče izvleči med delovanjem, in edina, kjer so vse poslovne storitve skupaj na šibkejšem procesorju.
 
-Pred začetkom: če na napravi še teče namestitev z `main` (preizkus 7.16), se najprej odloči, ali se jo sme odstraniti.
+Pred začetkom:
+
+- Če na napravi še teče namestitev z `main` (preizkus 7.16), se najprej odloči, ali se jo sme odstraniti.
+- Če usmerjevalnik napravam pošilja naslov Raspberry Pi kot strežnik DNS, to najprej vrni na privzeto. Sicer med namestitvijo v omrežju ne dela internet.
+- V Tailscale Admin izbriši staro napravo in stari Split DNS.
 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
@@ -28,8 +32,9 @@ Pred začetkom: če na napravi še teče namestitev z `main` (preizkus 7.16), se
 | C2 | Ključ USB izvlečen med delovanjem, nato `sudo mlsk backup now` | `Backup incomplete`, kopija je na Sambi, na SSD ne ostane nič | |
 | C3 | Ključ USB nazaj, nato `sudo mlsk backup now` | kopija je spet na obeh mestih | |
 | C4 | Izpad elektrike (kabel ven) | storitve delajo, sporočilo pove vzrok, kopije so cele (`sudo mlsk backup verify`) | |
-| D1 | Datoteka v Nextcloud, nato kopija, čist sistem in `bash install.sh restore` s Sambe | `RESTORE COMPLETE`, 0 failed, datoteka, PDF in gesla so kot prej | |
-| D2 | `bash install.sh uninstall`, `bash install.sh reset`, `bash install.sh snapshot diff` | razlik ni, tudi v `cmdline.txt` ne | |
+| D1 | Datoteka v Nextcloud, nato `sudo mlsk backup now` | obe kopiji sta preverjeni | |
+| D2 | `bash install.sh uninstall`, ponovni zagon, `bash install.sh reset`, `bash install.sh snapshot diff` | razlik ni, tudi v `cmdline.txt` ne | |
+| D3 | `bash install.sh restore` s Sambe na tako izpraznjenem sistemu | `RESTORE COMPLETE`, 0 failed, datoteka, PDF in gesla so kot prej, telefon s Tailscale spet odpre Vaultwarden | |
 
 UrBackup: kopije računalnikov ne gredo na ključ USB, ker so prevelike. Izberi SSD ali jih na tej napravi izpusti.
 

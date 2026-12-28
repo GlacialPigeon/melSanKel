@@ -8,13 +8,13 @@ Stanje 28. 12. 2026.
 
 | Naprava | Datoteka | Stanje |
 |---|---|---|
-| Debian 13 VM | `dev/device-tests/business-debian-13-vm.md` | teče 1. krog |
+| Raspberry Pi 4 | `dev/device-tests/business-raspberry-pi.md` | prva na vrsti (lastnik, 28. 12. 2026) |
+| Debian 13 VM | `dev/device-tests/business-debian-13-vm.md` | lastnik jo medtem pripravlja |
 | Ubuntu 26.04 VM | `dev/device-tests/business-ubuntu-26.04-vm.md` | čaka |
-| Raspberry Pi 4 | `dev/device-tests/business-raspberry-pi.md` | čaka |
 | Pravi računalnik, Debian 13 | `dev/device-tests/business-debian-13-pc.md` | čaka |
 | Pravi računalnik, Ubuntu 26.04 | `dev/device-tests/business-ubuntu-26.04-pc.md` | čaka |
 
-Predlagana razdelitev (lastnik je še ni potrdil). Vsaka naprava ima svojo kombinacijo in eno obnovo, da se isto ne testira petkrat:
+Predlagana razdelitev (lastnik je še ni potrdil). Če na Raspberry Pi uspeta namestitev in obnova z DuckDNS in Tailscale, 1. krog na Debian VM odpade. Vsaka naprava ima svojo kombinacijo in eno obnovo, da se isto ne testira petkrat:
 
 | Naprava | Domena | Od zunaj | Zakaj prav tu |
 |---|---|---|---|
