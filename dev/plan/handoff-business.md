@@ -29,7 +29,7 @@ Predlagana razdelitev (lastnik je še ni potrdil). Vsaka naprava ima svojo kombi
 - Repo GlacialPigeon/melSanKel, veja **`feat/business`**. Dodaj ga s push dostopom in kloniraj to vejo.
 - **`main` se ne dotikaj.** Združitev samo na izrecen ukaz lastnika.
 - Odločitve: `dev/plan/business.md` (B1 do B31). Najprej preberi njega, nato datoteko naprave. `handoff-amd64.md` in `handoff-armbian.md` sta starejša in veljata za `main`.
-- Dogovorjen vrstni red: testi na napravah, nato podpisane izdaje in poskusna obnova z zagonom storitve, nato 1.0. O pakiranju (`.deb`, Nuitka) se odloča po testih. mPanel je ločen, zaseben projekt, njegovi načrti ne sodijo v ta repo.
+- Dogovorjen vrstni red: testi na napravah, nato podpisane izdaje in poskusna obnova z zagonom storitve, nato 1.0. Izdaje bodo podpisani paketi `.deb` z lastne domene (B32), delo na njih se začne po testih; o Nuitki še ni odločeno. `mlsk self-update` (7.10) do takrat počaka. mPanel je ločen, zaseben projekt, njegovi načrti ne sodijo v ta repo.
 - GitHub ob vsaki večji spremembi preveri celotno namestitev, kopijo in obnovo s pravimi vsebniki (P16, `dev/experiments/p16_everything.py`). Tam ni mogoče preveriti: Raspberry Pi, pravi Cloudflare, Tailscale in DuckDNS, Telegram, Samba, telefoni, Windows, prava pošta, pravi diski. Zato so testi na napravah.
 
 ## Pred vsako namestitvijo

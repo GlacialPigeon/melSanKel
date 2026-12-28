@@ -150,7 +150,7 @@ Obstaja: `/help /status /services /alerts /backup /disk /cert /updates` (branje)
 - [x] 7.7 (`completion.py` and `scripts/mlsk.bash-completion` (to `/etc/bash_completion.d/mlsk`); `mlsk help NAME or TOPIC`; `NO_COLOR` in `terminal_format.py`) Dopolnjevanje ukazov v bashu (imena storitev). `mlsk help TEMA`. `NO_COLOR` in izpis brez terminala.
 - [x] 7.8 (section ADVANCED in the registry: `kuma-setup`, `kuma-channels`, `autokuma-login`, `ntfy-test`, `cert-check`, `validate` stay callable, `mlsk help advanced` lists them) Skrivanje ukazov za napredne (`kuma-setup`, `autokuma-login`, `ntfy-test`, `validate` in drugi).
 - [x] 7.9 (`SECURITY.md`, `LICENSE` (MIT, the owner must confirm), `CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/`, pull request template, badges in the README) `SECURITY.md`, licenca, `CONTRIBUTING`, predloge za prijavo napak, značka CI.
-- [ ] 7.10 `mlsk self-update` po odločitvi D23. Zdaj zamenja samo kodo `mlsk` in formate datotek, na pravi novejši izdaji še ni bil preizkušen. Manjka:
+- [ ] 7.10 **Počaka na pakete `.deb` (B32 v `dev/plan/business.md`).** `mlsk self-update` po odločitvi D23. Zdaj zamenja samo kodo `mlsk` in formate datotek, na pravi novejši izdaji še ni bil preizkušen. Manjka:
   - zaslon pred posodobitvijo: nova in sedanja različica, kaj je novega (iz CHANGELOG), katere storitve se ponovno zaženejo, koliko časa traja, `Update now` in `Not now`;
   - kopija pred posodobitvijo; če ne uspe, se nič ne spremeni;
   - nove nastavitve storitev jedra (`compose.yaml`, `.env`, enote systemd, monitorji AutoKuma, vnosi Homepage); ponovno se zaženejo samo storitve, ki so se spremenile;
