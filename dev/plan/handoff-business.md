@@ -4,6 +4,41 @@ Ena predaja za vse naprave. Kaj se testira na posamezni napravi in kaj se je pok
 
 Stanje 28. 12. 2026.
 
+Za začetek zadostujeta ta datoteka in datoteka naprave. Starejši dokumenti v projektu na claude.ai so zgodovina; če se razlikujejo, velja ta.
+
+## Cilj
+
+Oseba, ki postavlja strežnike malim podjetjem, odgovori na vprašanja in dobi delujoč strežnik: gesla, datoteke, dokumenti, kopije računalnikov, računi zaposlenih, pravice in dostop od zunaj. Isto mora ostati uporabno doma.
+
+Zdaj sva pri zadnjem koraku pred 1.0: dokazati na pravih napravah, da namestitev, uporaba, obnova na praznem strežniku in odstranitev delajo. Novih funkcij med testi ne dodajaj. Ideje samo zapiši.
+
+Vrstni red do cilja:
+
+1. Testi na napravah (zdaj).
+2. Podpisani paketi `.deb` z lastne domene (B32), poskusna obnova z zagonom storitve.
+3. Različica 1.0.
+4. Šele nato ločen, zaseben projekt za upravljanje več strežnikov. Njegovi načrti ne sodijo v ta repo.
+
+## Odločeno, ne odpiraj znova
+
+- melSanKel deluje samostojno, brez obveznega plačila ali računa (B29).
+- Dostop od zunaj je izbira: nič, Tailscale ali Cloudflare. Domena je DuckDNS, lastna v Cloudflare ali nobena.
+- Vsaka storitev ima svoje račune, brez enotne prijave. Osebe in pravice ureja `mlsk people`.
+- Nextcloud, Paperless in UrBackup so neobvezni.
+- Vse posodobitve so ročne.
+- Napaka ene storitve ne sme ustaviti kopije ali preverjanja drugih.
+- Nova koda ne sme predpostavljati, da ima podjetje samo en strežnik.
+- Licenca je PolyForm Shield (B31). O Nuitki se odloči pred 1.0, po testih.
+
+## Kje je kaj, odpri šele, ko potrebuješ
+
+| Vprašanje | Datoteka |
+|---|---|
+| Zakaj je nekaj tako narejeno (B1 do B32) | `dev/plan/business.md`, najprej poišči številko ali besedo, ne beri celotne |
+| Kako je razdeljena koda, nova storitev ali ponudnik | `dev/plugins.md` |
+| Kaj je bilo narejeno in kaj še manjka iz osnovne različice | `dev/plan/pre-release-plan.md` |
+| Kaj se testira na napravi in kaj se je pokazalo | datoteka naprave spodaj |
+
 ## Naprave
 
 | Naprava | Datoteka | Stanje |
@@ -28,8 +63,8 @@ Predlagana razdelitev (lastnik je še ni potrdil). Če na Raspberry Pi uspeta na
 
 - Repo GlacialPigeon/melSanKel, veja **`feat/business`**. Dodaj ga s push dostopom in kloniraj to vejo.
 - **`main` se ne dotikaj.** Združitev samo na izrecen ukaz lastnika.
-- Odločitve: `dev/plan/business.md` (B1 do B31). Najprej preberi njega, nato datoteko naprave. `handoff-amd64.md` in `handoff-armbian.md` sta starejša in veljata za `main`.
-- Dogovorjen vrstni red: testi na napravah, nato podpisane izdaje in poskusna obnova z zagonom storitve, nato 1.0. Izdaje bodo podpisani paketi `.deb` z lastne domene (B32), delo na njih se začne po testih; o Nuitki še ni odločeno. `mlsk self-update` (7.10) do takrat počaka. mPanel je ločen, zaseben projekt, njegovi načrti ne sodijo v ta repo.
+- `handoff-amd64.md` in `handoff-armbian.md` sta starejša in veljata za `main`.
+- `mlsk self-update` (7.10) počaka na pakete `.deb`.
 - GitHub ob vsaki večji spremembi preveri celotno namestitev, kopijo in obnovo s pravimi vsebniki (P16, `dev/experiments/p16_everything.py`). Tam ni mogoče preveriti: Raspberry Pi, pravi Cloudflare, Tailscale in DuckDNS, Telegram, Samba, telefoni, Windows, prava pošta, pravi diski. Zato so testi na napravah.
 
 ## Pred vsako namestitvijo
@@ -59,7 +94,18 @@ Predlagana razdelitev (lastnik je še ni potrdil). Če na Raspberry Pi uspeta na
 - Testi: `bash install.sh test`. Delati morajo tudi za navadnega uporabnika, pri 80 stolpcih, skozi cev, z `NO_COLOR` in brez UTF-8. V peskovniku ni Dockerja in ni omrežja do naprave; za polne teste namesti `age`, `rclone` in `restic`.
 - Polni CI na veji: `gh api -X POST repos/GlacialPigeon/melSanKel/actions/workflows/config-checks.yml/dispatches -f ref=feat/business`. Samo P16: `gh workflow run experiments.yml --ref feat/business -f only=p16_everything` (približno ena ura).
 - Po popravku na napravi, ki je že nameščena: `git pull && bash install.sh refresh-cli`.
-- Rezultate iz izpisov vpiši v datoteko naprave (PASS, FAIL, dokaz) in jih pošlji na GitHub, ko je krog končan.
+- Od lastnika prosi samo za konec izpisa, kadar vse uspe. Celoten izpis samo pri napaki.
+
+## Da se nit ne izgubi
+
+Kar je samo v chatu, naslednji chat ne ve. Zato po vsakem končanem krogu pošlji na GitHub:
+
+1. rezultate v datoteko naprave (PASS, FAIL, dokaz) in popravke v njeno tabelo na koncu,
+2. novo odločitev lastnika v `dev/plan/business.md` z naslednjo številko B,
+3. stanje v tabeli naprav v tej datoteki in, kaj je naslednji korak,
+4. idejo, ki ni napaka, v `dev/plan/business.md` med odloženo, ne v kodo.
+
+Če pogovor zaide drugam, na koncu odgovora povej, pri katerem koraku testa sva ostala.
 
 ## Varnost
 
