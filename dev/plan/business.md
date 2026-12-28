@@ -379,7 +379,7 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 - [ ] G10c Zasebni dostop (B20): se ne gradi, dokler P5 ne pokaže, da deluje; do takrat je zasebni dostop Tailscale
 - [x] G11a Zgodovina ljudi in dnevnik sprememb (9b)
 - [x] G11 `mlsk handover`, obnova in odstranitev z vsem vklopljenim
-- [ ] G12 Čista namestitev na Debian VM (`dev/device-tests/business-debian-13-vm.md`): DuckDNS s Tailscale, nato Cloudflare, vsaka z obnovo na praznem strežniku; za njim Raspberry Pi
+- [ ] G12 Čista namestitev na Debian VM (`dev/device-tests/business-debian-13-vm.md`): DuckDNS s Tailscale, nato Cloudflare, vsaka z obnovo na praznem strežniku; za njim druge naprave (`dev/plan/handoff-business.md`)
 
 Odloženo: spletna stran za pregled in urejanje pravic, SSO, urejanje dokumentov v brskalniku, Cloudflare Access pred objavljenimi storitvami.
 
