@@ -34,7 +34,7 @@ Vrstni red do cilja:
 
 | Vprašanje | Datoteka |
 |---|---|
-| Zakaj je nekaj tako narejeno (B1 do B32) | `dev/plan/business.md`, najprej poišči številko ali besedo, ne beri celotne |
+| Zakaj je nekaj tako narejeno (B1 do B33) | `dev/plan/business.md`, najprej poišči številko ali besedo, ne beri celotne |
 | Kako je razdeljena koda, nova storitev ali ponudnik | `dev/plugins.md` |
 | Kaj je bilo narejeno in kaj še manjka iz osnovne različice | `dev/plan/pre-release-plan.md` |
 | Kaj se testira na napravi in kaj se je pokazalo | datoteka naprave spodaj |
@@ -43,7 +43,7 @@ Vrstni red do cilja:
 
 | Naprava | Datoteka | Stanje |
 |---|---|---|
-| Raspberry Pi 4 | `dev/device-tests/business-raspberry-pi.md` | prva na vrsti (lastnik, 28. 12. 2026) |
+| Raspberry Pi 4 | `dev/device-tests/business-raspberry-pi.md` | v teku: namestitev in C1 PASS, naslednji je C2; 11 potrjenih popravkov čaka na konec kroga |
 | Debian 13 VM | `dev/device-tests/business-debian-13-vm.md` | lastnik jo medtem pripravlja |
 | Ubuntu 26.04 VM | `dev/device-tests/business-ubuntu-26.04-vm.md` | čaka |
 | Pravi računalnik, Debian 13 | `dev/device-tests/business-debian-13-pc.md` | čaka |

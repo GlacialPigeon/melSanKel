@@ -44,6 +44,7 @@ Potrjene 26. 12. 2026:
 | B30 | Pred ločenim projektom za več strežnikov se dokončajo: pokvarjena aplikacija ne ustavi kopije, `mlsk status` z `--json`, napoved polnega diska, podpisane izdaje, poskusna obnova z zagonom storitve. Potrjeno 27. 12. 2026. |
 | B31 | Licenca za naprej je PolyForm Shield 1.0.0 z izrecnim dovoljenjem za plačano namestitev in vzdrževanje pri strankah. Prejšnje objave ostanejo pod MIT. Ali bo izdaja prevedena in zapakirana (na primer Nuitka v paketu za Debian), se odloči po intenzivnem testiranju. |
 | B32 | Izdaje so podpisani paketi `.deb` z naslova na lastni domeni, zato se lahko mesto datotek pozneje zamenja, ne da bi to stranke opazile. Podpis pokriva tudi podpisane izdaje. Stran ne teče na domačem strežniku. Posodobitve ostanejo ročne, z enim ukazom. Repo ostane na GitHubu javen do konca testov na napravah, nato je zaprt in služi samo za teste, kopija kode je v Gitei doma. Paket mora biti za uporabnika enak, naj bo v njem Python ali prevedena koda, zato odločitev o Nuitki (B31) počaka. Potrjeno 28. 12. 2026. |
+| B33 | Nameserver v Tailscale (Split DNS) ostane potreben samo, kadar javni DNS ne vodi na strežnik. Korak 8 pove, da ni potreben, navodila za omrežja, ki skrivajo zasebne naslove, izpiše `mlsk access dns`. Dodano 28. 12. 2026. |
 
 ## 2. Vloge in pravice
 
