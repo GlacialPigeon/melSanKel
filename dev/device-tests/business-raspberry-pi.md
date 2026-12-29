@@ -9,7 +9,7 @@ Navodila za chat: `dev/plan/handoff-business.md`. Rezultate vpisuje Claude iz iz
 | Naprava | Raspberry Pi 4 (8 GB), zagon z USB SSD, kabel; ključ USB 32 GB za kopije strežnika; brez hladilnika in ventilatorja (naročena) |
 | Veja | `feat/business`, `8902c74`; do konca kroga se koda na napravi ne menja |
 | Izbire | DuckDNS, Tailscale, naslov rezerviran v usmerjevalniku, Nextcloud, Paperless in UrBackup (na SSD), ntfy in Telegram, Verified versions, kopije na ključ USB in na Sambo |
-| **Rezultat** | v teku: A, B, C in D1 končani, naslednji je D2 |
+| **Rezultat** | v teku: A, B, C, D1 in D2 končani, naslednji je D3 |
 
 Zakaj ta kombinacija: edina naprava arm64, edina s ključem USB, ki ga je mogoče izvleči med delovanjem, in edina, kjer so vse poslovne storitve skupaj na šibkejšem procesorju.
 
@@ -33,7 +33,7 @@ Pred začetkom:
 | C3 | Ključ USB nazaj, nato `sudo mlsk backup now` | kopija je spet na obeh mestih | PASS, izpis; po vrnitvi ključa kopija spet na obeh mestih |
 | C4 | Izpad elektrike (kabel ven) | storitve delajo, sporočilo pove vzrok, kopije so cele (`sudo mlsk backup verify`) | PASS, izpis in lastnik; sistem je izgubil SSD, nato napajalni kabel ven in noter: 13 storitev teče, 0 failed, sporočilo `It lost power or crashed before.`, obe kopiji prebrani in celi |
 | D1 | Datoteka v Nextcloud, nato `sudo mlsk backup now` | obe kopiji sta preverjeni | PASS, izpis; PDF v Nextcloud, obe kopiji preverjeni, približno 6 minut |
-| D2 | `bash install.sh uninstall`, ponovni zagon, `bash install.sh reset`, `bash install.sh snapshot diff` | razlik ni, tudi v `cmdline.txt` ne | |
+| D2 | `bash install.sh uninstall`, ponovni zagon, `bash install.sh reset`, `bash install.sh snapshot diff` | razlik ni, tudi v `cmdline.txt` ne | PASS, izpis; razlik ni, `cmdline.txt` čist; ključ prestavljen na USB 2, `findmnt` v redu |
 | D3 | `bash install.sh restore` s Sambe na tako izpraznjenem sistemu | `RESTORE COMPLETE`, 0 failed, datoteka, PDF in gesla so kot prej, telefon s Tailscale spet odpre Vaultwarden | |
 
 UrBackup: kopije računalnikov ne gredo na ključ USB, ker so prevelike. Izberi SSD ali jih na tej napravi izpusti.
@@ -57,6 +57,7 @@ UrBackup: kopije računalnikov ne gredo na ključ USB, ker so prevelike. Izberi 
 | 13 | `mlsk status`: pri cilju, ki ni uspel, je zadnja kopija samo z datumom, brez ure | potrjeno 29. 12. 2026, čaka na konec kroga: `last time 2026-12-29 03:06` |
 | 14 | Po nepopolni kopiji sporočilo `Backup finished` ne pove, da je težava odpravljena (loči se samo po stopnji) | potrjeno 29. 12. 2026, čaka na konec kroga: samo po prejšnji nepopolni kopiji druga vrstica `The local folder works again.` (`src/backup_run.py`, `report`) |
 | 15 | Sporočilo `Disk errors in the system log` ne pove, kateri disk ima napake. Tu sta bili 2 napaki na ključu (`sdb1`) zaradi programskega odklopa pri C2, na SSD nobene (izpis `dmesg`) | potrjeno 29. 12. 2026, čaka na konec kroga: disk za kopije: `The system log shows 2 errors of the backup disk (sdb, DataTraveler 3.0).` in `They also appear when it is unplugged while in use. If there are more errors, replace it.`; drugi diski: `The system log shows 2 errors of the system disk (sda, NVMe31).` in `Check that you have a backup. If there are more errors, replace the disk.` (`src/watch.py`, `check_io_errors`) |
+| 16 | Share, vpisan z mapo `melSanKel_backups` na koncu, dobi to mapo še enkrat (`melSanKel_backups/melSanKel_backups/...`). Kopije se začnejo na novem mestu, stare ostanejo in se ne brišejo več (najdeno v kodi po vprašanju lastnika) | potrjeno 29. 12. 2026, čaka na konec kroga: če se pot konča z `melSanKel_backups` ali z mapo tega strežnika, se ne doda še enkrat; Samba in SFTP, brez spremembe besedil |
 
 Pri obnovi (D3) preveri še, ali je Paperless obdržal jezik `slv`, ki je nastavljen v njem samem, in Sambo vpiši z naslovom IP.
 
