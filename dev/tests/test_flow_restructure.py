@@ -132,6 +132,17 @@ assert 'Server address 192.0.2.20, set on this server' in text
 for typed in ('1 3', '1,3', '1, 3', '3,1 ,'):
     cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1', typed, '1', '1'])
     assert cfg['extras']['services'] == 'nextcloud,urbackup' and 'Extras Nextcloud, UrBackup' in text, typed
+# An interrupted setup shows every answer again that it does not ask for any more, the extras too.
+with tempfile.TemporaryDirectory() as temp:
+    target = Path(temp) / 'private/config.toml'
+    try:
+        run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1', '1 3', '1', EOFError], target=target)
+    except EOFError:
+        pass
+    assert not target.exists()
+    cfg, text, asked = run_wizard(['1'], target=target)
+    assert asked == 1 and cfg['extras']['services'] == 'nextcloud,urbackup'
+    assert 'EXTRAS' in text and 'Saved choice Nextcloud, UrBackup' in text.split('SERVICE VERSIONS')[0], text
 # Without a supported network system the question is not asked: only the router reservation is possible.
 cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '4', '1'], system='')
 assert asked == 6 and cfg['network']['stable_ip'] == 'router' and 'melSanKel cannot set it, so it has to be reserved in your router' in text

@@ -755,6 +755,9 @@ def _setup_once(path: Path | None = None, fresh: bool = False) -> dict:
     choice=progress.menu('channel',NOTIFICATION_LABELS,
         NOTIFICATION_QUESTION, NOTIFICATION_NOTES, values=NOTIFICATION_VALUES, recommended=NOTIFICATION_RECOMMENDED)
     channel=NOTIFICATION_VALUES[int(choice)-1]
+    if "extras" in progress.values:
+        _heading("EXTRAS")
+        _field("Saved choice", _extras_text({"extras": progress.values["extras"]}))
     chosen_extras = progress.remember("extras", _extras_choice)
     _heading("SERVICE VERSIONS")
     images=progress.menu('images',IMAGE_LABELS,IMAGE_QUESTION,IMAGE_NOTES,values=IMAGE_VALUES,recommended=IMAGE_RECOMMENDED)
