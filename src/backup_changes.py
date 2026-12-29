@@ -229,13 +229,16 @@ class Run:
                 except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
                     self.errors[name] = str(error)[:200]
 
-    def ahead(self, slugs) -> None:
-        """While the services run."""
+    def ahead(self, slugs, running=True) -> None:
+        """While the services run. The line stays, otherwise the second copy looks like the first one of a stopped service."""
         for slug in services(slugs):
             label, keeps = names()[slug]
-            with Progress(f'Copying what changed in {label}, it keeps running') as progress:
+            with Progress(f'Copying the {keeps} of {label}' + (', it keeps running' if running else '')) as progress:
                 self._each(lambda place: (place.prepare(), place.copy(slug, self.stamp, unfinished=True)))
-                progress.clear()
+                if running and len(self.errors) < len(self.destinations):
+                    progress.done(True, f'Copied the {keeps} of {label} while it was running')
+                else:
+                    progress.clear()
 
     def finish(self, slugs) -> None:
         """While they stand still."""
@@ -244,7 +247,7 @@ class Run:
             with Progress(f'Copying the last changes in {label}') as progress:
                 self._each(lambda place: place.copy(slug, self.stamp))
                 good = len(self.errors) < len(self.destinations)
-                progress.done(good, f'Copied what changed in {label}' if good else f'The {keeps} of {label} were not copied')
+                progress.done(good, f'Copied the last changes in {label}' if good else f'The {keeps} of {label} were not copied')
             self.done.add(slug)
 
     def clean(self, name: str, archives, keep_all=True) -> None:

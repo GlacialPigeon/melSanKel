@@ -48,7 +48,7 @@ def copy_groups(host, session, running: dict, down: dict, *, first=(), lost=None
         if broken >= GIVE_UP and members and session.skip_group(group['name'], NOT_STOPPED):
             continue
         if getattr(session, 'changes', None):
-            session.changes.ahead(group['slugs'])
+            session.changes.ahead(group['slugs'], bool(members))
         started, skipped = time.monotonic(), False
         copying = started
         try:

@@ -10,7 +10,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[2] / 'src'), str(Path(__file__).parent)]
 import backup_archive
@@ -222,6 +222,19 @@ class OneDestination(Base):
         self.assertFalse((self.copies / 'restic').exists())
 
 
+class Lines(unittest.TestCase):
+    """The two copies of one service are two lines that cannot be taken for each other."""
+
+    def test_running_stopped_and_failed(self):
+        for running, broken, wanted in ((True, False, '✓ Copied the documents of Paperless while it was running'), (False, False, ''), (True, True, '')):
+            place = MagicMock()
+            place.prepare.side_effect = RuntimeError('The share does not answer') if broken else None
+            out = io.StringIO()
+            with patch.object(changes, 'store', lambda _name: place), contextlib.redirect_stdout(out), patch.dict('os.environ', {'LC_ALL': 'C.UTF-8'}):
+                changes.Run(['samba'], '20261229T070000Z').ahead(['paperless'], running)
+            self.assertEqual(out.getvalue().strip(), wanted)
+
+
 @unittest.skipUnless(TOOLS, 'SKIPPED: age, restic or rclone is not installed')
 class TwoDestinations(Base):
     REMOTES = ('samba',)
@@ -232,7 +245,8 @@ class TwoDestinations(Base):
         record, error, text = self.backup(host)
         self.assertEqual((error, record['targets']), ('', {'local': 'VERIFIED', 'samba': 'VERIFIED'}))
         self.assertEqual([call for call in host.calls if call[0] != 'notify'][:4], [('stop', 'pihole'), ('restart', 'pihole'), ('stop', 'paperless'), ('restart', 'paperless')], 'the core is not away for it')
-        self.assertIn('Copied what changed in Paperless', text)
+        while_running, last = text.index('Copied the documents of Paperless while it was running'), text.index('Copied the last changes in Paperless')
+        self.assertLess(while_running, last)
         out = self.root.parent / 'opened'
         manifest = backup_archive.extract(self.copies / record['archive'], out, self.key)
         self.assertEqual(manifest['inventory']['changes'], ['paperless'])
