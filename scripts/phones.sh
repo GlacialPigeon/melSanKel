@@ -32,14 +32,13 @@ choose() {
 }
 tailscale=0
 [[ ",$(cfg access.outside)," != *,tailscale,* ]] || tailscale=1
-if [[ "$tailscale" == 1 && "$channel" == telegram ]]; then
-  msg 'A phone needs Tailscale to reach your services.'
-elif [[ "$tailscale" == 1 ]]; then
-  msg 'A phone needs Tailscale to reach your services, and ntfy for the alerts.'
+if [[ "$tailscale" == 1 ]]; then
+  reach='At home a phone reaches your services by itself.'
+  [[ -z "$certificate" ]] || reach='At home a phone needs the certificate and the DNS of this server.'
+  msg "$reach Away from home it needs Tailscale."
 else
   reach='A phone in your network reaches your services by itself.'
   [[ -z "$certificate" ]] || reach='A phone in your network needs the certificate and the DNS of this server.'
-  [[ "$channel" == telegram ]] || reach+=' For the alerts it needs ntfy.'
   msg "$reach"
 fi
 msg 'Which phones do you want to connect?'

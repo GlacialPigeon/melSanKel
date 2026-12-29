@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory(prefix='melsankel-phones-') as name:
     code,output=terminal(command,env,'4\n')
     again='\n  Continue with:\n\n    bash install.sh phones\n'
     assert code==0 and output.endswith(again) and not (root/'state/sent').exists(),output
-    assert output.startswith('\nPHONES\n──────\n\n  A phone needs Tailscale to reach your services, and ntfy for the alerts.\n'
+    assert output.startswith('\nPHONES\n──────\n\n  At home a phone reaches your services by itself. Away from home it needs\n  Tailscale.\n'
                              '  Which phones do you want to connect?\n\n  [1] iPhone\n  [2] Android\n  [3] Both\n  [4] Not now\n\n'),output
     # The installation is finished: the end of the input leads back to the phones too, never to `continue`.
     code,output=terminal(command,env,'\x04')
@@ -71,6 +71,7 @@ with tempfile.TemporaryDirectory(prefix='melsankel-phones-') as name:
         setup_config.save(Path(env['MLSK_CONFIG']),cfg,replace=True)
         code,output=terminal(['bash',str(REPO/'scripts/phones.sh'),str(root)],env,'1\n2\n3\n')
         assert ('A phone in your network needs the certificate and the DNS of this server.' in output)==(outside=='none'),output
+        assert ('At home a phone needs the certificate and the DNS of this server. Away from home it needs Tailscale.' in ' '.join(output.split()))==(outside=='tailscale'),output
         number=3 if outside=='none' else 4
         assert f'  {steps} Install the certificate from http://192.0.2.20/certificate\n  {number}. Open this address:\n\n    https://vault.office.home.arpa\n' in output,output
         assert f'  Check on the phone:\n    {first}\n    The phone has internet, over Wi-Fi or mobile data\n    The certificate is installed and trusted\n{last}\n  [1] It opens' in output,output

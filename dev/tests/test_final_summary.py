@@ -35,7 +35,8 @@ melSanKel - INSTALLATION COMPLETE
 PHONES
 ──────
 
-  A phone needs Tailscale to reach your services, and ntfy for the alerts.
+  At home a phone reaches your services by itself. Away from home it needs
+  Tailscale.
 
     bash install.sh phones
 
@@ -124,13 +125,13 @@ class Summary(unittest.TestCase):
     def test_without_tailscale_it_is_not_named(self):
         _, text = self.show(outside='none')
         self.assertNotIn('Tailscale', text)
-        self.assertIn('  A phone in your network reaches your services by itself. For the alerts it\n  needs ntfy.\n', text)
+        self.assertIn('  A phone in your network reaches your services by itself.\n', text)
         self.assertIn('  Add them to the list, melSanKel makes their accounts:\n\n    mlsk people\n', text)
 
     def test_the_dns_of_a_local_domain_is_no_choice(self):
         text = self.show(provider='lan', outside='none')[1]
         self.assertNotIn('AD BLOCKING', text)
-        self.assertIn('A phone in your network needs the certificate and the DNS of this server. For the alerts it needs ntfy.', ' '.join(text.split()))
+        self.assertIn('A phone in your network needs the certificate and the DNS of this server.', ' '.join(text.split()))
 
     def test_colours_do_not_move_the_columns(self):
         with patch.dict(os.environ):
@@ -148,7 +149,7 @@ class Summary(unittest.TestCase):
     def test_only_what_was_chosen(self):
         _, text = self.show(channel='ntfy')
         self.assertNotIn('TELEGRAM', text)
-        self.assertIn('and ntfy for the alerts', text)
+        self.assertNotIn('ntfy for the alerts', text)
         _, text = self.show(channel='telegram')
         self.assertIn('TELEGRAM BOT', text)
         self.assertNotIn('ntfy', text)
