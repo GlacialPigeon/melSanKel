@@ -395,6 +395,8 @@ Odloženo, ideja lastnika 29. 12. 2026: **drugi (rezervni) Pi-hole**, za tiste, 
 - Preveriti: slika za arm64, kaj naredi, ko rezervni ne odgovarja, in preverjanje v `mlsk watch`.
 - Usmerjevalnik mora napravam dati oba naslova DNS. Med nočno kopijo potem DNS ne izpade.
 
+Odloženo, ideja lastnika 29. 12. 2026: **vnos `Scanner` za več oseb**. Geslo mape za skener je zdaj samo v Vaultwarden skrbnika; drugemu IT ga ta ročno deli prek organizacije. Možnost: melSanKel ga sam deli z vlogo `it`. Mapa ostaja namenjena skenerju ali tiskalniku, ne računalnikom zaposlenih; ti dokumente oddajajo s svojim računom v Paperless.
+
 ## 9a. Več strežnikov (ločen projekt, odloženo)
 
 Upravljalnik strežnikov ne bo del te kode (B28). Spodnji predlog je samo izhodišče zanj. V melSanKel ostane pravilo: nova koda ne sme predpostavljati, da je na svetu en sam strežnik ali da ima podjetje samo enega.
