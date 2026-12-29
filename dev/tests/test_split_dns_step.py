@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'src'))
+sys.path.insert(0, str(ROOT / 'dev/tests'))
 import interaction  # noqa: E402
 import split_dns  # noqa: E402
 
@@ -43,6 +44,9 @@ Search Domains:
 ROUTE = '  - lab.duckdns.org                -> %s\n'
 
 
+NEEDED = split_dns.needed
+
+
 class Minutes(unittest.TestCase):
     def test_one_minute_is_one(self):
         import watch
@@ -64,7 +68,12 @@ class RealOutput(unittest.TestCase):
 
 
 class Step(unittest.TestCase):
-    def go(self, outputs, answers=()):
+    def setUp(self):
+        needed = patch.object(split_dns, 'needed', lambda *_: True)
+        needed.start()
+        self.addCleanup(needed.stop)
+
+    def go(self, outputs, answers=(), what=None):
         """`outputs`: what `tailscale dns status` says, one per call; the last one stays."""
         left, answers = list(outputs), list(answers)
 
@@ -79,7 +88,7 @@ class Step(unittest.TestCase):
                 raise EOFError
             return answers.pop(0)
         with patch.object(split_dns.subprocess, 'run', run), patch('builtins.input', answer), patch.dict('os.environ', {'COLUMNS': '80', 'LC_ALL': 'C.UTF-8'}), contextlib.redirect_stdout(io.StringIO()) as out:
-            split_dns.step('lab.duckdns.org', '192.0.2.20', sleep=lambda _s: None)
+            (what or split_dns.step)('lab.duckdns.org', '192.0.2.20', sleep=lambda _s: None)
         self.assertEqual(answers, [], 'every answer was asked for')
         return out.getvalue()
 
@@ -122,9 +131,44 @@ class Step(unittest.TestCase):
         for output in ('', 'something else', OSError('no tailscale')):
             self.assertIn('could not be checked', self.go([output], ['1']))
 
+    def test_later_in_a_network_that_hides_the_address(self):
+        text = self.go([EMPTY, GOOD], ['1'], split_dns.guide)
+        self.assertTrue(text.lstrip().startswith('NAMESERVER IN TAILSCALE\n'), text)
+        self.assertIn('  Some routers hide addresses of a home network. This nameserver helps there.\n', text)
+        self.assertIn('    Nameserver          192.0.2.20\n    Restrict to domain  turn it on and enter lab.duckdns.org\n', text)
+        self.assertIn('[1] Done, check it\n  [2] Cancel\n', text)
+        self.assertIn('✓ Split DNS sends lab.duckdns.org to 192.0.2.20', text)
+        self.assertNotIn('[1]', self.go([GOOD], (), split_dns.guide), 'it is set already')
+        for answers in (['2'], ['1', '2'], []):
+            text = self.go([OTHER], answers, split_dns.guide)
+            self.assertNotIn('Pause', text)
+            self.assertNotIn('paused', text)
+        self.assertIn('could not be checked', self.go([''], ['1'], split_dns.guide))
+
+    def test_the_command_needs_tailscale(self):
+        import cli.access as command
+        import setup_config
+        from _sample_config import sample_config
+        for outside, shown in (('tailscale', 1), ('none', 0)):
+            seen, out = [], io.StringIO()
+            config = sample_config()
+            config['access'] = {'outside': outside}
+            with patch.object(setup_config, 'load', lambda: config), patch.object(split_dns, 'guide', lambda *given: seen.append(given)), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                try:
+                    command.show_nameserver()
+                except SystemExit:
+                    self.assertIn('mlsk access', out.getvalue())
+            self.assertEqual(len(seen), shown, outside)
+
+    def test_the_step_says_that_nothing_is_needed(self):
+        with patch.object(split_dns, 'needed', lambda *_: False):
+            text = self.go([EMPTY])
+        self.assertEqual(text, '  ✓ Your devices find the services by name, no nameserver is needed\n    If they do not open in some other Wi-Fi: mlsk access dns\n')
+
     def test_it_is_left_out_when_the_domain_leads_here_by_itself(self):
         for answer, needed in (({'192.0.2.20'}, False), ({'192.0.2.99'}, True), (set(), True), (None, True)):
-            self.assertEqual(split_dns.needed('lab.duckdns.org', '192.0.2.20', lambda _server, _name: answer), needed, answer)
+            self.assertEqual(NEEDED('lab.duckdns.org', '192.0.2.20', lambda _server, _name: answer), needed, answer)
 
 
 if __name__ == '__main__':

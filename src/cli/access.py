@@ -46,6 +46,12 @@ def _turn_off(config,way):
     print(f"  In {way.LABEL}, {way.removal(config['domain']['name'])}.")
     if note:print('  '+note)
 
+def show_nameserver():
+    import split_dns
+    config=setup_config.load()
+    if not ways.uses(config,'tailscale'):base.abort('This is a setting of Tailscale, which is not set up on this server. Add it with:','mlsk access')
+    split_dns.guide(config['domain']['name'],config['network']['host_ip'])
+
 def show():
     config=setup_config.load()
     used=ways.chosen(config)
@@ -75,8 +81,12 @@ def _run_access_way(a):
     """The part of scripts/access-NAME.sh that is written in Python."""
     next(way for way in ways.chosen(setup_config.load()) if way.ID==a.name).step()
 
-@registry.command('access', rows=[('GET STARTED', 45, 'mlsk access', 'Reach your services from outside: what is on, and adding Cloudflare or Tailscale')])
+def _setup_access(q):
+    q.add_argument('topic',nargs='?',choices=['dns'],help='dns: what to do when the services do not open in some other Wi-Fi')
+
+@registry.command('access', setup=_setup_access, rows=[('GET STARTED', 45, 'mlsk access', 'Reach your services from outside: what is on, and adding Cloudflare or Tailscale'),
+                                                       ('GET STARTED', 46, 'mlsk access dns', 'When the services do not open in some other Wi-Fi: the nameserver in Tailscale')])
 def _run_access(a):
     if not sys.stdin.isatty():base.abort('Run this in an interactive terminal:','mlsk access')
     if os.geteuid()==0:base.abort('Run it without sudo, it asks for it where it is needed:','mlsk access')
-    show()
+    show_nameserver() if a.topic=='dns' else show()
