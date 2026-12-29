@@ -98,7 +98,7 @@ STATUS
     def test_the_backup(self):
         said = lambda: ' '.join(self.run_command().split()).split('Backup ', 1)[1].split(' Updates')[0]
         self.backup(targets=(('local', 'VERIFIED'), ('samba', 'FAILED')), last=(('local', AT), ('samba', AT - 86400)), left_out={'paperless': 'its disk is missing.'})
-        self.assertEqual(said(), 'made 2026-12-28 03:00, local folder not copied to the Samba share, last time 2026-12-27 without Paperless, its disk is missing '
+        self.assertEqual(said(), 'made 2026-12-28 03:00, local folder not copied to the Samba share, last time 2026-12-27 03:00 without Paperless, its disk is missing '
                                  'checked 2026-12-27 opened as test 2026-12-14')
         self.write('backup-verify.json', {'time': AT, 'results': {'local': ['critical', 'x']}})
         self.assertIn('checked 2026-12-28, not everything was whole', said())

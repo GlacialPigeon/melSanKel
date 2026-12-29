@@ -24,7 +24,7 @@ def _backup(saved,names):
     if not saved['made']:return ['none yet: sudo mlsk backup now']
     done=[backup_settings.spoken(place['id']) for place in saved['destinations'] if place['result']=='done']
     rows=[('made',format_time(saved['made'])+(', '+_together(done) if done else ''))]
-    rows+=[('not copied',f"to the {backup_settings.spoken(place['id'])}, last time "+(_day(place['made']) if place['made'] else 'never'))
+    rows+=[('not copied',f"to the {backup_settings.spoken(place['id'])}, last time "+(format_time(place['made']) if place['made'] else 'never'))
            for place in saved['destinations'] if place['result']!='done']
     rows+=[('without',names.get(slug,slug)+', '+why.rstrip('.')) for slug,why in sorted(saved['left_out'].items())]
     rows.append(('checked',_day(saved['checked'])+('' if saved['whole'] else ', not everything was whole') if saved['checked'] else 'not yet, it runs by itself'))
