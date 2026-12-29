@@ -937,7 +937,8 @@ def _extras_choice() -> dict:
         names = extras.listed(prepared)
         _field("Extras", ", ".join(module.LABEL for module in offered if module.ID in names) or "none")
     else:
-        print("  Do you want any extras? You can add them later with: mlsk extra")
+        print("  Do you want any extras? You can enter more numbers, for example 1 2.")
+        print("  You can add them later with: mlsk extra")
         blank_line()
         for number, (label, note) in enumerate([*((module.LABEL, module.EXTRA) for module in offered), ("No extras", "")], 1):
             print(f"  [{number}] {label}")

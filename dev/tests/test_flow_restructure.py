@@ -123,11 +123,15 @@ for part in ('Your DuckDNS and Tailscale accounts', 'the settings of your router
     assert part in ready_list, part
 cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '2', '', '2', '2', 'Slovenian, english', '2'])
 assert cfg['extras'] == {'services': 'paperless', 'paperless_languages': 'slv,eng'} and 'Extras Paperless' in text
-assert 'Do you want any extras? You can add them later with: mlsk extra' in text and 'In which languages are your documents?' in text
+assert 'Do you want any extras? You can enter more numbers, for example 1 2. You can add them later with: mlsk extra' in text and 'In which languages are your documents?' in text
 assert cfg['network']['stable_ip'] == 'installer' and cfg['notifications']['channel'] == 'telegram' and cfg['images']['mode'] == 'latest'
 ready_list = text.split('HAVE READY')[1]
 assert 'The Telegram app' in ready_list and 'settings of your router' not in ready_list and 'ntfy' not in ready_list
 assert 'Server address 192.0.2.20, set on this server' in text
+# Several extras, however the person separates the numbers.
+for typed in ('1 3', '1,3', '1, 3', '3,1 ,'):
+    cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1', typed, '1', '1'])
+    assert cfg['extras']['services'] == 'nextcloud,urbackup' and 'Extras Nextcloud, UrBackup' in text, typed
 # Without a supported network system the question is not asked: only the router reservation is possible.
 cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '4', '1'], system='')
 assert asked == 6 and cfg['network']['stable_ip'] == 'router' and 'melSanKel cannot set it, so it has to be reserved in your router' in text
