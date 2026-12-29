@@ -14,7 +14,7 @@ Odločitev lastnika 27. 12. 2026: namestitev za vsak način (DuckDNS, Tailscale,
 
 | Krog | Domena | Od zunaj | Različice | Kaj je novo |
 |---|---|---|---|---|
-| 1 | DuckDNS | Tailscale | Verified versions | poslovne storitve in kopije na dveh mestih |
+| 1 (odpade, B34) | DuckDNS | Tailscale | Verified versions | opravil Raspberry Pi 29. 12. 2026 |
 | 2 | lastna v Cloudflare | Cloudflare, na koncu še Tailscale | Latest versions | domena, predor, pošta |
 | 3, če ostane čas | brez domene, samo to omrežje | nič | Verified versions | potrdilo na napravah; na GitHubu ga preveri P16 |
 

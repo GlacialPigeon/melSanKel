@@ -58,6 +58,8 @@ UrBackup: kopije računalnikov ne gredo na ključ USB, ker so prevelike. Izberi 
 | 14 | Po nepopolni kopiji sporočilo `Backup finished` ne pove, da je težava odpravljena (loči se samo po stopnji) | potrjeno 29. 12. 2026, popravljeno v `7850a29`: samo po prejšnji nepopolni kopiji druga vrstica `The local folder works again.` (`src/backup_run.py`, `report`) |
 | 15 | Sporočilo `Disk errors in the system log` ne pove, kateri disk ima napake. Tu sta bili 2 napaki na ključu (`sdb1`) zaradi programskega odklopa pri C2, na SSD nobene (izpis `dmesg`) | potrjeno 29. 12. 2026, popravljeno v `cc96cea`: disk za kopije: `The system log shows 2 errors of the backup disk (sdb, DataTraveler 3.0).` in `They also appear when it is unplugged while in use. If there are more errors, replace it.`; drugi diski: `The system log shows 2 errors of the system disk (sda, NVMe31).` in `Check that you have a backup. If there are more errors, replace the disk.` (`src/watch.py`, `check_io_errors`) |
 | 16 | Share, vpisan z mapo `melSanKel_backups` na koncu, dobi to mapo še enkrat (`melSanKel_backups/melSanKel_backups/...`). Kopije se začnejo na novem mestu, stare ostanejo in se ne brišejo več (najdeno v kodi po vprašanju lastnika) | potrjeno 29. 12. 2026, popravljeno v `2745651`: če se pot konča z `melSanKel_backups` ali z mapo tega strežnika, se ne doda še enkrat; Samba in SFTP, brez spremembe besedil |
+| 17 | Geslo nove storitve se v Vaultwarden shrani šele, če človek sam zažene `mlsk vault sync` (`scanner on`, `extra add`, `kuma-setup`) | predlagano, čaka na potrditev besedila: poziv za prijavo pride takoj; kdor ga prekine, dobi ukaz |
+| 18 | `mlsk scanner` pokaže samo naslov v omrežju, ne pa mape na strežniku (`paperless/consume`) | predlagano, čaka na potrditev besedila |
 
 Pri obnovi (D3) preveri še, ali je Paperless obdržal jezik `slv`, ki je nastavljen v njem samem, in Sambo vpiši z naslovom IP.
 
@@ -84,5 +86,6 @@ Trajanje kopije na tej napravi je 5 do 6 minut, od tega samo približno pol minu
 | F1 | `sudo mlsk backup test` | PASS, izpis: kopija se odpre s ključem in je cela, `mlsk status` pokaže datum |
 | F2 | Izbrisan PDF v Nextcloudu, obnova samo Nextclouda | PASS, izpis in lastnik: PDF je spet tam |
 | F3 | `sudo mlsk backup undo` | PASS, izpis in lastnik: Nextcloud je tak kot pred obnovo |
+| F4 | `sudo mlsk scanner on`, dva dokumenta v mapo iz Windows, `mlsk vault sync` | PASS, izpis in lastnik: oba sta v Paperless; pripombi 17 in 18 |
 
 Popravki 1 do 4, 9, 10 in 11 se vidijo šele pri naslednji novi namestitvi (Debian VM).

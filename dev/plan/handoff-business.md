@@ -34,7 +34,7 @@ Vrstni red do cilja:
 
 | Vprašanje | Datoteka |
 |---|---|
-| Zakaj je nekaj tako narejeno (B1 do B33) | `dev/plan/business.md`, najprej poišči številko ali besedo, ne beri celotne |
+| Zakaj je nekaj tako narejeno (B1 do B34) | `dev/plan/business.md`, najprej poišči številko ali besedo, ne beri celotne |
 | Kako je razdeljena koda, nova storitev ali ponudnik | `dev/plugins.md` |
 | Kaj je bilo narejeno in kaj še manjka iz osnovne različice | `dev/plan/pre-release-plan.md` |
 | Kaj se testira na napravi in kaj se je pokazalo | datoteka naprave spodaj |
@@ -49,11 +49,11 @@ Vrstni red do cilja:
 | Pravi računalnik, Debian 13 | `dev/device-tests/business-debian-13-pc.md` | čaka |
 | Pravi računalnik, Ubuntu 26.04 | `dev/device-tests/business-ubuntu-26.04-pc.md` | čaka |
 
-Predlagana razdelitev (lastnik je še ni potrdil). Če na Raspberry Pi uspeta namestitev in obnova z DuckDNS in Tailscale, 1. krog na Debian VM odpade. Vsaka naprava ima svojo kombinacijo in eno obnovo, da se isto ne testira petkrat:
+Predlagana razdelitev (lastnik je še ni potrdil). 1. krog na Debian VM (DuckDNS, Tailscale) odpade, ker ga je opravil Raspberry Pi (B34). Vsaka naprava ima svojo kombinacijo in eno obnovo, da se isto ne testira petkrat:
 
 | Naprava | Domena | Od zunaj | Zakaj prav tu |
 |---|---|---|---|
-| Debian 13 VM | DuckDNS, nato lastna v Cloudflare | Tailscale, nato Cloudflare | Checkpoint omogoča več krogov |
+| Debian 13 VM | lastna v Cloudflare | Cloudflare, na koncu še Tailscale | Checkpoint omogoča več krogov |
 | Ubuntu 26.04 VM | brez, samo to omrežje | nič | `systemd-resolved` na vratih 53, potrdilo na napravah |
 | Raspberry Pi 4 | DuckDNS | Tailscale | arm64, ključ USB za kopije, izpad elektrike |
 | Pravi Debian | lastna v Cloudflare | Cloudflare | najbližje strežniku pri stranki |
