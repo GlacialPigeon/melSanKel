@@ -178,7 +178,7 @@ def _port_taken(port):
 def scanner_show():
     module=_scanner();env=read_env(base.ROOT/SCANNER/'.env')
     share=f'\\\\{base.HOST}\\{module.SHARE}'
-    columns([('Folder',share),('Username',env[module.CREDENTIALS[0]]),('Password','in Vaultwarden, entry "'+module.LABEL+'"')])
+    columns([('Folder',share),('On server',str(base.ROOT/module.EXTRA_OF/'consume')),('Username',env[module.CREDENTIALS[0]]),('Password','in Vaultwarden, entry "'+module.LABEL+'"')])
     names=module.group_folders(base.ROOT)
     if names:
         blank_line();print('  Every group has a folder of its own. Its documents get the name of the group as a tag:');blank_line()

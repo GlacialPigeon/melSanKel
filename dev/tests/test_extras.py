@@ -227,9 +227,9 @@ class Installed(unittest.TestCase):
         text, error = self.go(command.scanner_on)
         self.assertIsNone(error, text)
         share = f'\\\\{catalogue.HOST}\\scanner'
-        self.assertIn(f'  ✓ Scanners can save to this server\n\n  ! The password is not in Vaultwarden yet. Save it with:\n\n    mlsk vault sync\n\n  Folder    {share}\n', text)
+        self.assertIn(f'  ✓ Scanners can save to this server\n\n  ! The password is not in Vaultwarden yet. Save it with:\n\n    mlsk vault sync\n\n  Folder     {share}\n', text)
         self.assertNotIn('vault sync', self.go(command.scanner_on)[0], 'on already: nothing new to save')
-        for part in (f'  Folder    {share}\n  Username  scanner\n  Password  in Vaultwarden, entry "Scanner"\n', f'    {share}\\accounting\n',
+        for part in (f'  Folder     {share}\n  On server  {self.root}/paperless/consume\n  Username   scanner\n  Password   in Vaultwarden, entry "Scanner"\n', f'    {share}\\accounting\n',
                      '  What a scanner saves there goes to Paperless and disappears from the folder.\n  It works only in your network.\n'):
             self.assertIn(part, text)
         self.assertNotIn(catalogue.read_env(self.root / 'scanner/.env')['SCANNER_PASSWORD'], text)
