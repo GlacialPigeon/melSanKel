@@ -44,6 +44,9 @@ QUEUE_TRIES = 12                 # a message that could not be delivered is trie
 IO_ERROR = re.compile(r'i/o error|blk_update_request|ext4-fs error|mmc\w*: .*(error|timeout)|ata\d+(\.\d+)?: .*(failed|error)',
                       re.IGNORECASE)
 
+# The disk in such a line, without the number of the partition.
+DISK_NAME = re.compile(r'\b(sd[a-z]+|vd[a-z]+|nvme\d+n\d+|mmcblk\d+)(?:p?\d+)?\b')
+
 # (warning, critical, recovery) titles per check; a missing warning title falls back to the critical one.
 TEXT = {
     'disk': ('The disk is filling up', 'The disk is almost full', 'Disk space is back to normal'),
@@ -465,12 +468,43 @@ def check_restarts(ctx):
     return [Reading('restarts', 'restarts', 'Container restarts', 'ok', 'no container restarts in a loop', lines=('none restarts again and again',))]
 
 
+def _disk_words(track, host) -> dict[str, tuple[str, str]]:
+    """{'sda': ('system', 'sda, NVMe31')}. A disk that was seen before keeps its words when it is not connected any more."""
+    now = {}
+    for role, path, _ in places(host):
+        name = DISK_NAME.search(disk_of(host, path))
+        if name and name[1] not in now:
+            code, model = host.run(['lsblk', '-dno', 'MODEL', '/dev/' + name[1]])
+            now[name[1]] = [role, ', '.join(filter(None, (name[1], model.strip() if code == 0 else '')))]
+    track['disks'] = {**track.get('disks', {}), **now}
+    return track['disks']
+
+
+def io_error_text(lines, words) -> tuple[str, str]:
+    """(what is wrong, what to do) for the lines of the log, one sentence for every disk."""
+    counts = {}
+    for line in lines:
+        name = DISK_NAME.search(line)
+        counts[name[1] if name else ''] = counts.get(name[1] if name else '', 0) + 1
+    said, roles = [] if counts else ['The system log had disk errors.'], set()
+    for name, count in counts.items():
+        role, shown = words.get(name, ('', name))
+        roles.add(role)
+        errors = f"{count} error{'' if count == 1 else 's'}"
+        said.append(f"The system log shows {errors} of the {role} disk ({shown})." if role else f'The system log shows {errors} of the disk {name}.' if name
+                    else f"The system log shows {count} disk error{'' if count == 1 else 's'}.")
+    advice = ('They also appear when it is unplugged while in use. If there are more errors, replace it.' if roles == {'backup'} else
+              'Check that you have a backup. If there are more errors, replace the disk.')
+    return '\n'.join(said), advice
+
+
 def check_io_errors(ctx):
     """8: disk errors in the kernel log (SD card or SSD). New lines since the last run are critical for 24 hours."""
     code, out = ctx.host.run(['dmesg'])
     if code != 0:
         return [Reading('io', 'io', 'Disk errors', 'skipped', 'the kernel log cannot be read')]
-    count = sum(1 for line in out.splitlines() if IO_ERROR.search(line))
+    lines = [line for line in out.splitlines() if IO_ERROR.search(line)]
+    count = len(lines)
     track = ctx.tracker('io')
     if 'count' not in track:
         track['last_new'] = ctx.now if count else None
@@ -478,10 +512,12 @@ def check_io_errors(ctx):
         track['last_new'] = ctx.now
     track['count'] = count
     last = track.get('last_new')
+    words = _disk_words(track, ctx.host)
     if last and ctx.now - last < DAY:
-        return [Reading('io', 'io', 'Disk errors', 'critical',
-                        f"The system log shows {count} disk error{'' if count == 1 else 's'}.",
-                        advice='Check that you have a backup. If there are more errors, replace the SD card or the disk.')]
+        if lines or 'said' not in track:  # after a restart the log is empty, and what it said before is all there is
+            track['said'] = io_error_text(lines, words)
+        detail, advice = track['said']
+        return [Reading('io', 'io', 'Disk errors', 'critical', detail, advice=advice)]
     return [Reading('io', 'io', 'Disk errors', 'ok', 'no new disk errors in the system log in the last 24 hours', lines=('none in the last 24 hours',))]
 
 
@@ -821,19 +857,19 @@ def check_signups(ctx):
                     'new accounts are allowed until ' + datetime.datetime.fromtimestamp(until).strftime('%H:%M') + '; the window closes by itself')]
 
 
+def disk_of(host, path) -> str:
+    """The whole disk that holds a folder, such as /dev/sda, or ''."""
+    code, out = host.run(['findmnt', '-no', 'SOURCE', '--target', path])
+    source = out.strip().splitlines()[0] if code == 0 and out.strip() else ''
+    if not source.startswith('/dev/'):
+        return ''
+    code, parent = host.run(['lsblk', '-no', 'PKNAME', source])
+    return '/dev/' + parent.strip().splitlines()[0] if code == 0 and parent.strip() else source
+
+
 def smart_devices(host):
     """The disks that hold the system and the data: whole-disk device names, SD cards left out."""
-    names = []
-    for path in ('/', str(host.root)):
-        code, out = host.run(['findmnt', '-no', 'SOURCE', '--target', path])
-        source = out.strip().splitlines()[0] if code == 0 and out.strip() else ''
-        if not source.startswith('/dev/'):
-            continue
-        code, parent = host.run(['lsblk', '-no', 'PKNAME', source])
-        device = '/dev/' + parent.strip().splitlines()[0] if code == 0 and parent.strip() else source
-        if device not in names:
-            names.append(device)
-    return names
+    return list(dict.fromkeys(device for device in (disk_of(host, path) for path in ('/', str(host.root))) if device))
 
 
 def is_usb(host, device):

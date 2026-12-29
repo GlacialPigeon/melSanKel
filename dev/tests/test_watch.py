@@ -316,7 +316,37 @@ with tempfile.TemporaryDirectory(prefix='melsankel-watch-') as temp:
     host.answers[('dmesg',)] = (0, '')
     found, io_state = readings_of(host, io_state)
     assert found['io'].state == 'critical', 'a smaller log (restart) is a new baseline, not a recovery'
+    assert found['io'].detail == 'The system log shows 3 errors of the system disk (mmcblk0).', 'what it said before the restart stays'
     host.now = NOW
+    # Which disk it is (found on the Raspberry Pi: two errors of the USB stick sounded like a broken system disk).
+    folder = '/mnt/server-backup/homeserver_3f9a1c07'
+    settings_file.write_text(backup_settings.dump(backup_settings.new_settings(local={'path': folder, 'mount': {'target': '/mnt/server-backup'}})))
+    host.disks[folder] = dict(dev=3, used_pct=2.0, free=5 * 1024 ** 3, inode_pct=1.0)
+    host.answers[('findmnt',)] = (0, '/dev/sda2\n')
+    host.answers[('findmnt', '-no', 'SOURCE', '--target', folder)] = (0, '/dev/sdb1\n')
+    for name, parent, model in (('sda2', 'sda', 'NVMe31'), ('sdb1', 'sdb', 'DataTraveler 3.0')):
+        host.answers[('lsblk', '-no', 'PKNAME', '/dev/' + name)] = (0, parent + '\n')
+        host.answers[('lsblk', '-dno', 'MODEL', '/dev/' + parent)] = (0, model + '\n')
+    unplugged = ('[ 5.0] Buffer I/O error on dev sdb1, logical block 3702784, lost sync page write\n'
+                 '[ 5.0] JBD2: I/O error when updating journal superblock for sdb1-8.\n')
+    broken = '[ 6.0] EXT4-fs error (device sda2): ext4_find_entry:1683\n'
+    host.answers[('dmesg',)] = (0, unplugged)
+    found, io_state = readings_of(host, None)
+    unplug_text = ('The system log shows 2 errors of the backup disk (sdb, DataTraveler 3.0).\n'
+                   'They also appear when it is unplugged while in use. If there are more errors, replace it.')
+    assert found['io'].text == unplug_text, found['io'].text
+    kept = host.disks.pop(folder)
+    assert readings_of(host, io_state)[0]['io'].text == unplug_text, 'also while it is not connected'
+    host.answers[('dmesg',)] = (0, '')
+    assert readings_of(host, io_state)[0]['io'].text == unplug_text, 'and after a restart'
+    host.answers[('dmesg',)] = (0, unplugged + broken)
+    assert readings_of(host, io_state)[0]['io'].text == ('The system log shows 2 errors of the backup disk (sdb, DataTraveler 3.0).\n'
+        'The system log shows 1 error of the system disk (sda, NVMe31).\nCheck that you have a backup. If there are more errors, replace the disk.')
+    host.answers[('dmesg',)] = (0, '[ 7.0] ata1.00: failed command: READ\n[ 7.1] Buffer I/O error on dev sdc1, block 1\n')
+    assert readings_of(host)[0]['io'].detail == 'The system log shows 1 disk error.\nThe system log shows 1 error of the disk sdc.'
+    settings_file.unlink()
+    host.answers = {key: value for key, value in host.answers.items() if key[0] not in ('findmnt', 'lsblk')}
+    host.answers[('findmnt',)] = (0, '/dev/mmcblk0p2\n')
     host.answers[('dmesg',)] = (1, '')
     assert readings_of(host)[0]['io'].state == 'skipped'
     host.answers[('dmesg',)] = (0, '')
