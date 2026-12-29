@@ -385,6 +385,15 @@ Vsaka točka ima svoje teste in je končana šele, ko gredo vsi. Lastnik testira
 
 Odloženo: spletna stran za pregled in urejanje pravic, SSO, urejanje dokumentov v brskalniku, Cloudflare Access pred objavljenimi storitvami.
 
+Odloženo, ideja lastnika 29. 12. 2026: **drugi (rezervni) Pi-hole**, za tiste, ki želijo, da DNS dela tudi, ko strežnik stoji. Nastavitve bi z glavnega na rezervnega prenašal nebula-sync (https://github.com/lovelaze/nebula-sync, MIT, ni del projekta Pi-hole, potrebuje Pi-hole 6). Pred gradnjo je treba določiti:
+
+- To je neobvezen dodatek, izbere se kot druge storitve. Rezervni Pi-hole je na drugi napravi, ki jo postavi lastnik; melSanKel ga ne namešča.
+- Prenos samo v eno smer in izbran po delih (seznami, skupine, zapisi DNS). Celoten prenos bi prepisal tudi nastavitve, ki veljajo samo za eno napravo.
+- Zapis za domeno strežnika mora biti tudi na rezervnem, sicer v popolnoma lokalnem načinu storitev ni mogoče najti.
+- Geslo rezervnega Pi-hole je skrivnost kot druge in gre v kopijo. Z geslom za aplikacije potrebuje rezervni `webserver.api.app_sudo`.
+- Preveriti: slika za arm64, kaj naredi, ko rezervni ne odgovarja, in preverjanje v `mlsk watch`.
+- Usmerjevalnik mora napravam dati oba naslova DNS. Med nočno kopijo potem DNS ne izpade.
+
 ## 9a. Več strežnikov (ločen projekt, odloženo)
 
 Upravljalnik strežnikov ne bo del te kode (B28). Spodnji predlog je samo izhodišče zanj. V melSanKel ostane pravilo: nova koda ne sme predpostavljati, da je na svetu en sam strežnik ali da ima podjetje samo enega.
