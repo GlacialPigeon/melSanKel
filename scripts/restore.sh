@@ -46,7 +46,7 @@ if ! has_completed outside; then
   else
     part 3 'Connect the network' "$(python3 "$ROOT/src/access.py")"
   fi
-  run stable-ip sudo python3 "$ROOT/src/static_ip.py" apply "$ROOT"
+  run stable-ip sudo python3 "$ROOT/src/static_ip.py" apply "$ROOT" restore
   run outside bash "$ROOT/scripts/access.sh" "$ROOT" restore
 fi
 if ! has_completed restored; then

@@ -39,14 +39,14 @@ class Step(unittest.TestCase):
         self.status = Path(temp.name) / 'status'
         self.status.mkdir()
 
-    def save(self, stable_ip):
+    def save(self, stable_ip, reserve):
         config = sample_config()
-        config['network'].update(host_ip=ADDRESS, stable_ip=stable_ip)
+        config['network'].update(host_ip=ADDRESS, stable_ip=stable_ip, **({} if reserve is None else {'reserve': reserve}))
         setup_config.save(self.config, config)
 
-    def go(self, stable_ip, results=(), answers=(), system='networkmanager', finished=None):
+    def go(self, stable_ip, results=(), answers=(), system='networkmanager', finished=None, restore=(), reserve=None):
         """`results`: what each attempt gives: a path or an error. Returns the exit code and the screen."""
-        self.save(stable_ip)
+        self.save(stable_ip, reserve)
         results, answers, screen = list(results), list(answers), io.StringIO()
 
         def attempt(*_args):
@@ -71,7 +71,7 @@ class Step(unittest.TestCase):
             for phase in ('system', 'dns-core'):
                 phase_state.mark(phase)
             (self.status / 'stale.done').write_text('from other settings')
-            code = static_ip.main(['apply', str(ROOT)])
+            code = static_ip.main(['apply', str(ROOT), *restore])
             self.finished = [name for name in ('system', 'dns-core', 'stale') if phase_state.is_done(name)]
             self.saved = setup_config.load()['network']['stable_ip']
         self.assertEqual((results, answers), ([], []), 'every attempt and answer was used')
@@ -94,10 +94,34 @@ class Step(unittest.TestCase):
         self.assertNotIn('makes the current address', text)
 
     def test_the_router_keeps_it(self):
-        code, text = self.go('router')
+        code, text = self.go('router', answers=['1'])
         self.assertEqual((code, self.saved), (0, 'router'))
+        self.assertIn('\n  Is the address reserved in your router?\n\n  [1] Yes, continue\n  [2] Pause installation\n', text)
         self.assertRegex(text, f'  Reserve this address in your router, so it never changes:\n    Address +{ADDRESS}\n')
         self.assertNotIn('melSanKel now makes', text)
+
+    def test_the_reservation_waits_for_the_person(self):
+        for answers in (['2'], []):
+            code, text = self.go('router', answers=answers)
+            self.assertEqual(code, 3)
+            self.assertIn('Installation paused. Resume with:\n    bash install.sh continue\n', text)
+            self.config.unlink()
+        code, text = self.go('installer', [FILE], ['1'], reserve=True)
+        self.assertEqual(code, 0)
+        self.assertLess(text.index('The server keeps'), text.index('Is the address reserved in your router?'))
+
+    def test_the_headings_know_whether_the_router_is_needed(self):
+        for reserve, said in ((None, ''), (False, 'False'), (True, 'True')):
+            self.save('installer', reserve)
+            with patch.dict(os.environ, {'MLSK_CONFIG': str(self.config)}):
+                self.assertEqual(setup_config.read_field('network.reserve'), said)
+            self.config.unlink()
+
+    def test_a_restore_goes_on_alone(self):
+        code, text = self.go('router', restore=['restore'])
+        self.assertEqual(code, 0)
+        self.assertIn('Reserve this address in your router', text)
+        self.assertNotIn('[1]', text)
 
     def test_a_failure_asks_and_can_be_tried_again(self):
         code, text = self.go('installer', [undone('The server did not answer.'), FILE], ['1'])
@@ -111,13 +135,13 @@ class Step(unittest.TestCase):
         self.assertNotIn('settings are back', text)
 
     def test_the_router_instead_is_saved_and_no_finished_step_is_lost(self):
-        code, text = self.go('installer', [undone('The server did not answer.')], ['2'])
+        code, text = self.go('installer', [undone('The server did not answer.')], ['2', '1'])
         self.assertEqual((code, self.saved), (0, 'router'))
         self.assertIn('Reserve this address in your router', text)
         self.assertEqual(self.finished, ['system', 'dns-core'])
 
     def test_a_network_that_changed_since_the_settings_goes_to_the_router(self):
-        code, text = self.go('installer', system='')
+        code, text = self.go('installer', answers=['1'], system='')
         self.assertEqual((code, self.saved), (0, 'router'))
         self.assertIn('This network cannot be set up by melSanKel', text)
         self.assertEqual(self.finished, ['system', 'dns-core'])

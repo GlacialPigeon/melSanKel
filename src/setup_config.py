@@ -1078,7 +1078,7 @@ def verify_host() -> dict:
 
 READABLE_FIELDS = {
     "system.username", "system.uid", "system.gid", "system.hostname", "system.architecture",
-    "system.timezone", "network.host_ip", "network.gateway", "network.stable_ip", "network.move_to", "notifications.channel",
+    "system.timezone", "network.host_ip", "network.gateway", "network.stable_ip", "network.move_to", "network.reserve", "notifications.channel",
     "network.interface", "domain.name", "domain.email", "domain.step_note", "domain.certificate_page", "paths.stacks_dir",
     "system.os_family", "system.os_codename", "images.mode", "access.outside"
 }
@@ -1102,8 +1102,8 @@ def read_field(key: str) -> str:
     section, name = key.split(".", 1)
     if key == "access.outside":
         return access.saved(config)
-    if key == "network.move_to":  # only until the server has moved
-        return config[section].get(name, "")
+    if key in ("network.move_to", "network.reserve"):  # not there, unless the settings needed them
+        return str(config[section].get(name, ""))
     return str(config[section][name])
 
 

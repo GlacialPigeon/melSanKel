@@ -9,6 +9,8 @@ trap 'code=$?; resume_install_err; exit "$code"' ERR
 # A question that was interrupted has already said how to resume (exit code 3).
 trap 'code=$?; [[ "$code" != 3 ]] || exit 0; printf "\n  Installation interrupted.\n" >&2; resume_install_err; exit 130' INT
 need_user
+# The owner reserves the address in the router: chosen so, or because the router could give the same one to another device.
+router_reservation() { [[ "$(cfg network.stable_ip)" == router || "$(cfg network.reserve)" == True ]]; }
 # A restore on a new device that was interrupted goes on as a restore.
 if python3 "$ROOT/src/restore_install.py" active; then exec bash "$ROOT/scripts/restore.sh" "$ROOT"; fi
 if [[ ! -t 0 ]]; then
@@ -153,7 +155,7 @@ fi
 if [[ "$step2_ran" == 1 ]]; then
   msg ''
   needed='5, 7'
-  [[ "$(cfg network.stable_ip)" != router ]] || needed='4, 5, 7'
+  ! router_reservation || needed='4, 5, 7'
   [[ "$outside" == none ]] || needed+=', 8'
   ok "The automatic part is done. From here on I need you: steps $needed and 9 ask for your input."
 fi
@@ -173,7 +175,7 @@ fi
 
 # --- Step 4: an address that never changes.
 if pending_any stable-ip; then
-  if [[ "$(cfg network.stable_ip)" == router ]]; then
+  if router_reservation; then
     step_heading 4 'About 2 minutes. You reserve the server address in your router.'
   else
     step_heading 4 'About 1 minute. You do not need to do anything.'

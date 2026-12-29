@@ -327,13 +327,21 @@ def show_reservation(address: str, interface: str) -> None:
     output('  Routers call this DHCP reservation, address reservation or static lease.')
 
 
-def _reserve_instead(config: dict) -> None:
+def _reserve(address: str, interface: str, ask: bool) -> None:
+    """What to enter in the router, and a stop until it is done: the next step would push it off the screen."""
+    from interaction import confirm
+    show_reservation(address, interface)
+    if ask:
+        confirm('Is the address reserved in your router?', 'Yes, continue')
+
+
+def _reserve_instead(config: dict, ask: bool) -> None:
     """The router keeps the address after all: that is saved, so every later text about the address is true."""
     import phase_state
     import setup_config
     config['network']['stable_ip'] = 'router'
     phase_state.keep_finished(lambda: setup_config.save(setup_config.config_path(), config, replace=True))
-    show_reservation(config['network']['host_ip'], config['network']['interface'])
+    _reserve(config['network']['host_ip'], config['network']['interface'], ask)
 
 
 def _finished_before(address: str) -> Path | None:
@@ -371,7 +379,7 @@ def _make_permanent(address: str, interface: str, system: str) -> Path:
     return plan.path
 
 
-def _show_kept(address: str, path: Path, interface: str = '', reserve: bool | None = None) -> None:
+def _show_kept(address: str, path: Path, interface: str = '', reserve: bool | None = None, ask: bool = False) -> None:
     """The server keeps its address by itself. The router does not know that, and may give the same one to another device,
     unless the settings found out that it does not (`reserve` is False)."""
     from terminal_format import blank_line, command_block, output, status
@@ -381,13 +389,14 @@ def _show_kept(address: str, path: Path, interface: str = '', reserve: bool | No
         return
     blank_line()
     if reserve:
-        show_reservation(address, interface)
+        _reserve(address, interface, ask)
         return
     output('  Your router must not give this address to another device.')
     output('  Reserve it there, or start its DHCP range after it.')
 
 
-def step(root: str) -> int:
+def step(root: str, ask: bool = True) -> int:
+    """`ask` is False in a restore, which goes on alone: the address was reserved for the server before."""
     sys.path.insert(0, str(Path(root) / 'src'))
     from interaction import Paused, choice
     from setup_config import load
@@ -396,17 +405,17 @@ def step(root: str) -> int:
     network = config['network']
     address, interface = network['host_ip'], network['interface']
     if network.get('stable_ip') == 'router':
-        show_reservation(address, interface)
+        _reserve(address, interface, ask)
         return 0
     done = _finished_before(address)
     if done is not None:
-        _show_kept(address, done, interface, network.get('reserve'))
+        _show_kept(address, done, interface, network.get('reserve'), ask)
         return 0
     system = detect_system(interface)
     if not system:
         status('', 'This network cannot be set up by melSanKel, so the router has to keep the address.', 'warning')
         blank_line()
-        _reserve_instead(config)
+        _reserve_instead(config, ask)
         return 0
     # The owner chose this in the settings, so nothing is asked unless it fails.
     blank_line()
@@ -428,7 +437,7 @@ def step(root: str) -> int:
             if getattr(error, 'reverted', False):
                 print('  The previous network settings are back.')
         else:
-            _show_kept(address, path, interface, network.get('reserve'))
+            _show_kept(address, path, interface, network.get('reserve'), ask)
             return 0
         print('\n  [1] Try again\n  [2] Reserve it in my router instead\n  [3] Pause installation\n')
         try:
@@ -439,20 +448,20 @@ def step(root: str) -> int:
             raise Paused()
         blank_line()
         if selected == '2':
-            _reserve_instead(config)
+            _reserve_instead(config, ask)
             return 0
 
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    if len(argv) == 2 and argv[0] == 'apply':
+    if len(argv) > 1 and argv[0] == 'apply' and argv[2:] in ([], ['restore']):
         import interaction
         try:
-            return step(argv[1])
+            return step(argv[1], ask=len(argv) == 2)
         except (interaction.Paused, KeyboardInterrupt):
             interaction.paused()
             return 3
-    print('usage: static_ip.py apply ROOT', file=sys.stderr)
+    print('usage: static_ip.py apply ROOT [restore]', file=sys.stderr)
     return 2
 
 
