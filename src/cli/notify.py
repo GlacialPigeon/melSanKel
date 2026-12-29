@@ -1,6 +1,6 @@
 """ntfy and notification commands."""
-import os, subprocess, sys, time
-from terminal_format import after_input, blank_line, columns, command_block as _commands, heading as _heading, status as _status, web_address
+import os, subprocess, time
+from terminal_format import blank_line, columns, heading as _heading, status as _status, web_address
 from terminal_format import output as print
 import catalogue
 import channels
@@ -173,22 +173,10 @@ def ntfy_rotate():
             ntfy_admin.remove_other_tokens(_ntfy_runner,env,token)
             _status('','The old token no longer works','success')
         except ntfy_admin.NtfyError as error:_status('',str(error)+' The old token still works.','warning')
-    saved=_save_phone_password()
-    if not saved:
-        _status('','The new phone password is not in Vaultwarden yet. Save it with:','warning')
-        blank_line();_commands('mlsk vault sync')
+    saved=base.save_in_vaultwarden('The new phone password')
     blank_line()
     print('  On every phone, change the password of the user '+env['NTFY_READER_USER']+' in ntfy.')
     if saved:print('  It is in Vaultwarden, entry "ntfy (phones)".')
-
-def _save_phone_password():
-    """`mlsk vault sync` as the regular user: the CLI of Vaultwarden keeps its data in that home folder and refuses root. It asks for the login."""
-    if not sys.stdin.isatty():return False
-    # It starts with a blank line of its own, and what it writes last is not blank.
-    sys.stdout.flush()
-    done=subprocess.run(['sudo','-H','-u',catalogue.USER,'/usr/local/bin/mlsk','vault','sync']).returncode==0
-    after_input()
-    return done
 
 def _setup_notify(q):
     q.add_argument('title')

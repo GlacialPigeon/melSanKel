@@ -1,7 +1,7 @@
 """Shared state and helpers of the mlsk commands: the data folder, running commands, Compose."""
 import contextlib, datetime, difflib, json, os, subprocess, sys
 from pathlib import Path
-from terminal_format import Progress, blank_line, grid, status as _status
+from terminal_format import Progress, after_input, blank_line, grid, status as _status
 from terminal_format import output as print, command_block as _commands
 import catalogue
 import compose_files
@@ -144,6 +144,23 @@ def env_update(slug,updates):
     st=p.stat();os.chmod(tmp,0o600)
     if os.geteuid()==0:os.chown(tmp,st.st_uid,st.st_gid)
     tmp.replace(p)
+
+def save_in_vaultwarden(what='The password'):
+    """Ask for the Vaultwarden login now and save the new password there. Returns False when that did not happen, and then says how to do it later.
+
+    `mlsk vault sync` runs as the regular user: the CLI of Vaultwarden keeps its data in that home folder and refuses root."""
+    done=False
+    if sys.stdin.isatty():
+        # It starts with a blank line of its own, and what it writes last is not blank.
+        sys.stdout.flush()
+        user=['sudo','-H','-u',catalogue.USER] if os.geteuid()==0 else []
+        with contextlib.suppress(KeyboardInterrupt):  # Ctrl+C stops only the question, the password is on the server already
+            done=subprocess.run([*user,'/usr/local/bin/mlsk','vault','sync']).returncode==0
+        after_input()
+    if not done:
+        blank_line();_status('',what+' is not in Vaultwarden yet. Save it with:','warning')
+        blank_line();_commands('mlsk vault sync')
+    return done
 
 def require_root():
     if os.geteuid()!=0:raise SystemExit('This command changes protected files. Run with sudo.')

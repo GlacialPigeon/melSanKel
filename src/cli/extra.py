@@ -87,12 +87,12 @@ def add(name):
     history_versions.look_quietly(base.ROOT,tell=False,only=module.ID)
     history.add('service.installed',id=module.ID,name=module.LABEL)
     _status('',f'{module.LABEL} is installed: '+entry['url'].rstrip('/'),'success')
+    base.save_in_vaultwarden()
     if hasattr(module,'installed_note'):
         blank_line();print('  '+module.INSTALLED_TITLE);blank_line();columns(module.installed_note(base.ROOT),indent='    ')
     for text in getattr(module,'INSTALLED_TEXT',()):blank_line();print('  '+text)
     if hasattr(module,'INSTALLED_NEXT'):
         blank_line();print('  '+module.INSTALLED_NEXT[0]);blank_line();command_block(module.INSTALLED_NEXT[1])
-    blank_line();print('  Save its login in Vaultwarden:');blank_line();command_block('mlsk vault sync')
 
 def _forget_copies(module):
     """Everything about one service in the backups. Returns the places that could not be reached."""
@@ -194,9 +194,9 @@ def scanner_on():
         _set_up(config,module,{})
         history_versions.look_quietly(base.ROOT,tell=False,only=SCANNER)
         history.add('scanner.on')
-        _status('','Scanners can save to this server','success');blank_line()
-        scanner_show()
-        blank_line();print('  Save the password in Vaultwarden:');blank_line();command_block('mlsk vault sync')
+        _status('','Scanners can save to this server','success')
+        base.save_in_vaultwarden()
+        blank_line();scanner_show()
         return
     _status('','Scanners can save to this server','success');blank_line();scanner_show()
 

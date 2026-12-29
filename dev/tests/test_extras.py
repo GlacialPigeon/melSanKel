@@ -88,7 +88,7 @@ class Installed(unittest.TestCase):
         self.file = self.root / 'private/config.toml'
         self.render(None)
         for item in (patch.object(base, 'ROOT', self.root), patch.object(base, 'HOST', catalogue.HOST), patch.object(base, 'DOMAIN', catalogue.DOMAIN), patch.object(setup_config, 'config_path', lambda: self.file), patch.object(command, '_generate', lambda: self.generate()),
-                     patch.object(command, '_port_taken', lambda _port: False), patch.object(services, 'start', self.start), patch.object(services, 'homepage_repair', lambda quiet: None),
+                     patch.object(command, '_port_taken', lambda _port: False), patch.object(base.sys, 'stdin', io.StringIO()), patch.object(services, 'start', self.start), patch.object(services, 'homepage_repair', lambda quiet: None),
                      patch.object(services, 'LabHost', lambda: self.host()), patch.object(base, 'compose', lambda slug, *a, **k: self.calls.append((slug, *a))),
                      patch.object(command.backup_manager, 'operation_lock', contextlib.nullcontext), patch.object(command.backup_manager, 'selected', lambda: []),
                      patch.object(command.access, '_script', lambda name: ('/bin/true', '/tmp')), patch.dict(os.environ, {'COLUMNS': '80', 'NO_COLOR': '1', 'LC_ALL': 'C.UTF-8'})):
@@ -171,7 +171,7 @@ class Installed(unittest.TestCase):
         self.assertIn('  In which language are most of your documents?\n  One language is best. With more, letters such as č or ß can get lost in scans.\n  All languages are listed here:\n\n  https://tesseract-ocr.github.io/tessdoc/Data-Files-in-different-versions.html\n', text)
         for line in ('Languages: Slovenan is not known. Did you mean Slovenian?', 'Languages: Klingon is not on the list.', 'Languages: Tagalog cannot be used in Paperless.'):
             self.assertIn(line, text)
-        self.assertIn(f'✓ Paperless is installed: https://paperless.{catalogue.DOMAIN}\n\n  Save its login in Vaultwarden:\n\n    mlsk vault sync\n', text)
+        self.assertIn(f'✓ Paperless is installed: https://paperless.{catalogue.DOMAIN}\n\n  ! The password is not in Vaultwarden yet. Save it with:\n\n    mlsk vault sync\n', text)
         self.assertEqual(setup_config.load(self.file)['extras'], ON)
         self.assertEqual(self.calls, [('start', 'paperless')])
         self.assertEqual(catalogue.read_env(self.root / 'paperless/.env')['PAPERLESS_EMAIL_FROM'], 'office@example.com', 'mail is on already')
@@ -227,8 +227,9 @@ class Installed(unittest.TestCase):
         text, error = self.go(command.scanner_on)
         self.assertIsNone(error, text)
         share = f'\\\\{catalogue.HOST}\\scanner'
-        self.assertIn('  ✓ Scanners can save to this server\n', text)
-        for part in (f'  Folder    {share}\n  Username  scanner\n  Password  in Vaultwarden, entry "Scanner"\n', f'    {share}\\accounting\n', '    mlsk vault sync\n',
+        self.assertIn(f'  ✓ Scanners can save to this server\n\n  ! The password is not in Vaultwarden yet. Save it with:\n\n    mlsk vault sync\n\n  Folder    {share}\n', text)
+        self.assertNotIn('vault sync', self.go(command.scanner_on)[0], 'on already: nothing new to save')
+        for part in (f'  Folder    {share}\n  Username  scanner\n  Password  in Vaultwarden, entry "Scanner"\n', f'    {share}\\accounting\n',
                      '  What a scanner saves there goes to Paperless and disappears from the folder.\n  It works only in your network.\n'):
             self.assertIn(part, text)
         self.assertNotIn(catalogue.read_env(self.root / 'scanner/.env')['SCANNER_PASSWORD'], text)

@@ -249,6 +249,7 @@ def kuma_setup(repair=False):
     Vaultwarden. When an account exists that melSanKel did not create, you are asked for its login.
     `repair`: the line at the end also says that the link works, because that is what was repaired.
     """
+    created=False
     values=read_env(base.ROOT/'autokuma/.env')
     if not kuma_login_valid(values) and not _kuma_saved_login_recovers(values):
         try:
@@ -265,7 +266,7 @@ def kuma_setup(repair=False):
             base.env_update('autokuma',{'AUTOKUMA__KUMA__USERNAME':username,'AUTOKUMA__KUMA__PASSWORD':secret})
             if not base.IN_LIST:
                 _status('','Uptime Kuma account created for '+username,'success')
-                print('  Save its password in Vaultwarden with: mlsk vault sync')
+                created=not os.environ.get('MLSK_PHASE')  # the installation saves all logins at its end
         elif sys.stdin.isatty():
             print('  Uptime Kuma has an account that melSanKel did not create.')
             login_kuma()
@@ -279,6 +280,7 @@ def kuma_setup(repair=False):
     with base.one_line('Starting AutoKuma','Uptime Kuma is connected, AutoKuma is running') if repair else contextlib.nullcontext():
         services.start('autokuma')
     if not services.is_running('autokuma'):raise RuntimeError('AutoKuma did not start.')
+    if created:base.save_in_vaultwarden()
 
 def kuma_channels(replace=(),announce=True):
     """Uptime Kuma sends its alerts through the selected channels: ntfy (topic lab-alerts) and/or Telegram (20.1)."""

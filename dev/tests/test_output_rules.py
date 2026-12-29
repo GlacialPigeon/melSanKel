@@ -481,7 +481,7 @@ class NtfyRotate(unittest.TestCase):
                 patch.object(ntfy_admin, 'new_password_for_reader', step('password')), patch.object(ntfy_admin, 'add_token', step('token', value='tk_new')), \
                 patch.object(ntfy_admin, 'remove_other_tokens', step('old token removed')), patch.object(notify.notifications, 'set_wud_ntfy_token', lambda token: True), \
                 patch.object(notify.base, 'compose', step('wud', wud_error)), patch.object(kuma, 'kuma_channels', step('kuma', kuma_error)), \
-                patch.object(notify, '_save_phone_password', step('vault', value=vault)):
+                patch.object(sys.stdin, 'isatty', lambda: vault, create=True), patch.object(notify.base.subprocess, 'run', lambda args: step('vault')() or subprocess.CompletedProcess(args, 0)):
             return shown(notify.ntfy_rotate)
 
     def test_the_whole_way(self):
@@ -505,14 +505,42 @@ class NtfyRotate(unittest.TestCase):
         self.assertNotIn('old token removed', self.steps)
 
     def test_vaultwarden_is_opened_as_the_regular_user(self):
-        import cli.notify as notify
+        import cli.base as base
         calls = []
-        with patch.object(notify.catalogue, 'USER', 'rpi'), patch.object(notify.subprocess, 'run', lambda args: calls.append(args) or subprocess.CompletedProcess(args, 0)), \
-                patch.object(notify.sys.stdin, 'isatty', lambda: False, create=True):
-            self.assertFalse(notify._save_phone_password())
-            with patch.object(notify.sys, 'stdin', __import__('types').SimpleNamespace(isatty=lambda: True)):
-                self.assertTrue(notify._save_phone_password())
-        self.assertEqual(calls, [['sudo', '-H', '-u', 'rpi', '/usr/local/bin/mlsk', 'vault', 'sync']])
+        later = '  ! The password is not in Vaultwarden yet. Save it with:\n\n    mlsk vault sync\n'
+        terminal = lambda yes: patch.object(base.sys, 'stdin', __import__('types').SimpleNamespace(isatty=lambda: yes))
+
+        def run(args):
+            calls.append(args)
+            if self.answer is KeyboardInterrupt:
+                raise KeyboardInterrupt
+            return subprocess.CompletedProcess(args, self.answer)
+        with patch.object(base.catalogue, 'USER', 'rpi'), patch.object(base.subprocess, 'run', run), patch.object(base.os, 'geteuid', lambda: 0):
+            with terminal(False):
+                self.assertTrue(shown(base.save_in_vaultwarden).endswith(later), 'nobody can type')
+            self.assertEqual(calls, [])
+            with terminal(True):
+                for self.answer in (1, KeyboardInterrupt):
+                    self.assertTrue(shown(base.save_in_vaultwarden).endswith(later))
+                self.answer = 0
+                self.assertEqual(shown(base.save_in_vaultwarden), '')
+                with patch.object(base.os, 'geteuid', lambda: 1000):
+                    base.save_in_vaultwarden()
+        command = ['/usr/local/bin/mlsk', 'vault', 'sync']
+        self.assertEqual(calls, [['sudo', '-H', '-u', 'rpi', *command]] * 3 + [command])
+
+    def test_a_new_account_of_kuma_is_saved_at_once(self):
+        import cli.kuma as kuma
+        for phase, expected in (('', ['start', 'save']), ('kuma-connected', ['start'])):
+            steps, values = [], {}
+            with patch.object(kuma, 'read_env', lambda path: values), patch.object(kuma, 'kuma_login_valid', lambda _values: False), \
+                    patch.object(kuma, '_kuma_saved_login_recovers', lambda _values: False), patch.object(kuma.kuma_api, 'need_setup', lambda _runner: True), \
+                    patch.object(kuma.kuma_api, 'create_account', lambda *_: None), patch.object(kuma.kuma_api, 'configure', lambda *_: None), \
+                    patch.object(kuma.base, 'env_update', lambda _slug, new: values.update(new)), patch.object(kuma.base, 'IN_LIST', False), \
+                    patch.object(kuma.services, 'start', lambda slug: steps.append('start')), patch.object(kuma.services, 'is_running', lambda slug: True), \
+                    patch.object(kuma.base, 'save_in_vaultwarden', lambda: steps.append('save')), patch.dict(os.environ, {'MLSK_PHASE': phase}):
+                shown(kuma.kuma_setup)
+            self.assertEqual(steps, expected)
 
     def test_one_blank_line_around_what_the_other_command_writes(self):
         import cli.notify as notify
@@ -521,8 +549,8 @@ class NtfyRotate(unittest.TestCase):
             print('\n  sign in\n\n  ✓ Changed')  # a process of its own: it starts with its own blank line
             return subprocess.CompletedProcess(args, 0)
         with patch.object(notify.catalogue, 'USER', 'rpi'), patch.object(notify.subprocess, 'run', child), \
-                patch.object(notify.sys, 'stdin', __import__('types').SimpleNamespace(isatty=lambda: True)):
-            text = shown(lambda: (tf.output('  before'), notify._save_phone_password(), tf.blank_line(), tf.output('  after')))
+                patch.object(sys, 'stdin', __import__('types').SimpleNamespace(isatty=lambda: True)):
+            text = shown(lambda: (tf.output('  before'), notify.base.save_in_vaultwarden(), tf.blank_line(), tf.output('  after')))
         self.assertEqual(text, '  before\n\n  sign in\n\n  ✓ Changed\n\n  after\n')
 
 
