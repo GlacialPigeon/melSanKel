@@ -194,6 +194,16 @@ def _remember(blank, stream=None):
             os.close(state)
 
 
+def _writable(text, stream):
+    """What this terminal cannot show becomes a question mark. A letter such as č must not end a command."""
+    encoding = getattr(stream, 'encoding', None) or 'utf-8'
+    try:
+        text.encode(encoding)
+        return text
+    except UnicodeEncodeError:
+        return text.encode(encoding, 'replace').decode(encoding)
+
+
 def _emit(lines, *, file=None, end='\n', flush=False):
     """Print lines, dropping blank lines that would double up an earlier one."""
     stream = file if file is not None else sys.stdout
@@ -211,7 +221,7 @@ def _emit(lines, *, file=None, end='\n', flush=False):
     if not kept:
         return
     count_rows('\n'.join(kept), stream)
-    print('\n'.join(kept), end=end, file=stream, flush=flush)
+    print(_writable('\n'.join(kept), stream), end=end, file=stream, flush=flush)
     _remember(previous_blank if end.endswith('\n') else False, stream)
 
 

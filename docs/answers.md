@@ -52,7 +52,7 @@ start: yes
 | `static_ip` | text | The address melSanKel sets, with `stable_ip: installer` (default: the current one) |
 | `extras` | nextcloud, paperless, urbackup, none | Extra services, with commas between them |
 | `urbackup_place` | server, or a folder such as /mnt/backup | Where the backups of the computers go. They are only there, they are not part of the backup of the server |
-| `paperless_languages` | such as Slovenian, English | Languages of your documents in Paperless, names or codes. All of them: https://tesseract-ocr.github.io/tessdoc/Data-Files-in-different-versions.html |
+| `paperless_languages` | such as Slovenian | Language of most of your documents in Paperless, a name or a code. More are possible, but then letters such as č or ß can get lost in scans. All of them: https://tesseract-ocr.github.io/tessdoc/Data-Files-in-different-versions.html |
 | `channel` | ntfy, telegram, both | Notification channel |
 | `images` | verified, latest | Which image versions |
 | `start` | yes, no | Start the installation after the settings (no = pause) |

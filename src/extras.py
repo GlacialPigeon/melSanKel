@@ -76,6 +76,8 @@ def ask_option(module) -> dict:
     if 'choose' in option:
         return {option['key']: option['choose']()}
     print('  ' + option['question'])
+    if 'note' in option:
+        print('  ' + option['note'])
     print('  ' + option['link_text'])
     blank_line()
     command_block(option['link'], indent='  ')

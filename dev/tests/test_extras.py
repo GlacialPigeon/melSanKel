@@ -67,6 +67,16 @@ class Choice(unittest.TestCase):
         self.assertEqual(restore_install.settings(facts, {'system': old['system'], 'network': old['network']})['extras'], ON)
 
 
+class Terminal(unittest.TestCase):
+    def test_letters_that_the_terminal_cannot_show(self):
+        """The question about the language names č: a terminal without that letter must not end the installation."""
+        raw = io.BytesIO()
+        with patch('builtins.input', lambda _p='': 'slv'), contextlib.redirect_stdout(io.TextIOWrapper(raw, encoding='latin-1')) as stream:
+            self.assertEqual(extras.ask_option(plugins.get('services', 'paperless')), {'paperless_languages': 'slv'})
+            stream.flush()
+            self.assertIn('letters such as ? or ß can get lost in scans', raw.getvalue().decode('latin-1'))
+
+
 class Installed(unittest.TestCase):
     """The generated folders, and the commands with stand-ins for Docker and the scripts."""
 
@@ -158,7 +168,7 @@ class Installed(unittest.TestCase):
         (self.root / 'mailpit/.env').write_text('MP_SMTP_RELAY_HOST="smtp.example.com"\nMP_SMTP_RELAY_PORT="587"\nMP_SMTP_RELAY_USERNAME="u"\nMAIL_SENDER="office@example.com"\n')
         text, error = self.go(command.add, 'paperless', typed=['Slovenan', 'Klingon', 'Tagalog', 'Slovenian, english'])
         self.assertIsNone(error, text)
-        self.assertIn('  In which languages are your documents?\n  All languages are listed here:\n\n  https://tesseract-ocr.github.io/tessdoc/Data-Files-in-different-versions.html\n', text)
+        self.assertIn('  In which language are most of your documents?\n  One language is best. With more, letters such as č or ß can get lost in scans.\n  All languages are listed here:\n\n  https://tesseract-ocr.github.io/tessdoc/Data-Files-in-different-versions.html\n', text)
         for line in ('Languages: Slovenan is not known. Did you mean Slovenian?', 'Languages: Klingon is not on the list.', 'Languages: Tagalog cannot be used in Paperless.'):
             self.assertIn(line, text)
         self.assertIn(f'✓ Paperless is installed: https://paperless.{catalogue.DOMAIN}\n\n  Save its login in Vaultwarden:\n\n    mlsk vault sync\n', text)
