@@ -77,4 +77,12 @@ Trajanje kopije na tej napravi je 5 do 6 minut, od tega samo približno pol minu
 | E4 | `mlsk access dns` | navodila, `Cancel` ne spremeni nič | |
 | E5 | Homepage: ključ kot drugi disk (del popravka 8, še ni v kodi) | izvlečen ključ vsebniku ne povzroči težav; sicer Homepage ostane pri enem disku | |
 
+## Dodatni testi na isti namestitvi (`8902c74`, 29. 12. 2026)
+
+| # | Kaj | Rezultat |
+|---|---|---|
+| F1 | `sudo mlsk backup test` | PASS, izpis: kopija se odpre s ključem in je cela, `mlsk status` pokaže datum |
+| F2 | Izbrisan PDF v Nextcloudu, obnova samo Nextclouda | PASS, izpis in lastnik: PDF je spet tam |
+| F3 | `sudo mlsk backup undo` | PASS, izpis in lastnik: Nextcloud je tak kot pred obnovo |
+
 Popravki 1 do 4, 9, 10 in 11 se vidijo šele pri naslednji novi namestitvi (Debian VM).
