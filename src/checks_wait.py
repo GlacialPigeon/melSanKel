@@ -38,6 +38,6 @@ def run_now(since: float, run=subprocess.run) -> None:
     if _last() < since:
         return
     try:
-        run(['systemctl', 'start', '--no-block', 'melsankel-watch.service'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20, check=False)
+        run(['systemctl', 'start', '--no-block', 'melsankel-watch.service'], stdin=subprocess.DEVNULL, capture_output=True, timeout=20, check=False)
     except (OSError, subprocess.TimeoutExpired):
         pass  # the timer comes in a few minutes

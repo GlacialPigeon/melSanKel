@@ -228,7 +228,7 @@ class Backup(Case):
 
     def test_the_big_services_go_only_where_the_backup_goes(self):
         self.connected, self.big, seen = False, ['paperless'], []
-        with patch.object(backup_run.backup_changes, 'Run', side_effect=lambda names, stamp: seen.append(list(names)) or SimpleNamespace(errors={}, clean=lambda *a: None, ahead=lambda slugs: None, finish=lambda slugs: None)), \
+        with patch.object(backup_run.backup_changes, 'Run', side_effect=lambda names, stamp: seen.append(list(names)) or SimpleNamespace(errors={}, clean=lambda *a: None, ahead=lambda slugs, running=True: None, finish=lambda slugs: None)), \
                 patch.object(manager, 'remote_archives', return_value=[]):
             self.go()
         self.assertEqual(seen, [['samba']])

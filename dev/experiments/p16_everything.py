@@ -51,6 +51,7 @@ def account(_screen):
 
 subprocess.run(['sudo', 'tee', '-a', '/etc/hosts'], input=''.join(f'127.0.0.1 {name}.{DOMAIN}\n' for name in ('vault', 'nextcloud', 'paperless', 'mail')), text=True, check=True, stdout=subprocess.DEVNULL)
 RULES = [
+    (r'(?s)Is the address reserved in your router\?.*Choice', '1'),
     (r'(?s)create your account:.*Choice', account),
     (r'(?s)\[2\] I set it on every device', '2'),
     (r'Vaultwarden email', lambda _: ana.email),
