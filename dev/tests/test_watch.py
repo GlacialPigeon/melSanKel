@@ -215,6 +215,25 @@ with tempfile.TemporaryDirectory(prefix='melsankel-watch-') as temp:
     assert found['disk-data'].state == 'critical' and found['inodes-data'].state == 'skipped' and 'data disk' in found['disk-data'].label
     del host.disks[str(root)]
     host.disks['/'].update(used_pct=40.0, inode_pct=10.0)
+    # A disk of its own for the backups (found on the Raspberry Pi: nobody saw that one fill up).
+    import backup_settings
+    import server_status
+    settings_file, folder = root / '_lab/backup-settings.json', '/mnt/server-backup/homeserver_3f9a1c07'
+    settings_file.write_text(backup_settings.dump(backup_settings.new_settings(local={'path': folder, 'mount': {'target': '/mnt/server-backup'}})))
+    assert 'disk-backup' not in readings_of(host)[0], 'the disk is not connected: the backup tells about it'
+    host.disks[folder] = dict(dev=1, used_pct=40.0, free=60 * 1024 ** 3, inode_pct=10.0)
+    assert 'disk-backup' not in readings_of(host)[0], 'the folder is on the system disk'
+    host.disks[folder] = dict(dev=3, used_pct=82.0, free=5 * 1024 ** 3, inode_pct=1.0)
+    grown = watch.new_state()
+    today = datetime.date.fromtimestamp(NOW).toordinal()
+    grown['trackers']['space-backup'] = {'days': [[today - 4 + day, (21 - 4 * day) * 1024 ** 3] for day in range(5)]}
+    found, _ = readings_of(host, grown)
+    assert found['disk-backup'].text == ('The backup disk /mnt/server-backup is 82% full, 5.0 GiB free.\n'
+                                         'Keep fewer backups there or use a bigger disk: mlsk backup configure'), found['disk-backup'].text
+    assert found['disk-backup'].state == 'warning' and found['disk-system'].state == 'ok' and 'disk-soon-backup' not in found
+    assert [(entry['id'], entry['used_percent'], entry['full_in_days']) for entry in server_status.disks(host, grown)] == [('system', 40, None), ('backup', 82, None)]
+    del host.disks[folder]
+    settings_file.unlink()
 
     # 3 temperature: vcgencmd first, the kernel sensor next, nothing -> skipped.
     host.answers[('vcgencmd', 'measure_temp')] = (0, "temp=79.0'C\n")

@@ -45,7 +45,7 @@ The answer is one object:
 | `time` | When this was looked at. Every time is UTC. |
 | `melsankel` | The version of melSanKel. |
 | `services` | `state` is `running`, `starting`, `unhealthy`, `stopped` or `unknown`. |
-| `disks` | `system`, and `data` when the services have a disk of their own. `full_in_days` is `null` when the disk does not grow, or before there are three full days to compare. |
+| `disks` | `system`, `data` when the services have a disk of their own, and `backup` when the local folder of the backups has one. `full_in_days` is `null` when the disk does not grow, before there are three full days to compare, and always for `backup`. |
 | `backup` | Three different things: `made` is the newest backup, `checked` is when the copies were last read back and `whole` whether they were in order, `opened` is when a backup was last opened with the recovery key. Each is `null` when it never happened. |
 | `destinations` | Where the backups go. `made` is the newest one there, `result` is how the last backup went: `done`, `failed`, or `null` when there was none yet. Empty means that no backups are set up. |
 | `left_out` | The services that could not be copied into the last backup. |

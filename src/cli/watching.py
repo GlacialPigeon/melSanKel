@@ -102,7 +102,7 @@ class WatchHost(watch.Host):
         try:kuma._kuma_push(self.token(),'OK')
         except (OSError,subprocess.CalledProcessError,subprocess.TimeoutExpired):pass  # the next run tries again
 
-FIGURES={'disk-system':'Disk','disk-data':'Data disk','temperature':'Temperature','memory':'Memory','backup':'Backup','certificate':'Certificate'}
+FIGURES={'disk-system':'Disk','disk-data':'Data disk','disk-backup':'Backup disk','temperature':'Temperature','memory':'Memory','backup':'Backup','certificate':'Certificate'}
 
 # `mlsk watch --all`: the checks by subject, by the group of the reading. A check that is not here stands under `Other`.
 SUBJECTS=(('Hardware',('disk','disk-soon','inodes','temperature','memory','power','heat','io','smart')),
@@ -110,7 +110,7 @@ SUBJECTS=(('Hardware',('disk','disk-soon','inodes','temperature','memory','power
           ('Network',('address','certificate','tailscale','tailscale-key','split-dns')),
           ('Backups',('backup','backup-copy','backup-test')),
           ('Services',('ntfy','mail','scans','computers','computers-space','people','signups','release','wud','apps')))
-NAMES={**FIGURES,'inodes-system':'Inodes','inodes-data':'Inodes of the data disk','backup':'Last backup','backup-copy':'Copies','ntfy':'ntfy',
+NAMES={**FIGURES,'inodes-system':'Inodes','inodes-data':'Inodes of the data disk','inodes-backup':'Inodes of the backup disk','backup':'Last backup','backup-copy':'Copies','ntfy':'ntfy',
        'release':'melSanKel','wud-update':"What's Up Docker"}
 
 def _by_subject(readings):

@@ -30,16 +30,14 @@ def _read(path) -> dict:
 
 
 def disks(host, state) -> list[dict]:
-    """The system disk, and the disk of the data when it is another one."""
-    found, places = [], [('system', '/'), ('data', str(host.root))]
-    for name, path in places:
+    """The system disk, and the disks of the data and of the backups when they are others."""
+    found = []
+    for name, path, _ in watch.places(host):
         try:
             usage = host.fs(path)
         except OSError:
             continue
-        if name == 'data' and found and usage['dev'] == found[0]['dev']:
-            continue
-        forecast = disk_forecast.look(state.get('trackers', {}).get('space-' + name, {}), usage['free'])
+        forecast = disk_forecast.look(state.get('trackers', {}).get('space-' + name, {}), usage['free']) if name != 'backup' else None
         found.append({'id': name, 'dev': usage['dev'], 'used_percent': round(usage['used_pct']), 'free_bytes': usage['free'],
                       'full_in_days': round(forecast.days) if forecast and forecast.days is not None else None,
                       'soon': disk_forecast.soon(forecast, False)})

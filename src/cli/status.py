@@ -53,7 +53,7 @@ def show(as_json=False):
     names=app_registry.names(base.ROOT)
     running=sum(found=='RUNNING' for found in states.values())
     heading('STATUS')
-    disks=[('Disk' if len(places)==1 else {'system':'System disk','data':'Data disk'}[place['id']],_disk(place)) for place in places]
+    disks=[('Disk' if len(places)==1 else {'system':'System disk','data':'Data disk','backup':'Backup disk'}[place['id']],_disk(place)) for place in places]
     first,*more=_backup(saved,names)
     columns([('Services',f'All {len(states)} are running' if running==len(states) else f'{running} of {len(states)} are running'),*disks,
              ('Backup',first),*((' ',line) for line in more),('Updates',_updates(number))])

@@ -281,18 +281,44 @@ def _gib(size):
     return f'{size / 1024 ** 3:.1f} GiB'
 
 
-def check_disk_and_inodes(ctx):
-    """1 and 2: the system disk and the data disk (one reading when they are the same file system)."""
-    s, host = ctx.settings, ctx.host
-    places = [('system', '/', '/')]
-    data = str(host.root)
+def backup_folder(host) -> tuple[str, str]:
+    """(the folder of the backups on this server, where its disk is mounted), or two empty texts."""
+    import backup_settings
     try:
-        if host.fs(data)['dev'] != host.fs('/')['dev']:
-            places.append(('data', data, 'data disk ' + data))
+        local = backup_settings.load(host.root / '_lab/backup-settings.json').get('local') or {}
+    except (OSError, RuntimeError, ValueError):
+        return '', ''
+    path = local.get('path') or ''
+    return path, (local.get('mount') or {}).get('target') or path
+
+
+def places(host) -> list[tuple[str, str, str]]:
+    """(name, folder, where it is mounted) of every disk that can fill up. `data` and `backup` only when they have a disk of their own;
+    a backup disk that is not connected is no disk now, the next backup tells about it."""
+    folder, mounted = backup_folder(host)
+    found, seen = [('system', '/', '/')], set()
+    try:
+        seen.add(host.fs('/')['dev'])
     except OSError:
         pass
+    for name, path, shown in (('data', str(host.root), str(host.root)), ('backup', folder, mounted)):
+        try:
+            device = host.fs(path)['dev'] if path else None
+        except OSError:
+            continue
+        if device is not None and device not in seen:
+            seen.add(device)
+            found.append((name, path, shown))
+    return found
+
+
+def check_disk_and_inodes(ctx):
+    """1 and 2: the system disk, the data disk and the backup disk (one reading for those on the same file system)."""
+    s, host = ctx.settings, ctx.host
     readings = []
-    for name, path, label in places:
+    for name, path, shown in places(host):
+        label = '/' if name == 'system' else f'{name} disk {shown}'
+        advice = 'Keep fewer backups there or use a bigger disk: mlsk backup configure' if name == 'backup' else 'See what can be deleted: mlsk clean --dry-run'
         try:
             usage = host.fs(path)
         except OSError:
@@ -300,15 +326,16 @@ def check_disk_and_inodes(ctx):
             continue
         key = 'disk-' + name
         state = high_state(usage['used_pct'], s['disk.warning'], s['disk.critical'], s['disk.recover'], ctx.previous(key))
-        spoken = 'The system disk' if name == 'system' else f'The data disk {path}'
+        spoken = 'The system disk' if name == 'system' else f'The {name} disk {shown}'
         space = ctx.tracker('space-' + name)
         disk_forecast.note(space, ctx.now, usage['free'])
-        forecast = disk_forecast.look(space, usage['free'])
+        # The first backups always grow. Later the old ones are deleted, so that says nothing about the day it is full.
+        forecast = disk_forecast.look(space, usage['free']) if name != 'backup' else None
         full = f"{spoken} is {usage['used_pct']:.0f}% full, {_gib(usage['free'])} free."
         growing = disk_forecast.soon(forecast, ctx.previous('disk-soon-' + name) != 'ok')
         grows = f' It grew by about {disk_forecast.size(forecast.per_day)} a day and would be full in {disk_forecast.in_words(forecast.days)}.' if growing else ''
         readings.append(Reading(key, 'disk', 'Disk ' + label, state, full + (grows if state != 'ok' else ''),
-                                advice='See what can be deleted: mlsk clean --dry-run',
+                                advice=advice,
                                 figure=f"{usage['used_pct']:.0f}% full, {_gib(usage['free'])} free"))
         if forecast:  # a disk that is too full already has its own message, with the same sentence
             readings.append(Reading('disk-soon-' + name, 'disk-soon', 'Growth of the ' + ('system disk' if name == 'system' else label), 'warning' if grows and state == 'ok' else 'ok',
@@ -320,7 +347,7 @@ def check_disk_and_inodes(ctx):
             continue
         state = high_state(usage['inode_pct'], s['inodes.warning'], s['inodes.critical'], s['inodes.recover'], ctx.previous(key))
         readings.append(Reading(key, 'inodes', 'Inodes ' + label, state, f"{spoken} uses {usage['inode_pct']:.0f}% of its file entries, although it has space left.",
-                                advice='Many small files are the reason, often unused images: mlsk clean --dry-run', lines=(f"{usage['inode_pct']:.0f}% of the file entries used",)))
+                                advice=advice if name == 'backup' else 'Many small files are the reason, often unused images: mlsk clean --dry-run', lines=(f"{usage['inode_pct']:.0f}% of the file entries used",)))
     return readings
 
 

@@ -86,6 +86,12 @@ STATUS
   ✓ All checks are fine
 ''')
 
+    def test_a_disk_of_its_own_for_the_backups(self):
+        places = [('system', '/', '/'), ('backup', '/mnt/server-backup/x', '/mnt/server-backup')]
+        with patch.object(watch, 'places', lambda _host: places):
+            text = self.run_command()
+            self.assertIn('  System disk  71% full, 28.3 GiB free, full in about 7 days\n  Backup disk  71% full, 28.3 GiB free\n', text)
+
     def test_what_is_wrong_comes_below(self):
         self.states['paperless'] = 'STOPPED'
         self.state['checks'] = {'certificate': {'state': 'warning', 'since': AT, 'detail': 'It ends in 12 days.\nLook at: mlsk repair proxy'}}
