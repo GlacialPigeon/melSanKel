@@ -67,6 +67,11 @@ class Report(unittest.TestCase):
     def text(self, events, found=FOUND, schedule='every day at 03:00'):
         return report.text(self.config, events, found, 'Debian GNU/Linux 13 (trixie)', schedule, NAMES, '/home/mia', NOW)
 
+    def test_where_the_backups_are(self):
+        found = report.text(self.config, [], [], 'Debian', '', {}, '/home/mia', NOW, '/mnt/backup/office_3f9a1c07')
+        self.assertRegex(found, r'\n  /mnt/backup/office_3f9a1c07  +the backups, they stay after the uninstall\n')
+        self.assertNotIn('the backups', self.text([]))
+
     def test_the_whole_report(self):
         hosts, path = self.changed('hosts', '127.0.0.1 localhost\n\n10.0.2.15 vault.office.home.arpa\n', '127.0.0.1 localhost\n')
         for unit in ('melsankel-watch.timer', 'melsankel-backup.timer'):
@@ -256,6 +261,12 @@ class File(unittest.TestCase):
             patched.start()
             self.addCleanup(patched.stop)
         self.path = self.home / report.NAME
+
+    def test_the_folder_of_the_backups_comes_from_the_settings(self):
+        saved = {'schedule': {'every': 'day', 'time': '03:00'}, 'local': {'path': '/mnt/backup/office_3f9a1c07'}, 'remotes': []}
+        for local, there in ((saved['local'], True), (None, False)):
+            with patch.object(report.backup_settings, 'load', return_value={**saved, 'local': local}):
+                self.assertEqual('/mnt/backup/office_3f9a1c07' in report.write(self.config).read_text(), there)
 
     def test_only_the_owner_reads_it(self):
         elsewhere = self.home / 'elsewhere'

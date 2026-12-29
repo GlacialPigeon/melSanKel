@@ -190,8 +190,9 @@ def security(config, events, found, names) -> list[str]:
     return [*lines, '  Not changed: SSH, sudo rules, firewall rules', '']
 
 
-def text(config: dict, events: list[dict], found: list[dict], system: str, schedule: str, names: dict, home: str, now: float) -> str:
-    """The whole report. `events`: of the journal; `found`: containers(); `schedule`: of the backup, empty without one."""
+def text(config: dict, events: list[dict], found: list[dict], system: str, schedule: str, names: dict, home: str, now: float, backups: str = '') -> str:
+    """The whole report. `events`: of the journal; `found`: containers(); `schedule`: of the backup, empty without one;
+    `backups`: the folder of the copies on this server, empty without one."""
     root = config['paths']['stacks_dir']
     lines = ['WHAT MELSANKEL CHANGED ON THIS SERVER',
              f'{datetime.datetime.fromtimestamp(now):%Y-%m-%d %H:%M}, {system}', 'All of it is taken back by: bash install.sh uninstall', '',
@@ -209,7 +210,8 @@ def text(config: dict, events: list[dict], found: list[dict], system: str, sched
         if entry['again']:
             lines.append('           It was changed again later, not by melSanKel')
     lines += ['', 'FOLDERS', *_columns([(f'  {root}', 'the services and their data'), (f'  {home}/.config/melsankel', 'your settings'),
-                                        ('  /var/lib/melsankel', 'what was changed, for the uninstall')])]
+                                        ('  /var/lib/melsankel', 'what was changed, for the uninstall'),
+                                        *([(f'  {backups}', 'the backups, they stay after the uninstall')] if backups else [])])]
     tasks = [(f'  {when}', what) for unit, when, what in TASKS if (UNITS / unit).is_file()]
     if schedule and (UNITS / 'melsankel-backup.timer').is_file():
         tasks.append((f'  {schedule}', 'backup'))
@@ -234,10 +236,11 @@ def write(config: dict) -> Path:
     try:
         settings = backup_settings.load(Path(root) / '_lab/backup-settings.json')
         schedule = backup_settings.short(settings['schedule']) if backup_settings.selected(settings) else ''
+        backups = (settings.get('local') or {}).get('path', '')
     except (OSError, ValueError):
-        schedule = ''  # no backups are set up
+        schedule = backups = ''  # no backups are set up
     content = text(config, journal._effective(journal._events()), containers(root), os_support.current()['label'], schedule, app_registry.names(Path(root)),
-                   account.pw_dir, time.time())
+                   account.pw_dir, time.time(), backups)
     if path.is_dir():
         raise RuntimeError(f'{path} is a folder, so the report cannot be written.')
     fd, temp = tempfile.mkstemp(prefix='.melSanKel-changes-', dir=path.parent)
