@@ -4,6 +4,7 @@ import configparser
 import io
 import json
 import os
+import socket
 import struct
 import sys
 import tempfile
@@ -17,9 +18,9 @@ import samba_name
 from backup_targets import samba
 
 
-def reply(ident, address=(192, 168, 1, 50), flags=0x8500):
+def reply(ident, address=(192, 168, 1, 50), flags=0x8500, more=()):
     name = b'\x20' + b'A' * 32 + b'\0'
-    return struct.pack('!HHHHHH', ident, flags, 0, 1, 0, 0) + name + struct.pack('!HHIH', 0x20, 1, 300, 6) + b'\0\0' + bytes(address)
+    return struct.pack('!HHHHHH', ident, flags, 0, 1, 0, 0) + name + struct.pack('!HHIH', 0x20, 1, 300, 6 + 6 * len(more)) + b''.join(b'\0\0' + bytes(item) for item in (address, *more))
 
 
 class Name(unittest.TestCase):
@@ -28,8 +29,9 @@ class Name(unittest.TestCase):
 
         def system(host):
             asked.append(host)
-            return {'nas': '192.168.1.5', 'mac.local': '192.168.1.6'}.get(host, '')
-        with patch.object(samba_name, '_system', system), patch.object(samba_name, '_netbios', lambda host: '192.168.1.7' if host == 'OFFICEPC' else ''):
+            return {'nas': ['192.168.1.5'], 'mac.local': ['192.168.1.6']}.get(host, [])
+        with patch.object(samba_name, '_system', system), patch.object(samba_name, '_netbios', lambda host: ['192.168.1.7'] if host == 'OFFICEPC' else []), \
+                patch.object(samba_name, '_answers', lambda _: True):
             self.assertEqual([samba_name.find(host) for host in ('192.168.1.9', 'nas', 'mac', 'OFFICEPC', 'nobody', 'nas.example.org')],
                              ['192.168.1.9', '192.168.1.5', '192.168.1.6', '192.168.1.7', '', ''])
         self.assertNotIn('nas.example.org.local', asked)
@@ -39,9 +41,31 @@ class Name(unittest.TestCase):
         self.assertEqual(len(data), 50)
         decoded = bytes(((data[i] - 0x41) << 4) | (data[i + 1] - 0x41) for i in range(13, 45, 2))
         self.assertEqual(decoded, b'OFFICEPC       \x20')
-        self.assertEqual(samba_name.answer(reply(7), 7), '192.168.1.50')
+        self.assertEqual(samba_name.answer(reply(7), 7), ['192.168.1.50'])
         for bad in (reply(8), reply(7, flags=0x8583), reply(7, address=(8, 8, 8, 8)), reply(7)[:40], b''):
-            self.assertEqual(samba_name.answer(bad, 7), '')
+            self.assertEqual(samba_name.answer(bad, 7), [])
+
+    def test_a_card_without_a_connection_is_passed_over(self):
+        """Found on the Raspberry Pi: the computer also gave the address of its network card that was not connected."""
+        self.assertEqual(samba_name.answer(reply(7, address=(169, 254, 83, 107), more=((192, 168, 1, 20),)), 7), ['169.254.83.107', '192.168.1.20'])
+        listening = {'192.168.1.20'}
+        with patch.object(samba_name, '_answers', lambda address: address in listening):
+            for system, netbios, wanted in ((['169.254.83.107'], ['192.168.1.20'], '192.168.1.20'),
+                                            (['169.254.83.107', '192.168.1.20'], [], '192.168.1.20'),
+                                            (['192.168.1.99'], ['169.254.83.107', '192.168.1.20'], '192.168.1.20'),
+                                            (['192.168.1.99'], [], '192.168.1.99'),  # it is switched off, or shares nothing
+                                            (['169.254.83.107'], [], '')):
+                with patch.object(samba_name, '_system', lambda host: system if host == 'OFFICEPC' else []), patch.object(samba_name, '_netbios', lambda _: netbios):
+                    self.assertEqual(samba_name.find('OFFICEPC'), wanted)
+
+    def test_whether_a_file_server_answers(self):
+        with socket.socket() as server:
+            server.bind(('127.0.0.1', 0))
+            server.listen()
+            with patch.object(samba_name, 'PORT', server.getsockname()[1]):
+                self.assertTrue(samba_name._answers('127.0.0.1'))
+        with patch.object(samba_name, 'PORT', 1):
+            self.assertFalse(samba_name._answers('127.0.0.1'))
 
 
 class Share(unittest.TestCase):
