@@ -155,7 +155,7 @@ def step(client):
             found = network_uses_this_server()
             progress.clear()
         if found:
-            status('', f'{catalogue.DOMAIN} leads to {catalogue.HOST} in your network', 'success')
+            status('', f'Checked with the DNS of your network: {catalogue.DOMAIN} leads to {catalogue.HOST}', 'success')
             return
         status('', f'Your router does not use {catalogue.HOST} as the DNS server. Only devices where you set it yourself find your services', 'warning')
         choices = ('Check again', 'I set it on every device, continue')

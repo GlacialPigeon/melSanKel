@@ -96,7 +96,7 @@ class Own(unittest.TestCase):
         self.assertIn('  ✓ Certificate for *.office.home.arpa is ready\n\n  Install the certificate on every device. Open this address on the device:\n\n'
                       '    http://192.0.2.20/certificate\n\n  In your router, set the DNS server to 192.0.2.20.\n'
                       '  If the router cannot do this, set it on every device.\n\n  [1] Done, check it\n  [2] Pause installation\n', text)
-        self.assertIn('✓ office.home.arpa leads to 192.0.2.20 in your network', text)
+        self.assertIn('✓ Checked with the DNS of your network: office.home.arpa leads to 192.0.2.20', text)
         self.assertEqual({path.name: oct(path.stat().st_mode & 0o777) for path in self.folder.iterdir()},
                          {'authority.crt': '0o644', 'certificate.crt': '0o644', 'authority.key': '0o600', 'certificate.key': '0o600'})
         path, body, kind = client.uploads[0]

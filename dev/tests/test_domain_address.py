@@ -158,14 +158,14 @@ class StepFive(unittest.TestCase):
 
     def test_it_leads_here(self):
         text, paused = self.leads(['ok'], [])
-        self.assertIn('✓ example.com leads to 192.0.2.20 in your network', text)
+        self.assertIn('✓ Checked with the DNS of your network: example.com leads to 192.0.2.20', text)
         self.assertFalse(paused)
 
     def test_a_router_that_holds_the_answer_back(self):
         text, _ = self.leads(['blocked', 'ok'], ['1'])
         self.assertIn('✗ Your router does not pass on the address of example.com Many routers block names that lead to a device at home (DNS rebind '
                       'protection). In the router, add example.com to the exceptions. [1] Done, check it [2] My router cannot do this [3] Pause installation', text)
-        self.assertIn('✓ example.com leads to', text)
+        self.assertIn('✓ Checked with the DNS of your network: example.com leads to', text)
 
     def test_a_router_that_cannot_do_it(self):
         text, paused = self.leads(['blocked'], ['2'])

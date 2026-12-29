@@ -150,7 +150,7 @@ def _leads_here():
             found=domain_address.wait(domain,address,domain_address.routers(catalogue.ROUTER))
             progress.clear()
         if found==domain_address.OK:
-            _status('',f'{domain} leads to {address} in your network','success')
+            _status('',f'Checked with the DNS of your network: {domain} leads to {address}','success')
             return
         if found==domain_address.UNKNOWN:
             _status('',f'It could not be checked whether {domain} leads to this server, because no DNS server answers','warning')
