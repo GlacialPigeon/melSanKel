@@ -106,6 +106,12 @@ def default_local_path(home: str) -> str:
     return str(Path(home) / 'melSanKel_backups')
 
 
+def without_own_folders(path: str) -> str:
+    """The folder a person typed, without the folders that melSanKel makes in it: they are added again behind it."""
+    found = re.search(rf'(^|/)melSanKel_backups(/{FOLDER_RE.pattern})?/*$', path)
+    return path[:found.start()] or found[1] if found else path
+
+
 def device_folder(hostname: str) -> str:
     """A new name for the folder of this server on a shared destination, for example homeserver_3f9a1c07.
 

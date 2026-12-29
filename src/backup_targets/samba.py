@@ -123,6 +123,7 @@ def configure(root):
         return None
     address=ask('share' if last_share else 'share, for example //192.168.1.10/backups',default=last_share or None,check=share_ok,key='samba_share')
     host,share,subdir=rules.check_samba_share(address)
+    subdir=rules.without_own_folders(subdir)
     named=not samba_name.is_address(host)
     address=samba_name.find(host)
     if named and not address:

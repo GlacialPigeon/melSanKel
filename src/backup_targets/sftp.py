@@ -181,16 +181,21 @@ def configure(root):
     data = _data(root) if _targets(root).exists() else {}
     old = rclone_config.section(root, REMOTE_NAME)
     last = {"host": old.get("host"), "port": old.get("port"), "user": old.get("user"), "folder": data.get("sftp_path")}
+    if last["folder"] == "/":  # this alone is not accepted as an answer
+        last["folder"] = "/melSanKel_backups"
     # The key of this server stays the same when the connection is entered again, so it is allowed on the other device already.
     key = (old["key_pem"].replace("\\n", "\n"), data["sftp_public"]) if old.get("key_pem") and data.get("sftp_public") else new_key()
 
+    def base(folder):
+        return rules.without_own_folders(folder) or "."  # a folder in the home of the user
+
     def attempt(section, folder):
         _save(root, REMOTE_NAME, section)
-        rclone_config.run(root, "mkdir", f"{REMOTE_NAME}:{folder.rstrip('/')}/melSanKel_backups")
+        rclone_config.run(root, "mkdir", f"{REMOTE_NAME}:{base(folder).rstrip('/')}/melSanKel_backups")
 
     heading("SFTP SERVER")
     _, folder = connect(last, lab / KNOWN, key, attempt)
-    data["sftp_path"], data["sftp_public"] = folder, key[1]
+    data["sftp_path"], data["sftp_public"] = base(folder), key[1]
     data.setdefault("folder", rules.own_folder(root))
     path = _targets(root)
     path.write_text(json.dumps(data, indent=2) + "\n")

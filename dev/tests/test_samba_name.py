@@ -117,6 +117,17 @@ class Share(unittest.TestCase):
         self.assertNotIn('not found', text)
         self.assertTrue(samba.location(self.root).startswith('//OFFICEPC/Backup/melSanKel_backups/'))
 
+    def test_the_folder_of_the_backups_is_not_made_twice(self):
+        places = set()
+        for share in ('//192.168.1.9/Backup', '//192.168.1.9/Backup\\melSanKel_backups', '//192.168.1.9/Backup/melSanKel_backups/',
+                      '//192.168.1.9/Backup/melSanKel_backups/homeserver_3f9a1c07'):
+            self.configure(share, '192.168.1.9')
+            places.add(samba.remote_path(self.root))
+        self.assertEqual(len(places), 1, places)
+        self.assertRegex(places.pop(), r'^melsankel_samba:Backup/melSanKel_backups/[a-z0-9-]+_[0-9a-f]{8}$')
+        self.configure('//192.168.1.9/Backup/office/my_melSanKel_backups', '192.168.1.9')
+        self.assertIn('Backup/office/my_melSanKel_backups/melSanKel_backups/', samba.remote_path(self.root))
+
     def test_a_windows_domain_stands_in_front_of_the_name(self):
         for typed, expected in (('me', ('WORKGROUP', 'me')), ('OFFICE\\me', ('OFFICE', 'me')), ('guest', ('WORKGROUP', 'guest'))):
             self.configure('//192.168.1.9/backup', '192.168.1.9', user=typed)

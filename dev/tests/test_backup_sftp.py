@@ -77,6 +77,13 @@ class Setup(unittest.TestCase):
         self.assertEqual(json.loads((self.root / '_lab/backup-targets.json').read_text()).keys(), {'folder'}, 'only the name of the folder stays')
         self.assertFalse((self.root / '_lab' / sftp.KNOWN).exists())
 
+    def test_the_folder_of_the_backups_is_not_made_twice(self):
+        for typed, wanted in (('/volume1/backups/melSanKel_backups', '/volume1/backups/melSanKel_backups/'), ('/volume1/backups/melSanKel_backups/', '/volume1/backups/melSanKel_backups/'),
+                              ('/melSanKel_backups', '/melSanKel_backups/'), ('melSanKel_backups', './melSanKel_backups/')):
+            self.go(*self.NEW[:3], typed, choices=['1', '1'], answers=[''])
+            self.assertRegex(sftp.remote_path(self.root), '^melsankel_sftp:' + wanted.replace('.', r'\.') + '[a-z0-9-]+_[0-9a-f]{8}$')
+            self.assertEqual(self.go('', '', '', '', choices=['1', '1'], answers=[''])[1], '', 'what was saved is accepted again')
+
     def test_another_fingerprint_stops_before_the_key_is_shown(self):
         text, error = self.go(*self.NEW, choices=['2'])
         self.assertEqual(error, 'The connection was not set up')
