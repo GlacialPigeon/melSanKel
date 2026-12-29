@@ -43,7 +43,7 @@ Vrstni red do cilja:
 
 | Naprava | Datoteka | Stanje |
 |---|---|---|
-| Raspberry Pi 4 | `dev/device-tests/business-raspberry-pi.md` | v teku: A, B, C in D1 PASS, naslednji je D2; 13 potrjenih popravkov čaka na konec kroga |
+| Raspberry Pi 4 | `dev/device-tests/business-raspberry-pi.md` | v teku: A, B, C in D1 PASS, naslednji je D2; 14 potrjenih popravkov čaka na konec kroga |
 | Debian 13 VM | `dev/device-tests/business-debian-13-vm.md` | lastnik jo medtem pripravlja |
 | Ubuntu 26.04 VM | `dev/device-tests/business-ubuntu-26.04-vm.md` | čaka |
 | Pravi računalnik, Debian 13 | `dev/device-tests/business-debian-13-pc.md` | čaka |
