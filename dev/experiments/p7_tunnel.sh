@@ -48,8 +48,14 @@ docker compose up -d --wait --wait-timeout 90 2>&1 | tail -2; ok 'Docker says he
 docker inspect p7-tunnel -f '{{.State.Health.Status}} user={{.Config.User}}'
 address="$(docker logs p7-tunnel 2>&1 | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | head -1)"
 mine="$(curl -4fsS https://1.1.1.1/cdn-cgi/trace | sed -n 's/^ip=//p')"
-for _ in $(seq 30); do answer="$(curl -4fsS "$address/" 2>/dev/null)" && break; sleep 3; done
-[[ "$answer" == "seen=$mine host=$name" ]] && ok 'the service sees the address of the visitor' || { echo "seen something else"; echo "$answer" | sed "s/$mine/MINE/g"; exit 1; }
+for _ in $(seq 30); do answer="$(curl -4fsS "$address/" 2>why)" && break; sleep 3; done
+[[ "$answer" == "seen=$mine host=$name" ]] && ok 'the service sees the address of the visitor' || {
+  echo "seen something else"; echo "$answer" | sed "s/$mine/MINE/g"; cat why
+  # Where it stops: the name at Cloudflare itself, the answer of Cloudflare, the proxy without the tunnel.
+  curl -4sS -H 'accept: application/dns-json' "https://1.1.1.1/dns-query?name=${address#https://}&type=A" | head -c 600; echo
+  curl -4sS -m 20 -o body -w 'through the tunnel: %{http_code}\n' "$address/" || true; head -c 400 body 2>/dev/null || true; echo
+  curl -ksS -m 20 -w ' without it: %{http_code}\n' --resolve "$name:8443:127.0.0.1" "https://$name:8443/" | sed "s/$mine/MINE/g" || true
+  exit 1; }
 answer="$(curl -4fsS -H 'X-Real-IP: 192.0.2.66' -H 'X-Forwarded-For: 192.0.2.66' -H 'CF-Connecting-IP: 192.0.2.66' "$address/" || true)"
 [[ "$answer" != *192.0.2.66* ]] && ok 'a visitor cannot pretend another address' || { echo "$answer"; exit 1; }
 answer="$(curl -ksS -H 'X-Real-IP: 192.0.2.66' --resolve "$name:8443:127.0.0.1" "https://$name:8443/")"
