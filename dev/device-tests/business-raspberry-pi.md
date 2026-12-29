@@ -9,7 +9,7 @@ Navodila za chat: `dev/plan/handoff-business.md`. Rezultate vpisuje Claude iz iz
 | Naprava | Raspberry Pi 4 (8 GB), zagon z USB SSD, kabel; ključ USB 32 GB za kopije strežnika; brez hladilnika in ventilatorja (naročena) |
 | Veja | `feat/business`, `8902c74`; do konca kroga se koda na napravi ne menja |
 | Izbire | DuckDNS, Tailscale, naslov rezerviran v usmerjevalniku, Nextcloud, Paperless in UrBackup (na SSD), ntfy in Telegram, Verified versions, kopije na ključ USB in na Sambo |
-| **Rezultat** | v teku: A, B in C1 končani, naslednji je C2 |
+| **Rezultat** | v teku: A, B, C in D1 končani, naslednji je D2 |
 
 Zakaj ta kombinacija: edina naprava arm64, edina s ključem USB, ki ga je mogoče izvleči med delovanjem, in edina, kjer so vse poslovne storitve skupaj na šibkejšem procesorju.
 
@@ -29,10 +29,10 @@ Pred začetkom:
 | B4 | `sudo mlsk selftest`, `mlsk status`, `cat ~/melSanKel-changes.txt` | 0 failed, v poročilu je tudi sprememba `cmdline.txt` | PASS, izpis; 39 passed, 1 warning (vročina), 0 failed; najdeno 8 do 10 |
 | B5 | Telefon s Tailscale, brez WiFi | Vaultwarden se odpre | PASS, lastnik; mobilno omrežje in dostopna točka drugega telefona; tuj usmerjevalnik ni preizkušen |
 | C1 | PDF v Paperless | besedilo se najde z iskanjem, zapiši, koliko časa traja | PASS, lastnik; sken ene strani, iskanje dela, čas ni izmerjen; šumniki v imenih najdeno 11 |
-| C2 | Ključ USB izvlečen med delovanjem, nato `sudo mlsk backup now` | `Backup incomplete`, kopija je na Sambi, na SSD ne ostane nič | |
-| C3 | Ključ USB nazaj, nato `sudo mlsk backup now` | kopija je spet na obeh mestih | |
-| C4 | Izpad elektrike (kabel ven) | storitve delajo, sporočilo pove vzrok, kopije so cele (`sudo mlsk backup verify`) | |
-| D1 | Datoteka v Nextcloud, nato `sudo mlsk backup now` | obe kopiji sta preverjeni | |
+| C2 | Ključ USB izvlečen med delovanjem, nato `sudo mlsk backup now` | `Backup incomplete`, kopija je na Sambi, na SSD ne ostane nič | PASS, izpis; ključ odklopljen programsko (`authorized`), kopija samo na Sambi, `/mnt/server-backup` prazen. Fizični izvlek ni uspel, glej opombo o SSD |
+| C3 | Ključ USB nazaj, nato `sudo mlsk backup now` | kopija je spet na obeh mestih | PASS, izpis; po vrnitvi ključa kopija spet na obeh mestih |
+| C4 | Izpad elektrike (kabel ven) | storitve delajo, sporočilo pove vzrok, kopije so cele (`sudo mlsk backup verify`) | PASS, izpis in lastnik; sistem je izgubil SSD, nato napajalni kabel ven in noter: 13 storitev teče, 0 failed, sporočilo `It lost power or crashed before.`, obe kopiji prebrani in celi |
+| D1 | Datoteka v Nextcloud, nato `sudo mlsk backup now` | obe kopiji sta preverjeni | PASS, izpis; PDF v Nextcloud, obe kopiji preverjeni, približno 6 minut |
 | D2 | `bash install.sh uninstall`, ponovni zagon, `bash install.sh reset`, `bash install.sh snapshot diff` | razlik ni, tudi v `cmdline.txt` ne | |
 | D3 | `bash install.sh restore` s Sambe na tako izpraznjenem sistemu | `RESTORE COMPLETE`, 0 failed, datoteka, PDF in gesla so kot prej, telefon s Tailscale spet odpre Vaultwarden | |
 
@@ -53,5 +53,11 @@ UrBackup: kopije računalnikov ne gredo na ključ USB, ker so prevelike. Izberi 
 | 9 | `A phone needs Tailscale to reach your services` ne drži doma (`src/final_summary.py`, `scripts/phones.sh`) | potrjeno 28. 12. 2026, čaka na konec kroga: `At home a phone reaches your services by itself. Away from home it needs Tailscale.`; stavek o ntfy odpade |
 | 10 | `melSanKel-changes.txt` ne pove, kje so kopije | potrjeno 28. 12. 2026, čaka na konec kroga: pod `FOLDERS` mapa s kopijami in `the backups, they stay after the uninstall` |
 | 11 | Paperless pri `slv+eng` izgubi šumnike v imenih. Isti sken: samo `slv` prebere vse pravilno, `slv+eng` ne, model `best` ni boljši. Na napravi nastavljeno `slv` v Configuration, OCR Settings, in Reprocess: lastnik potrdil veliko boljši rezultat | potrjeno 28. 12. 2026, čaka na konec kroga: `In which language are most of your documents?`, `One language is best. With more, letters such as č or ß can get lost in scans.`, primer samo `Slovenian`, tudi v `docs/answers.md` |
+| 12 | Po ponovnem zagonu in več kopijah zapored `mlsk status` pravi `The checks of the server do not run`. Preverjanja se med kopijo namenoma preskočijo (`watch_run`), prvo po zagonu pa pride šele po 10 minutah. Ali je opozorilo samo lažno, še ni potrjeno | odprto: najprej izpis `systemctl list-timers melsankel-watch.timer` in `journalctl -u melsankel-watch.service`; nato predlog, da `status`, `doctor` in `selftest` upoštevajo čakanje na kopijo |
+| 13 | `mlsk status`: pri cilju, ki ni uspel, je zadnja kopija samo z datumom, brez ure | predlagano, čaka na potrditev: `last time 2026-12-29 03:06` |
 
 Pri obnovi (D3) preveri še, ali je Paperless obdržal jezik `slv`, ki je nastavljen v njem samem, in Sambo vpiši z naslovom IP.
+
+Nočna samodejna kopija 29. 12. 2026 ob 03:06 je uspela na obeh mestih.
+
+SSD: ko je lastnik med delovanjem izvlekel ključ USB, je sistem izgubil tudi SSD (`Input/output error`, `sudo: command not found`). Oba sta bila na sosednjih priključkih USB 3. Programski odklop ključa SSD ne zmoti, zato je vzrok verjetno priključek, kabel ali napajanje, ne melSanKel. Ključa ne izvleci med delovanjem; pri D2 ga pri izklopljeni napravi prestavi na priključek USB 2.
