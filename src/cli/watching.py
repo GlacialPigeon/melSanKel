@@ -6,6 +6,7 @@ import catalogue
 from catalogue import read_env
 import backup_manager
 import changes_report
+import checks_wait
 import history_versions
 import notifications
 import wud_selfupdate
@@ -184,6 +185,9 @@ def watch_run():
     except RuntimeError as error:
         if str(error).startswith('Another melSanKel maintenance operation'):
             print('  Skipped: a backup or another maintenance operation is running.')
+            checks_wait.note()
+            try:WatchHost().heartbeat()  # the timer is alive, so its monitor does not turn down during a long backup
+            except (OSError,subprocess.SubprocessError):pass  # Uptime Kuma stands still at this moment
             return
         raise
 

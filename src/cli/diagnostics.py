@@ -4,6 +4,7 @@ from terminal_format import check_rows, color, columns, command_block as _comman
 from terminal_format import output as print
 import catalogue
 import channels
+import checks_wait
 from catalogue import read_env
 import notifications
 import telegram_bot
@@ -144,7 +145,7 @@ def _checks_part():
         return Part('Checks',[('WARNING','Checks','they have not run yet; they start ten minutes after the installation')])
     now=time.time();minutes=(now-last)/60
     ago=watch.minutes_ago(minutes)
-    rows=[('OK','Last run',ago) if minutes<=20 else ('OK','Last run',watch.BEFORE_RESTART) if watch.waits_after_boot(last,now) else ('WARNING','Checks',f'the last run was {ago}, they run every 5 minutes. Look at: systemctl status melsankel-watch.timer')]
+    rows=[('OK','Last run',ago) if minutes<=20 else ('OK','Last run',watch.BEFORE_RESTART) if watch.waits_after_boot(last,now) else ('OK','Last run',f'{ago}, {checks_wait.SAID}') if checks_wait.waiting(now) else ('WARNING','Checks',f'the last run was {ago}, they run every 5 minutes. Look at: systemctl status melsankel-watch.timer')]
     wrong=watch.open_alerts(state)
     rows+=[('WARNING' if kind=='warning' else 'ERROR','Open alert',detail or key) for key,kind,_,detail in wrong] or [('OK','Open alerts','none')]
     alerts=[('WARNING' if kind=='warning' else 'ERROR',watch.alert_heading(key,kind),*detail.partition('\n')[::2]) for key,kind,_,detail in wrong]

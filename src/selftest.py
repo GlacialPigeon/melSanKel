@@ -27,6 +27,7 @@ from pathlib import Path
 import access
 import channels
 import certificates
+import checks_wait
 import pinned_https
 
 PASS, FAIL, SKIPPED, WARNING = 'PASS', 'FAIL', 'SKIPPED', 'WARNING'
@@ -390,6 +391,8 @@ def host_check(ctx):
     results = []
     if age > 20 and watch.waits_after_boot(last, ctx.clock()):
         results.append(Result('Host', 'timer', PASS, watch.BEFORE_RESTART, 'every 5 minutes', lines=('last run ' + watch.BEFORE_RESTART,)))
+    elif age > 20 and checks_wait.waiting(ctx.clock()):
+        results.append(Result('Host', 'timer', PASS, checks_wait.SAID, 'every 5 minutes', lines=(f'last run {watch.minutes_ago(age)}', checks_wait.SAID)))
     elif age > 20:
         results.append(Result('Host', 'timer', FAIL, f'the host checks last ran {watch.minutes_ago(age)} (every 5 minutes expected). Look at: systemctl status melsankel-watch.timer'))
     else:

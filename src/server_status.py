@@ -9,6 +9,7 @@ from pathlib import Path
 
 import backup_settings
 import backup_verify
+import checks_wait
 import disk_forecast
 import release
 import watch
@@ -71,9 +72,9 @@ def data(services: dict, places: list, saved: dict, updates, alerts, looked, now
 
 
 def checks_run(state, now: float) -> bool:
-    """The checks run every five minutes; after a start of the server they wait a little."""
+    """The checks run every five minutes; after a start of the server they wait a little, and while a backup runs."""
     last = state.get('last_run')
-    return bool(last) and (now - last <= 20 * 60 or watch.waits_after_boot(last, now))
+    return bool(last) and (now - last <= 20 * 60 or watch.waits_after_boot(last, now) or checks_wait.waiting(now))
 
 
 def open_alerts(state) -> list:

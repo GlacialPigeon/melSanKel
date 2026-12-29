@@ -27,6 +27,7 @@ from setup_config import load, config_path
 import backup_inventory
 import backup_archive
 import backup_settings
+import checks_wait
 from interaction import Paused, ask, paused
 import plugins
 import rclone_config
@@ -79,16 +80,23 @@ def _take_lock(fd,wait):
 
 @contextlib.contextmanager
 def operation_lock(checks=False,wait=CHECKS_WAIT):
-    """One maintenance operation at a time. `checks` marks a short read-only holder: others wait for it up to `wait` seconds."""
+    """One maintenance operation at a time. `checks` marks a short read-only holder: others wait for it up to `wait` seconds.
+    Checks that had to wait for another operation run as soon as it ends."""
+    started=time.time()
     path=root()/'_lab/operation.lock'
     fd=os.open(path,os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
     if os.geteuid()==0:
         cfg=configured()['system'];os.fchown(fd,cfg['uid'],cfg['gid'])
-    with os.fdopen(fd,'r+b',buffering=0) as lock:
-        _take_lock(lock.fileno(),wait)
-        os.ftruncate(lock.fileno(),0)
-        if checks:os.pwrite(lock.fileno(),CHECKS,0)
-        yield
+    held=False
+    try:
+        with os.fdopen(fd,'r+b',buffering=0) as lock:
+            _take_lock(lock.fileno(),wait)
+            held=True
+            os.ftruncate(lock.fileno(),0)
+            if checks:os.pwrite(lock.fileno(),CHECKS,0)
+            yield
+    finally:
+        if held and not checks and os.geteuid()==0:checks_wait.run_now(started)
 
 
 def configured():

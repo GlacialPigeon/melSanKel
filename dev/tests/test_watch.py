@@ -23,6 +23,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'src'), str(ROOT / 'dev/tests')]
+import checks_wait
 import watch
 import watch_settings
 from _sample_config import sample_config
@@ -664,8 +665,11 @@ with tempfile.TemporaryDirectory(prefix='melsankel-watch-') as temp:
                 return False
         out = io.StringIO()
         with patch.object(backup_manager, 'operation_lock', return_value=Locked()), patch.object(watch, 'run') as ran, \
-                patch.object(cli_vault, 'vault_admin_expire'), patch.object(cli_vault, 'vault_signups_expire') as expire, contextlib.redirect_stdout(out):
+                patch.object(cli_vault, 'vault_admin_expire'), patch.object(cli_vault, 'vault_signups_expire') as expire, contextlib.redirect_stdout(out), \
+                patch.object(checks_wait, 'FILE', scratch / 'waits'), patch.object(cli_watching, 'WatchHost') as made:
             cli_watching.watch_run()
+            assert made.return_value.heartbeat.called and checks_wait.waiting(time.time()), 'the timer is alive'
+            assert not checks_wait.waiting(time.time() + 21 * 60)
         assert 'Skipped' in out.getvalue() and not ran.called and not expire.called
         with patch.object(backup_manager, 'operation_lock', return_value=contextlib.nullcontext()), patch.object(watch, 'run') as ran, \
                 patch.object(cli_vault, 'vault_admin_expire'), patch.object(cli_vault, 'vault_signups_expire') as expire:
