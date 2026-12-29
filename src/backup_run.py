@@ -408,7 +408,9 @@ def report(host, previous, record, data, failure):
         host.notify('warning', 'Backup incomplete', '\n'.join(left))
     else:
         was_bad = bool(previous) and (previous.get('failed') or previous.get('left_out') or any(state != 'VERIFIED' for state in previous.get('targets', {}).values()))
-        body = f"{backup_estimate.size_text(record['size'])}, took {format_duration(record['duration_s'])}.\n{rules.sentence(data['schedule'])}."
+        again = [f'the {rules.spoken(name)}' for name in good if previous and previous.get('targets', {}).get(name, 'VERIFIED') != 'VERIFIED']
+        text = ' and '.join(again) + (' works' if len(again) == 1 else ' work') + ' again.\n' if again else ''
+        body = text[:1].upper() + text[1:] + f"{backup_estimate.size_text(record['size'])}, took {format_duration(record['duration_s'])}.\n{rules.sentence(data['schedule'])}."
         host.notify('recovery' if was_bad else 'info', 'Backup finished', body)
     try:
         host.push(f"{len(good)} of {len(results)} destinations, {backup_estimate.size_text(record['size'])}")

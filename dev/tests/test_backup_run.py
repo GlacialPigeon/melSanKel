@@ -160,6 +160,14 @@ with tempfile.TemporaryDirectory() as temp:
     assert uploaded[0][0] == 'samba' and uploaded[0][1] == pending['samba'], 'the missing copy goes first, from the saved archive'
     assert not (root / '_lab/backup-pending.json').exists()
     assert host2.notes[-1][0] == 'recovery' and host2.notes[-1][1] == 'Backup finished', host2.notes[-1]
+    assert host2.notes[-1][2].startswith('The Samba share works again.\n1 MiB, took '), host2.notes[-1]
+    host3 = Host()
+    run_with(root, folder, host3, upload=lambda path, name: None)
+    assert host3.notes[-1][:2] == ('info', 'Backup finished') and 'again' not in host3.notes[-1][2], host3.notes[-1]
+    host4, both = Host(), {'targets': {'local': 'FAILED', 'samba': 'FAILED'}}
+    backup_run.report(host4, both, {'targets': {'local': 'VERIFIED', 'samba': 'VERIFIED'}, 'restart_failures': [], 'size': 1, 'duration_s': 1},
+                      {'schedule': {'every': 'day', 'time': '03:00'}}, None)
+    assert host4.notes[-1][2].startswith('The local folder and the Samba share work again.\n'), host4.notes[-1]
 print('PARTIAL OK: warning, push, pending upload retried first, recovery message')
 
 # --- 2a. the screen: how long the services stop, one line per destination, nothing twice ---------------------------------
