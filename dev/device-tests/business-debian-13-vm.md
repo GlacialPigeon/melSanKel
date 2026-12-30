@@ -119,7 +119,7 @@ Dve poskusni osebi s pravima e-naslovoma, ena skupina.
 | H2 | `mlsk people apply` | računi v Vaultwardnu, Nextcloudu in Paperlessu, vabilo pride po pošti | PASS, izpis 30. 12. 2026: računi štirih oseb narejeni, vabilo pride po pošti; pri tem najdeno 35 do 38 |
 | H3 | Oseba sprejme vabilo od zunaj, nato `mlsk people confirm` | v Vaultwardnu vidi svoja gesla in gesla skupine | PASS, lastnik, 30. 12. 2026: uporabnik je sprejel vabilo, po `confirm` ima svoji gesli in ne vidi gesel skrbnika; skupno geslo skupine preveri še po obnovi |
 | H4 | Oseba se prijavi v Nextcloud in Paperless | vidi mapo in dokumente svoje skupine, drugih ne | PASS, lastnik, 30. 12. 2026: v Nextcloud ima vsak svoje datoteke in mape skupin, v Paperless ne vidi dokumenta skrbnika; deljenje znotraj skupine preveri še po obnovi |
-| H5 | `mlsk people remove IME` | oseba ne pride nikamor več | |
+| H5 | `mlsk people remove IME` | oseba ne pride nikamor več | PASS, lastnik, 30. 12. 2026: Nextcloud pove `This account is disabled`, izpis `Matej has no access any more`; Paperless in Vaultwarden nista posebej potrjena |
 | H6 | `mlsk people delete IME` | datoteke dobi druga oseba | |
 
 ### Dokumenti in računalniki
@@ -205,6 +205,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 47 | Pred kopijo piše `Nextcloud: 1 MiB`, čeprav so njene datoteke večje od 860 MB, isti vzrok kot 44 | najdeno 30. 12. 2026 (izpis lastnika); predlog: velikost pri velikih storitvah izpusti; potrjeno 30. 12. 2026 |
 | 48 | `mlsk people` vpraša samo `Name`, zato lastnik vpiše le ime in dve osebi z istim imenom dobita `gregor` in `gregor2`. Z imenom in priimkom program že naredi `ime.priimek` | najdeno 30. 12. 2026 (lastnik, koda `src/accounts.py`); predlog: vprašanje `First and last name`, z zgledom, in po vnosu pokaži uporabniško ime; oblika `ime.priimek` ostane; potrjeno 30. 12. 2026 |
 | 49 | Po odhodu osebi ostane račun v Vaultwarden z osebnim trezorjem | zahteva lastnika 30. 12. 2026: strežnik je za podjetje, zato po odhodu tudi osebni trezor ne ostane; spremeni razdelek 2 načrta (`Odhod`). Predlog: `mlsk people remove` račun onemogoči in odjavi vse naprave, `mlsk people delete` ga s trezorjem trajno izbriše (skrbniška stran Vaultwarden ima za oboje svoj naslov, `mlsk` jo že zna začasno odpreti); koraka in besedilo potrjena 30. 12. 2026 |
+| 50 | Po odhodu ostane naslov osebe v Cloudflare med potrjenimi prejemniki (Email Routing, `Destination addresses`) | predlog lastnika 30. 12. 2026; predlog: `mlsk people delete` pri pošti prek Cloudflare pove, kje se naslov izbriše, brez širšega žetona; še ni potrjeno |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
