@@ -55,7 +55,7 @@ class Menu(Case):
         self.assertIn('PEOPLE\n──────\n\n  Nobody is on the list yet. The list is optional.', text)
         self.assertIn('  [1] Add a person\n  [2] Add a group\n  [3] Go back\n', text)
         self.assertIn('  What is this person? You can enter more numbers, for example 1 2.\n\n  [1] User\n      Uses the services.\n  [2] IT\n'
-                      '      Takes care of the server and can read every file on it.\n  [3] Owner\n', text)
+                      '      Helps with the services. Cannot manage the server or other people\'s\n      accounts.\n  [3] Owner\n', text)
         self.assertIn('✗ The first person on the list must be an owner', text)
         self.assertIn('  Which groups? Enter the numbers, or nothing.\n\n  [1] accounting\n', text)
         self.assertIn('  ✓ Ana Example is on the list\n', text)
@@ -80,6 +80,14 @@ class Menu(Case):
             text = self.menu('4', 'Sales', '2', '1', '4', '1', '5')
         self.assertIn('A group is a team, for example Sales.', text)
         self.assertIn('! The accounts do not match this list yet. When the list is ready, run: mlsk people apply', ' '.join(text.split()))
+
+    def test_the_user_name_is_shown(self):
+        people.save(self.root, BOTH)
+        with patch.object(base, 'apps', lambda: [{'slug': 'nextcloud'}, {'slug': 'paperless'}]):
+            text = self.menu('1', 'Maj  Šalamun', 'maj@example.com', '1', '', '1', 'Maj Šalamun', 'maj2@example.com', '1', '', '5')
+        self.assertIn('✓ Username for Nextcloud and Paperless: maj.salamun\n', text)
+        self.assertIn('✓ Username for Nextcloud and Paperless: maj.salamun2\n', text)
+        self.assertEqual(people.load(self.root)['people'][2]['name'], 'Maj Šalamun')
 
     def test_an_address_is_there_only_once(self):
         people.save(self.root, BOTH)

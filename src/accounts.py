@@ -20,6 +20,7 @@ import plugins
 FILE = '_lab/accounts.json'
 VAULT = 'vaultwarden'
 AREA = {'nextcloud': 'files', 'paperless': 'documents', VAULT: 'passwords'}
+RULES = 2  # higher when a role means something else in a service, so the accounts that are there already follow. 2: `it` administers nothing (B38)
 DEFAULT_LEVEL = {'files': 'edit', 'documents': 'edit', 'passwords': 'view'}
 
 
@@ -85,7 +86,7 @@ def new_password() -> str:
 
 def spec(person: dict) -> dict:
     """What an account is made from. When it is not the same as the last time, the account changes."""
-    return {'name': person['name'], 'email': person['email'], 'roles': person['roles'], 'groups': person['groups']}
+    return {'name': person['name'], 'email': person['email'], 'roles': person['roles'], 'groups': person['groups'], 'rules': RULES}
 
 
 def vault_spec(data: dict, person: dict) -> dict:

@@ -50,6 +50,7 @@ def _organization(vault):
         print('  Vaultwarden needs an organization for the shared passwords.')
         print('  Open Vaultwarden. On the left, under My vault, choose New organization and name it as your company.')
         web_address(vault.server)
+        print('  To see your own logins again, switch from Admin Console to Password Manager.');blank_line()
         print('  [1] Done, check it');print('  [2] Cancel');blank_line()
         answer=interaction.choice(('1','2'));blank_line()
         if answer=='2':raise SystemExit(1)

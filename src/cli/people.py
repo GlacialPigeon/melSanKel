@@ -8,7 +8,7 @@ import people
 import cli.registry as registry
 import cli.base as base
 
-ROLE_TEXT={'user':('User','Uses the services.'),'it':('IT','Takes care of the server and can read every file on it.'),
+ROLE_TEXT={'user':('User','Uses the services.'),'it':('IT',"Helps with the services. Cannot manage the server or other people's accounts."),
            'owner':('Owner','Sees everything that is shared and confirms new people in Vaultwarden.')}
 
 def _menu(*labels):
@@ -66,8 +66,23 @@ def _email(data,besides=None):
     taken={person['email'].casefold() for person in data['people'] if person is not besides}
     return interaction.ask('Email address',check=lambda v:people.email_problem(v) or (v+' is on the list already' if v.casefold() in taken else None))
 
+def _full_name():
+    return ' '.join(interaction.ask('First and last name, for example Ana Novak',called='Name').split())
+
+def _say_user_name(data,person):
+    """The name for the sign-in, as `mlsk people apply` will make it. Without a service that has one, nothing is said."""
+    import accounts
+    try:where=[module.LABEL for module in accounts.with_accounts({app['slug'] for app in base.apps()})]
+    except (OSError,ValueError):return
+    if not where:return
+    state=accounts.load(base.ROOT);taken={made['user'] for entry in state.values() for made in entry.get('services',{}).values()}
+    for other in data['people']:
+        if other is person:break
+        if not state.get(other['id'],{}).get('services'):taken.add(accounts.user_name(other['name'],other['email'],taken))
+    _status('',f"Username for {' and '.join(where)}: {accounts.user_name(person['name'],person['email'],taken)}",'success')
+
 def _add(data):
-    person={'id':people.new_id(),'name':interaction.ask('Name')}
+    person={'id':people.new_id(),'name':_full_name()}
     person['email']=_email(data)
     person['roles']=_roles()
     while not data['people'] and 'owner' not in person['roles']:
@@ -76,7 +91,7 @@ def _add(data):
     person['groups']=_groups(data)
     blank_line()
     data['people'].append(person)
-    _save(data,person['name']+' is on the list')
+    if _save(data,person['name']+' is on the list'):_say_user_name(data,person)
 
 def _who(data,question):
     """The chosen person, or None."""
@@ -90,7 +105,7 @@ def _change(data):
     blank_line();print('  What do you want to change?')
     selected=_menu('Name: '+person['name'],'Email address: '+person['email'],'Roles: '+', '.join(person['roles']),'Groups: '+(', '.join(person['groups']) or 'none'),'Go back')
     blank_line()
-    if selected==0:person['name']=interaction.ask('Name')
+    if selected==0:person['name']=_full_name()
     elif selected==1:person['email']=_email(data,person)
     elif selected==2:person['roles']=_roles()
     elif selected==3:

@@ -402,6 +402,26 @@ class Rights(Case):
         self.assertEqual([args for args in said if args[0].startswith('group')], [('group:adduser', 'accounting', 'ana'), ('group:adduser', 'owners', 'ana'),
                          ('group:removeuser', 'admin', 'ana'), ('group:removeuser', 'sales', 'ana')], 'a group that somebody made in Nextcloud stays')
 
+    def test_it_administers_nothing(self):
+        module, said = plugins.get('services', 'nextcloud'), []
+        with patch.object(module, 'occ', lambda *args, **more: said.append(args) or ''), patch.object(module, '_json', lambda *args: {'groups': ['everybody', 'admin']}):
+            module.Accounts().change('ana', {**accounts.spec(ANA), 'roles': ['it'], 'groups': []}, [])
+        self.assertEqual([args for args in said if args[0].startswith('group')], [('group:removeuser', 'admin', 'ana')])
+
+    def test_half_a_letter_is_asked_again(self):
+        import interaction
+        answers = iter([UnicodeDecodeError('utf-8', b'1\xc5', 1, 2, 'unexpected end of data'), '1'])
+
+        def typed(_=''):
+            value = next(answers)
+            if isinstance(value, Exception):
+                raise value
+            return value
+        screen = io.StringIO()
+        with patch('builtins.input', typed), contextlib.redirect_stdout(screen):
+            self.assertEqual(interaction.choice(('1', '2')), '1')
+        self.assertIn('That was not readable. Type it again.', screen.getvalue())
+
     def test_no_password_in_a_list_of_processes(self):
         module, seen = plugins.get('services', 'nextcloud'), []
         with patch.object(module.subprocess, 'run', lambda argv, **more: seen.append((argv, more)) or SimpleNamespace(returncode=0, stdout='', stderr='')):

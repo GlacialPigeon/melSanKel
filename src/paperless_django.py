@@ -12,7 +12,7 @@ REQUEST = globals().get('REQUEST') or {}
 EVERYBODY, IT, OWN = 'everybody', 'it', 'melSanKel: '
 WORK = ['document', 'tag', 'correspondent', 'documenttype', 'note', 'savedview']
 SEE = ['storagepath', 'customfield', 'paperlesstask', 'workflow']
-MANAGE = ['storagepath', 'customfield', 'workflow', 'workflowtrigger', 'workflowaction', 'mailaccount', 'mailrule', 'applicationconfiguration']
+MANAGE = ['storagepath', 'customfield']  # not the workflows: with one of them a person gets the documents of others (B38)
 
 
 def permissions(models, verbs):

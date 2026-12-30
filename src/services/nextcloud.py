@@ -195,7 +195,8 @@ class Accounts:
         occ('user:setting', user, 'settings', 'email', spec['email'])
         occ('user:profile', user, 'displayname', spec['name'], allow='already')
         ours = {EVERYBODY, OWNERS, 'admin', *map(_own_group, [*people.load(base.ROOT)['groups'], *before])}
-        wanted = {EVERYBODY, *([OWNERS] if 'owner' in spec['roles'] else []), *(['admin'] if 'it' in spec['roles'] else []), *(_own_group(name) for name in spec['groups'])}
+        # Nobody on the list is an administrator: one could set the password of somebody else and act in that name (B38).
+        wanted = {EVERYBODY, *([OWNERS] if 'owner' in spec['roles'] else []), *(_own_group(name) for name in spec['groups'])}
         now = set(_json('user:info', user).get('groups') or [])
         for group in sorted(wanted - now):
             occ('group:adduser', group, user)
