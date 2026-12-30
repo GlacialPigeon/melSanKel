@@ -110,7 +110,11 @@ help_msg() {
 
 # Settings are saved; nothing on the server has changed yet (R9).
 paused_message() {
-  python3 -c 'import sys; sys.path.insert(0, sys.argv[1] + "/src"); from interaction import paused; paused()' "$ROOT"
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1] + "/src"); from interaction import paused; paused(sys.argv[2] == "configured")' "$ROOT" "${1:-configured}"
+}
+# Ctrl+C at a question: the answers so far are saved, so it is a pause like every other.
+pause_on_interrupt() {
+  trap "trap '' INT; paused_message $1; exit 130" INT
 }
 
 change_settings() {
@@ -259,7 +263,9 @@ PY
       status=$?
       [[ "$status" -eq 1 ]] || exit "$status"
     fi
+    pause_on_interrupt unconfigured
     python3 "$ROOT/src/setup_config.py" setup
+    pause_on_interrupt configured
     if check_config_state; then
       :
     else
@@ -277,6 +283,7 @@ PY
       die 'Run as a regular SSH user, without sudo.'
     fi
     python3 "$ROOT/src/setup_config.py" check >/dev/null || exit 1
+    pause_on_interrupt configured
     change_settings ;;
   continue|auto)
     if [[ "${1:-}" == continue ]] && python3 - "$ROOT" <<'PY'
@@ -289,6 +296,7 @@ state = config.parent / 'storage-reboot.json'
 sys.exit(0 if not config.exists() and state.is_file() and not state.is_symlink() else 1)
 PY
     then
+      pause_on_interrupt unconfigured
       python3 "$ROOT/src/setup_config.py" resume-storage
       if check_config_state; then
         exec bash "$ROOT/scripts/continue.sh" "$ROOT"

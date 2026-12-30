@@ -1138,8 +1138,7 @@ def main() -> int:
             cfg = load()
             print(f"  Configuration valid: {config_path()} | domain: {cfg['domain']['name']}")
         return 0
-    except KeyboardInterrupt:
-        print("\n  Interrupted.", file=sys.stderr)
+    except KeyboardInterrupt:  # install.sh says that it is paused and how to go on: Ctrl+C reaches both, and once is enough
         return 130
     except EOFError:
         print("\n  Input ended. Installation has not started.", file=sys.stderr)

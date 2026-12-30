@@ -635,6 +635,56 @@ class Interrupted(unittest.TestCase):
                 interaction.paused()
             self.assertIn('  Choice: ^C\n\n  Installation paused. Resume with:\n', stream.getvalue())
 
+    def test_the_first_questions_pause_once_and_tell_how_to_go_on(self):
+        """Found on the Debian VM: Ctrl+C said `Interrupted.` twice, and nothing about the answers that are saved."""
+        import pty
+        import shutil
+        import tempfile
+        for configured, command, expected in ((False, 'setup', 'bash install.sh'), (True, 'ready', 'bash install.sh continue'), (True, 'reconfigure', 'bash install.sh continue')):
+            with self.subTest(command=command), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp) / 'clone'
+                for name in ('src', 'scripts'):
+                    shutil.copytree(ROOT / name, root / name)
+                shutil.copy(ROOT / 'install.sh', root)
+                # The real entry point; only the questions before the one that is interrupted are left out.
+                with_question = {
+                    'setup': '_setup_once = lambda *rest: _menu(("a", "b"))',
+                    'ready': 'setup = lambda: {}',
+                    'reconfigure': 'setup = lambda: {}\nready = lambda: 4\ninstallation_started = lambda: False\n'
+                                   f'sys.path.insert(0, {str(ROOT / "dev/tests")!r})\nfrom _sample_config import sample_config\n'
+                                   'load = lambda path=None: {**sample_config(), "notifications": {"channel": "ntfy"}}'}[command]
+                code, start = (root / 'src/setup_config.py').read_text(), 'if __name__ == "__main__":'
+                self.assertEqual(code.count(start), 1)
+                (root / 'src/setup_config.py').write_text(code.replace(start, with_question + '\n\n' + start))
+                if configured:  # the settings are there from the second look on
+                    script = (root / 'install.sh').read_text()
+                    (root / 'install.sh').write_text(script.replace("check_config_state() {\n", 'check_config_state() {\n  [[ -e "$ROOT/seen" ]] && return 0; touch "$ROOT/seen"; return 1\n', 1))
+                pid, terminal = pty.fork()
+                if pid == 0:
+                    os.environ.update(COLUMNS='80', LC_ALL='C.UTF-8', TERM='dumb', NO_COLOR='1')
+                    # As root install.sh stops, so the test says that it is somebody else.
+                    os.execvp('bash', ['bash', '-c', f'sed -i \'s/"$EUID" -eq 0/1 -eq 0/\' {root}/install.sh; exec bash {root}/install.sh'])
+                text, sent = '', False
+                while True:
+                    try:
+                        data = os.read(terminal, 4096)
+                    except OSError:
+                        break
+                    if not data:
+                        break
+                    text += data.decode(errors='replace')
+                    if not sent and 'Choice: ' in text:
+                        sent = True
+                        os.write(terminal, b'\x03')
+                status = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+                os.close(terminal)
+                text = text.replace('\r', '')
+                self.assertEqual(status, 130, text)
+                self.assertNotIn('Interrupted', text)
+                self.assertNotIn('Traceback', text)
+                self.assertTrue(text.endswith(f'  Choice: ^C\n\n  Installation paused. Resume with:\n    {expected}\n'), repr(text))
+                self.assertEqual(text.count('Installation paused'), 1, text)
+
     def test_only_a_step_of_the_installation_tells_how_to_resume(self):
         import cli.main as main
         import interaction
