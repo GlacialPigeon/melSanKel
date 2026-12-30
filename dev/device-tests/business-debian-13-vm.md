@@ -83,7 +83,7 @@ Telefon brez WiFi, samo mobilni podatki, brez Tailscale.
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
 | E1 | Izbrane storitve v brskalniku telefona | odprejo se | |
-| E2 | Naslov storitve, ki ni izbrana, na primer Pi-hole | stran 404 | |
+| E2 | Naslov storitve, ki ni izbrana, na primer Pi-hole | se ne odpre (javni DNS vrne zasebni naslov; stran 404 bi pokazal samo predor) | |
 | E3 | Aplikacije Bitwarden, Nextcloud in ntfy na telefonu | prijava uspe, obvestilo pride | |
 | E4 | Datoteka nad 100 MB z aplikacijo Nextcloud | se prenese v celoti | |
 | E5 | `mlsk logs vaultwarden` po prijavi s telefona | naslov telefona, ne naslov strežnika | |
@@ -173,6 +173,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 16 | Korak 8: opozorila o prijavi v dveh korakih so nepregledna, druga vrstica pri Paperless in Nextcloud nima zamika | najdeno 30. 12. 2026 (lastnik); predlagana ena preglednica, besedilo je spodaj; koda po obnovi |
 | 17 | Korak 8: `Create a second token in Cloudflare. It is used now and is not saved.` ne pove, zakaj je potreben drugi žeton; koraki za žeton veljajo za staro stran | najdeno 30. 12. 2026 (lastnik); predlog celotnega besedila za terminal je spodaj; koda po obnovi |
 | 18 | Korak 9: mapa na sveže formatiranem disku ni sprejeta, `[Errno 13] Permission denied`. Koren novega diska `ext4` je last `root`, program pa mapo ustvari kot navaden uporabnik in ne pove, kaj narediti. Zadene vsakogar z novim diskom | najdeno 30. 12. 2026 (lastnik); med testom rešeno s `sudo chown`. Predlog: program svojo mapo ustvari s `sudo` in jo da uporabniku, brez spreminjanja lastnika diska; preveri tudi obnovo na praznem disku; koda po obnovi |
+| 19 | Lastnik je razumel, da so Homepage in druge strani dostopne z interneta, ker se domena doma odpre že pred korakom 8. Niso: javni DNS za storitev, ki ni izbrana, vrne samo zasebni naslov strežnika, izbrane gredo prek Cloudflare. Koraki 6, 8 in 10 tega ne povedo | preverjeno 30. 12. 2026 iz brskalnika zunaj omrežja (Vaultwarden se odpre, Homepage ne); besedilo predlagano, še ni potrjeno; koda po obnovi |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
@@ -211,3 +212,5 @@ Ko je predor povezan:
   Cloudflare may advise you to turn on Bot Fight Mode.
   Leave it off: it can block the apps on your phone and computer.
 ```
+
+Izpis 30. 12. 2026: koraka 9 in 10 sta končana, `INSTALLATION COMPLETE`, 14 storitev teče, prva kopija je preverjena v mapi na tretjem disku in na Sambi. Najdeno 18 (disk last `root`).

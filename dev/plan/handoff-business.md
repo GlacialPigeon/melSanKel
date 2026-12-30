@@ -44,7 +44,7 @@ Vrstni red do cilja:
 | Naprava | Datoteka | Stanje |
 |---|---|---|
 | Raspberry Pi 4 | `dev/device-tests/business-raspberry-pi.md` | krog končan, vse PASS; popravki 1 do 21 so v kodi; E5 je zaključen brez kode |
-| Debian 13 VM | `dev/device-tests/business-debian-13-vm.md` | **na vrsti**: pripravljen, Checkpoint `pred namestitvijo` je narejen, namestitev se še ni začela |
+| Debian 13 VM | `dev/device-tests/business-debian-13-vm.md` | **na vrsti**: nameščen 30. 12. 2026, sledijo dostop od zunaj, pošta in obnova |
 | Ubuntu 26.04 VM | `dev/device-tests/business-ubuntu-26.04-vm.md` | čaka |
 | Pravi računalnik, Debian 13 | `dev/device-tests/business-debian-13-pc.md` | čaka |
 | Pravi računalnik, Ubuntu 26.04 | `dev/device-tests/business-ubuntu-26.04-pc.md` | čaka |
@@ -62,9 +62,9 @@ Predlagana razdelitev (lastnik je še ni potrdil). 1. krog na Debian VM (DuckDNS
 ## Kje sva zdaj (30. 12. 2026)
 
 - Na vrsti je Debian 13 VM, 2. krog: lastna domena in Cloudflare, najnovejše različice (`Latest versions`). 1. krog odpade (B34).
-- Začetna vprašanja na VM so pokazala tri napake, popravki so v kodi `2c7bac5` (datoteka naprave, 2 do 5 in 10). Pred namestitvijo: vrnitev na Checkpoint, `git pull`, nov posnetek, nov Checkpoint, nato vprašanja znova. **Med namestitvijo in obnovo na VM ne delaj `git pull` in ne spreminjaj kode.** Kar najdeva, zapiši v datoteko naprave, popravki so po obnovi.
-- VM je na WiFi gostitelja, zato rezervacija v usmerjevalniku zanj ne deluje (datoteka naprave, 8). Namestitev se začne znova s Checkpointa, naslov: `Set it on this server`.
-- Domena v Cloudflare je brez zapisov (lastnik, 30. 12. 2026). Naslednji korak: lastnik potrdi, da ima novega Telegram bota in da je računalnik s Sambo prižgan. Nato `bash install.sh`, vprašanja po korakih (vrstice D1 do D4).
+- Namestitev na Debian VM je končana (koda `2c7bac5`, na VM `6474201`), vključno s prvo kopijo. Naslednje: D4 (`selftest`), nato E1 do E7. Najdeno 6 do 9 in 11 do 19 čaka na popravke po obnovi; potrjena in predlagana besedila so v datoteki naprave. **Med namestitvijo in obnovo na VM ne delaj `git pull` in ne spreminjaj kode.** Kar najdeva, zapiši v datoteko naprave, popravki so po obnovi.
+- VM je na WiFi gostitelja, zato rezervacija v usmerjevalniku zanj ne deluje (datoteka naprave, 8 in 10). Naslov je nastavljen na strežniku.
+- Zapise v Cloudflare je naredila namestitev.
 - Mape: `/mnt/backup` za kopije računalnikov (UrBackup), `/mnt/server-backup` za kopije strežnika, poleg nje še Samba. Neobvezne storitve: Nextcloud, Paperless in UrBackup. Pri Paperless izberi samo slovenščino, ker več jezikov izgubi šumnike.
 - Raspberry Pi in VM lahko tečeta hkrati, ker imata različni domeni in različna bota.
 - Na VM prvič preveri popravke 1 do 4 in 9 do 11 (datoteka Raspberry Pi), ker se vidijo samo ob novi namestitvi.
