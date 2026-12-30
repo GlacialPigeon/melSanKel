@@ -62,7 +62,7 @@ UrBackup: kopije računalnikov ne gredo na ključ USB, ker so prevelike. Izberi 
 | 18 | `mlsk scanner` pokaže samo naslov v omrežju, ne pa mape na strežniku (`paperless/consume`) | popravljeno (8b6a820). PASS na napravi 30. 12. 2026 |
 | 19 | Po `scanner off` in `scanner on` ima mapa novo geslo, v Vaultwarden ostane staro, izpis pa pravi `The logins of all services are in Vaultwarden already`. Enako velja za dodatek, ki se izbriše s podatki in doda znova | najdeno 30. 12. 2026, v kodi potrjeno (`_save` v `src/vault_sync.py` spremeni samo gesla iz `CHANGED_LOGINS`); potrjeno 30. 12. 2026, popravljeno v `1e9f18d`. Na napravi 30. 12. 2026 `Changed in Vaultwarden: Scanner`; PASS |
 | 20 | Po novem geslu mape Windows vedno znova odpre okno za prijavo in ne pove, zakaj. Vzrok: drži staro povezavo; pomaga `net use ... /delete` | potrjeno 30. 12. 2026, popravljeno v `5406ab2`: opozorilo po `scanner on`, če je bila mapa vklopljena že prej |
-| 21 | Pri share z imenom računalnika se ne vidi, kateri naslov je bil najden | predlagano, čaka na potrditev besedila |
+| 21 | Pri share z imenom računalnika se ne vidi, kateri naslov je bil najden | potrjeno 30. 12. 2026, popravljeno v `3f11b3b` |
 
 Pri obnovi (D3) preveri še, ali je Paperless obdržal jezik `slv`, ki je nastavljen v njem samem, in Sambo vpiši z naslovom IP.
 
