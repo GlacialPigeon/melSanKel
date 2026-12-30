@@ -62,7 +62,7 @@ Predlagana razdelitev (lastnik je še ni potrdil). 1. krog na Debian VM (DuckDNS
 ## Kje sva zdaj (30. 12. 2026)
 
 - Na vrsti je Debian 13 VM, 2. krog: lastna domena in Cloudflare, najnovejše različice (`Latest versions`). 1. krog odpade (B34).
-- Namestitev na Debian VM je končana (koda `2c7bac5`, na VM `6474201`), vključno s prvo kopijo. Naslednje: D4 (`selftest`), nato E1 do E7. Najdeno 6 do 9 in 11 do 19 čaka na popravke po obnovi; potrjena in predlagana besedila so v datoteki naprave. **Med namestitvijo in obnovo na VM ne delaj `git pull` in ne spreminjaj kode.** Kar najdeva, zapiši v datoteko naprave, popravki so po obnovi.
+- Namestitev na Debian VM je končana (koda `2c7bac5`, na VM `6474201`), vključno s prvo kopijo. D1 do D4 in E1 do E7 so opravljeni (pri E3 manjka potrditev aplikacije Bitwarden). Naslednje: F1 (pošta), nato G1 do G4 (obnova). Potrjeni popravki so v kodi `e35dd54`, lastnik jih je dovolil pred obnovo; na VM ostane `6474201` do konca obnove, zato tam brez `git pull`. Čakajo še 6 do 9, 13, 15, 18, 19, 21 in 25. Obvestila (Telegram, ntfy) lastnik uredi, ko vse drugo dela. **Med namestitvijo in obnovo na VM ne delaj `git pull` in ne spreminjaj kode.** Kar najdeva, zapiši v datoteko naprave, popravki so po obnovi.
 - VM je na WiFi gostitelja, zato rezervacija v usmerjevalniku zanj ne deluje (datoteka naprave, 8 in 10). Naslov je nastavljen na strežniku.
 - Zapise v Cloudflare je naredila namestitev.
 - Mape: `/mnt/backup` za kopije računalnikov (UrBackup), `/mnt/server-backup` za kopije strežnika, poleg nje še Samba. Neobvezne storitve: Nextcloud, Paperless in UrBackup. Pri Paperless izberi samo slovenščino, ker več jezikov izgubi šumnike.
