@@ -3,6 +3,8 @@ import contextlib
 import io
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -52,6 +54,15 @@ class Generated(unittest.TestCase):
         settings = (self.folder / 'html/config/melsankel.config.php').read_text()
         self.assertNotIn(env['POSTGRES_PASSWORD'], settings)
         self.assertNotIn('__MLSK', settings + (self.folder / '.env').read_text())
+
+    @unittest.skipUnless(shutil.which('php'), 'no PHP here')
+    def test_the_country_for_telephone_numbers(self):
+        file = self.folder / 'html/config/melsankel.config.php'
+        for zone, expected in (('Europe/Ljubljana', 'SI'), ('Etc/UTC', None), ('Not/There', None)):
+            said = subprocess.run(['php', '-d', 'display_errors=stderr', '-r', "class OC { static $SERVERROOT = '/x'; } include $argv[1]; echo json_encode($CONFIG);", str(file)],
+                                  capture_output=True, text=True, env={**os.environ, 'TZ': zone, 'NEXTCLOUD_DOMAIN': 'n', 'PROXY_NETWORK': 'x', 'MAIL_SENDER': 'a@b.c'})
+            found = json.loads(said.stdout)
+            self.assertEqual((found.get('default_phone_region'), found['serverid'], found['mail_domain']), (expected, 1, 'b.c'), said.stderr)
 
     def test_groups_with_a_meaning_of_their_own(self):
         self.assertEqual(module.shared_folders(self.root), [('everybody', 'Everybody', 'Company', 'for everybody'), ('owners', 'Owners', 'Management', 'only for owners'),

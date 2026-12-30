@@ -97,6 +97,7 @@ def until(words, first, rules):
 
 server.run('cd melSanKel && bash install.sh snapshot')
 until('INSTALLATION COMPLETE', 'bash install.sh --answers ~/answers.yaml', RULES)
+say('INFO  checks of Nextcloud: ' + server.run("docker exec -u 33 mlsk-nextcloud php occ setupchecks 2>&1 | grep -vE '✓|^\\s*$' || true")[-3000:])
 say(f'OK    installed with everything, {(time.monotonic() - started) / 60:.0f} min')
 
 # --- people ---------------------------------------------------------------------------------------------------------------------

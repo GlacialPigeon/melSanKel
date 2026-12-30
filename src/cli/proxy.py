@@ -10,6 +10,7 @@ from catalogue import read_env
 import default_site
 import devices
 import interaction
+import plugins
 from interaction import ask
 import cli.registry as registry
 import cli.base as base
@@ -249,7 +250,7 @@ def proxy_sync(announce=False):
                        user['slug'], target))
     # A NAS or a printer of the person: nothing runs here, its own address is the target.
     routes+=[(devices.hostname(d,base.DOMAIN),d['port'],d['scheme'],d['slug'],d['host']) for d in devices.read(base.ROOT)]
-    failures=[]
+    failures=[];hsts={service.ID for service in plugins.load('services') if getattr(service,'HSTS',False)}
     for host,port,scheme,slug,target in routes:
         found=next((p for p in proxies if host in p.get('domain_names',[])),None)
         if found:continue  # Don't overwrite custom user overrides.
@@ -260,7 +261,7 @@ def proxy_sync(announce=False):
         extra+=TO_HTTPS
         data={'domain_names':[host],'forward_scheme':scheme,'forward_host':target,
               'forward_port':int(port),'certificate_id':cid,'ssl_forced':True,
-              'hsts_enabled':False,'hsts_subdomains':False,'http2_support':True,
+              'hsts_enabled':slug in hsts,'hsts_subdomains':False,'http2_support':True,
               # N10: block_exploits stays off; on a private network it adds little and can refuse WebDAV-style requests.
               'allow_websocket_upgrade':True,'block_exploits':False,
               'caching_enabled':False,'access_list_id':0,'advanced_config':extra,

@@ -1,4 +1,5 @@
 """Extra service: Nextcloud, files, calendars, contacts and task boards for everybody. One file describes the Compose project of this service."""
+import contextlib
 import json
 import os
 import re
@@ -28,11 +29,14 @@ APPS = (('calendar', 'Calendar'), ('contacts', 'Contacts'), ('deck', 'Deck'))  #
 EVERYBODY, OWNERS = 'everybody', 'owners'
 SHARED = ((EVERYBODY, 'Everybody', 'Company', 'for everybody'), (OWNERS, 'Owners', 'Management', 'only for owners'))
 RIGHTS = ('write', 'share', 'delete')
+HSTS = True
 READY = 'MLSK_SET_UP'  # in the .env file: the first setup is finished
 
 # Our settings in one file. Nextcloud reads every *.config.php beside its own config.php, and these come first.
 SETTINGS_FILE = r"""<?php
 $sender = explode('@', getenv('MAIL_SENDER') ?: 'noreply@localhost', 2);
+$zone = timezone_open(getenv('TZ') ?: 'UTC');
+$country = $zone ? ($zone->getLocation()['country_code'] ?? '') : '';
 $CONFIG = array(
   'trusted_domains' => array('localhost', getenv('NEXTCLOUD_DOMAIN')),
   'trusted_proxies' => array(getenv('PROXY_NETWORK')),
@@ -57,9 +61,13 @@ $CONFIG = array(
   'mail_domain' => $sender[1],
   'default_language' => 'en',
   'maintenance_window_start' => 1,
+  'serverid' => 1,
   'updatechecker' => false,
   'upgrade.disable-web' => true,
 );
+if (preg_match('/^[A-Z]{2}$/', $country)) {  // telephone numbers without a country code
+  $CONFIG['default_phone_region'] = $country;
+}
 """
 
 
@@ -236,6 +244,8 @@ def after_start() -> None:
                 occ('app:install', app, allow='already installed')
             except RuntimeError:  # for example not ready yet for a new version of Nextcloud
                 missing.append(label)
+        with contextlib.suppress(RuntimeError):  # it runs apps in containers of their own, which this server does not use
+            occ('app:disable', 'app_api')
         base.env_update(ID, {READY: '1'})
         try:
             people_changed(base.ROOT)

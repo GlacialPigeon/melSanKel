@@ -235,6 +235,7 @@ with tempfile.TemporaryDirectory(prefix='melsankel-default-site-') as scratch:
                 self.calls.append(('POST', path))
                 assert data['block_exploits'] is False, 'N10: block_exploits stays off'
                 assert 'client_max_body_size 0;' in data['advanced_config']
+                assert data['hsts_enabled'] is data['domain_names'][0].startswith('nextcloud.'), data['domain_names']
                 return {'meta': {'nginx_online': True}}
             return super().request(path, data, method, content_type, timeout)
 

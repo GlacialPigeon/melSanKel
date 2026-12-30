@@ -413,7 +413,7 @@ Odločeno 30. 12. 2026: **koledar, roki in naloge** pokrije Nextcloud z dodatki 
 
 Za narediti, ideja lastnika 30. 12. 2026: **`mlsk` na enem listu** (cheat sheet) z najpomembnejšimi ukazi, za tisk.
 
-Za narediti, ideja lastnika 30. 12. 2026: **obrazec PDF za obnovitvene podatke**, kot list za obnovitveno frazo pri denarnicah. Natisne se prazen in izpolni na roko: obnovitveni ključ v oštevilčenih skupinah znakov, glavno geslo za Vaultwarden in kar je še potrebno za obnovo. Program vanj nikoli ne zapiše ključa, ker bi ostal v datoteki in v tiskalniku. Tudi na zaslonu se ključ pokaže v enakih skupinah, vnos pa sprejme presledke in nove vrstice.
+Za narediti, ideja lastnika 30. 12. 2026: **obrazec PDF za obnovitvene podatke**, kot list za obnovitveno frazo pri denarnicah. Obrazec ima polja, v katera se podatki prilepijo in natisnejo, da ni napak pri prepisovanju (odločitev lastnika); prazen se lahko izpolni tudi na roko. Vsebuje obnovitveni ključ v oštevilčenih skupinah znakov, glavno geslo za Vaultwarden in kar je še potrebno za obnovo. melSanKel vanj sam ne zapiše ničesar, obrazec pa opozori: natisni in zapri brez shranjevanja. Tudi na zaslonu se ključ pokaže v enakih skupinah, vnos pa sprejme presledke in nove vrstice.
 
 ## 9a. Več strežnikov (ločen projekt, odloženo)
 
