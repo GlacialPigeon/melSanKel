@@ -253,6 +253,8 @@ def delete(name=None):
     if to:_note('files.given',person,to=to['name'],to_id=to['id'])
     else:_note('files.deleted',person)
     _status('',f"{to['name']} has the files and documents of {person['name']}" if to else f"The files and documents of {person['name']} are deleted",'success')
+    if mail_relay.through_cloudflare(base.ROOT):
+        blank_line();print(f"  Cloudflare still has the address of {_first(person['name'])}. Delete it there:");print('  Email Routing > Destination addresses')
 
 def _confirm(vault,accepted):
     """`accepted`: [(person, membership)]. One question for all of them."""

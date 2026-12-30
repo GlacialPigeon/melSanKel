@@ -268,6 +268,14 @@ class Leaving(Case):
         self.assertTrue(accounts.load(self.root)['p-2']['deleted'], 'what he had is still known, an old backup holds it')
         self.assertIn('There is nobody.', self.run_it('delete', name='Bor Žagar', stops=True))
 
+    def test_cloudflare_still_has_the_address(self):
+        for server, expected in (('smtp.mx.cloudflare.net', True), ('smtp.example.com', False)):
+            self.setUp()
+            self.run_it('remove', '1', name='Bor Žagar')
+            with patch.object(command.mail_relay, 'saved', lambda root: {'sender': 'office@example.com', 'server': server}):
+                text = self.run_it('delete', '1', '1', name='Bor Žagar')
+            self.assertEqual('  Cloudflare still has the address of Bor. Delete it there:\n  Email Routing > Destination addresses\n' in text, expected)
+
     def test_the_history_of_a_person(self):
         self.vault.people['bor@example.com']['status'] = 1
         self.run_it('confirm', '1', '2')

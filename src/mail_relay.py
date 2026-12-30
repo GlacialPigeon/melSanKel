@@ -44,6 +44,11 @@ def saved(root) -> dict:
     return {'server': env[PREFIX + 'HOST'], 'port': env[PREFIX + 'PORT'], 'username': env[PREFIX + 'USERNAME'], 'sender': env.get('MAIL_SENDER', '')} if env.get(PREFIX + 'HOST') else {}
 
 
+def through_cloudflare(root) -> bool:
+    """Cloudflare keeps a list of the addresses that may receive mail, which somebody who leaves is still on."""
+    return str(saved(root).get('server', '')).lower().endswith(('.cloudflare.net', '.cloudflare.com'))
+
+
 @contextlib.contextmanager
 def _session(server: str, port: int, username: str, password: str):
     """Signed in, always encrypted. Raises Refused; yields (connection, name of the sign-in for Mailpit)."""
