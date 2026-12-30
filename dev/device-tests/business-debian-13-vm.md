@@ -126,7 +126,7 @@ Dve poskusni osebi s pravima e-naslovoma, ena skupina.
 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
-| I1 | `sudo mlsk scanner on`, PDF v mapo z Windows | dokument je v Paperlessu, besedilo se najde z iskanjem | |
+| I1 | `sudo mlsk scanner on`, PDF v mapo z Windows | dokument je v Paperlessu, besedilo se najde z iskanjem | deluje, lastnik, 30. 12. 2026: dokument iz mape skupine `Test` v Paperless vidijo članica skupine, glavni račun in `owner`; iskanje po besedilu še ni potrjeno |
 | I2 | `mlsk computer add IME`, program na računalniku z Windows | računalnik je na seznamu, prva kopija uspe | |
 | I3 | Obnova ene datoteke iz kopije računalnika | datoteka je enaka | |
 
@@ -206,7 +206,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 48 | `mlsk people` vpraša samo `Name`, zato lastnik vpiše le ime in dve osebi z istim imenom dobita `gregor` in `gregor2`. Z imenom in priimkom program že naredi `ime.priimek` | najdeno 30. 12. 2026 (lastnik, koda `src/accounts.py`); predlog: vprašanje `First and last name`, z zgledom, in po vnosu pokaži uporabniško ime; oblika `ime.priimek` ostane; potrjeno 30. 12. 2026; v kodi `8b0837f`, na napravi še ni preizkušeno |
 | 49 | Po odhodu osebi ostane račun v Vaultwarden z osebnim trezorjem | zahteva lastnika 30. 12. 2026: strežnik je za podjetje, zato po odhodu tudi osebni trezor ne ostane; spremeni razdelek 2 načrta (`Odhod`). Predlog: `mlsk people remove` račun onemogoči in odjavi vse naprave, `mlsk people delete` ga s trezorjem trajno izbriše (skrbniška stran Vaultwarden ima za oboje svoj naslov, `mlsk` jo že zna začasno odpreti); koraka in besedilo potrjena 30. 12. 2026; v kodi `baecabc`, na napravi še ni preizkušeno |
 | 50 | Po odhodu ostane naslov osebe v Cloudflare med potrjenimi prejemniki (Email Routing, `Destination addresses`) | predlog lastnika 30. 12. 2026; predlog: `mlsk people delete` pri pošti prek Cloudflare pove, kje se naslov izbriše, brez širšega žetona; potrjeno 30. 12. 2026, v kodi, na napravi še ni preizkušeno |
-| 51 | Nextcloud: `owner`, ki ni član skupine, njene mape ne vidi. Načrt (razdelek 2) pravi, da `owner` vidi vse skupne mape, tudi besedilo vloge pravi `Sees everything that is shared` | najdeno 30. 12. 2026 v kodi (`src/services/nextcloud.py`), na VM ni potrjeno: po izpisu lastnika mapo `Test` vidita oba, `gregor` (glavni račun) in `gregor2` (oseba na seznamu); preveri, ali je oseba članica skupine |
+| 51 | Nextcloud: `owner`, ki ni član skupine, njene mape ne vidi. Načrt (razdelek 2) pravi, da `owner` vidi vse skupne mape, tudi besedilo vloge pravi `Sees everything that is shared` | najdeno 30. 12. 2026 v kodi (`src/services/nextcloud.py`), na VM ni preizkušeno (dokument, ki ga vidijo vsi, je bil najverjetneje v Paperless); `owner` v seznamu ni član skupine `Test`; odločitev lastnika |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
