@@ -115,7 +115,7 @@ Dve poskusni osebi s pravima e-naslovoma, ena skupina.
 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
-| H1 | `mlsk people` | osebi in skupina so na seznamu | |
+| H1 | `mlsk people` | osebi in skupina so na seznamu | PASS, izpis 30. 12. 2026: štiri osebe (owner, dvakrat it, user) in ena skupina, dodane pred pošto, ker jih `mlsk mail on` zahteva; najdeno 32 in 33 |
 | H2 | `mlsk people apply` | računi v Vaultwardnu, Nextcloudu in Paperlessu, vabilo pride po pošti | |
 | H3 | Oseba sprejme vabilo od zunaj, nato `mlsk people confirm` | v Vaultwardnu vidi svoja gesla in gesla skupine | |
 | H4 | Oseba se prijavi v Nextcloud in Paperless | vidi mapo in dokumente svoje skupine, drugih ne | |
@@ -187,6 +187,8 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 29 | `mlsk access`, `Add Tailscale`: znova vpraša za storitve in žeton Cloudflare, ker zažene vse izbrane načine | najdeno 30. 12. 2026 (lastnik, E7), popravljeno v `e35dd54`: nastavi se samo dodani način |
 | 30 | Med dodajanjem Tailscale pride `Tailscale is not running`, ker je v nastavitvah, še preden je nameščen; nasvet `bash install.sh continue` tam ne pomaga | najdeno 30. 12. 2026 (lastnik), popravljeno v `e35dd54`: v nastavitve pride šele, ko dela. Besedila obvestil lastnik uredi na koncu |
 | 31 | Podjetja domeno že uporabljajo za spletno stran in pošto. Zdaj program zahteva domeno brez obojega: zapis za samo domeno zavrne, če že obstaja, in poddomene Cloudflare v predoru ne pokrije. Mailpit ima `mail.DOMENA`, kar je pogosto ime pravega poštnega strežnika, zato bi v omrežju strežnika vodilo na Mailpit | najdeno v kodi 30. 12. 2026 ob vprašanju lastnika o pošti; odločitev lastnika pred 1.0: domena samo za strežnik ali podpora domene, ki je v rabi |
+| 32 | `mlsk people`: vrstica `The accounts follow with: mlsk people apply` se izgubi, ker se takoj za njo znova izpišeta seznam in meni | najdeno 30. 12. 2026 (lastnik); predlog spodaj, še ni potrjen; koda po obnovi |
+| 33 | `mlsk people`: nikjer ne piše, kaj je skupina; seznam nima naslovov stolpcev, zato ni jasno, da je zadnja beseda skupina | najdeno 30. 12. 2026 (lastnik); predlog spodaj, še ni potrjen; koda po obnovi |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
@@ -272,4 +274,26 @@ Ob namestitvi ostane vprašanje, kot je, ker takrat še nič ni odprto.
 
   [1] Yes, continue
   [2] Choose again
+```
+
+### Predlog za `mlsk people` (najdeno 32 in 33)
+
+```
+PEOPLE
+──────
+
+  Name   Role   Email            Groups
+  Ana    owner  ana@example.com
+  Matej  user   mat@example.com  Sales
+
+  ! Accounts are not made yet. When the list is ready, run: mlsk people apply
+
+  [1] Add a person
+```
+
+Opozorilo je tam samo, dokler se seznam in računi razlikujejo. Pred imenom nove skupine:
+
+```
+  A group is a team, for example Sales. Its people share a folder in Nextcloud,
+  documents in Paperless and passwords in Vaultwarden.
 ```
