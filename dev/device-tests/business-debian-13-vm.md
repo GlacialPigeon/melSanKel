@@ -7,7 +7,7 @@ Veliki preizkus iz točke 10 načrta (`dev/plan/business.md`). Rezultate vpisuje
 | Datum | od 30. 12. 2026 |
 | Sistem | Debian 13 (trixie) brez namizja, samo strežnik SSH in običajna orodja |
 | Naprava | VM v Hyper-V, External switch, 2 jedri, 4 GB stalnega pomnilnika (gostitelj ima samo 8 GB; Dynamic Memory izklopljen), trije diski po 127 GB: sistem, kopije računalnikov, kopije strežnika |
-| Veja | `feat/business`, `6ca2c7c` |
+| Veja | `feat/business`, koda `120de01` (prej `6ca2c7c`; popravki 2 do 4 so prišli pred namestitvijo) |
 | **Rezultat** | |
 
 Odločitev lastnika 27. 12. 2026: namestitev za vsak način (DuckDNS, Tailscale, Cloudflare) in za vsakega ena obnova.
@@ -156,3 +156,6 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | # | Kaj | Popravek |
 |---|---|---|
 | 1 | Najdeno v kodi 27. 12. 2026, še pred testom: brez diska za lokalne kopije se kopija ustavi v celoti, tudi na Sambo ne pride nič. Sporočilo `Backup failed` pride. | popravljeno 27. 12. 2026 (potrdil lastnik): kopija se naredi na strežniku, prenese na druge cilje in izbriše |
+| 2 | Vprašanje, kam gredo kopije računalnikov, ni ponudilo `/mnt/backup`. Disk je v `/etc/fstab` zapisan z `LABEL=`, program pa je poznal samo `UUID=` in `/dev/...`. | potrjeno 30. 12. 2026, popravljeno v `09c489d`: prepozna tudi `LABEL=`, `PARTLABEL=` in `PARTUUID=`; ime, ki ga imata dva diska, ne velja. Isto preverjanje uporablja disk za podatke Dockerja |
+| 3 | `Ctrl+C` pri začetnih vprašanjih je izpisal `Interrupted.` dvakrat in ni povedal, kako naprej | potrjeno 30. 12. 2026, popravljeno v `281ac33`: enkrat `Installation paused. Resume with:` in ukaz |
+| 4 | Prost prostor istega diska je bil `112.1 GiB` in `120 GB` | potrjeno 30. 12. 2026, popravljeno v `120de01`: povsod GiB, od 1024 GiB naprej TiB |
