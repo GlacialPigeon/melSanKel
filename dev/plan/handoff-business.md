@@ -2,7 +2,7 @@
 
 Ena predaja za vse naprave. Kaj se testira na posamezni napravi in kaj se je pokazalo, je v njeni datoteki spodaj. V novem chatu lastnik pove, katera naprava je na vrsti.
 
-Stanje 28. 12. 2026.
+Stanje 30. 12. 2026.
 
 Za začetek zadostujeta ta datoteka in datoteka naprave. Starejši dokumenti v projektu na claude.ai so zgodovina; če se razlikujejo, velja ta.
 
@@ -43,8 +43,8 @@ Vrstni red do cilja:
 
 | Naprava | Datoteka | Stanje |
 |---|---|---|
-| Raspberry Pi 4 | `dev/device-tests/business-raspberry-pi.md` | krog končan, vse PASS (29. 12. 2026); 16 popravkov je v kodi, na napravi ostane še E1 do E5 |
-| Debian 13 VM | `dev/device-tests/business-debian-13-vm.md` | lastnik jo medtem pripravlja |
+| Raspberry Pi 4 | `dev/device-tests/business-raspberry-pi.md` | krog končan, vse PASS; popravki 1 do 21 so v kodi (20 in 21 na napravi še nista preverjena), neobvezno ostane E5 |
+| Debian 13 VM | `dev/device-tests/business-debian-13-vm.md` | **na vrsti**: pripravljen, Checkpoint `pred namestitvijo` je narejen, namestitev se še ni začela |
 | Ubuntu 26.04 VM | `dev/device-tests/business-ubuntu-26.04-vm.md` | čaka |
 | Pravi računalnik, Debian 13 | `dev/device-tests/business-debian-13-pc.md` | čaka |
 | Pravi računalnik, Ubuntu 26.04 | `dev/device-tests/business-ubuntu-26.04-pc.md` | čaka |
@@ -58,6 +58,18 @@ Predlagana razdelitev (lastnik je še ni potrdil). 1. krog na Debian VM (DuckDNS
 | Raspberry Pi 4 | DuckDNS | Tailscale | arm64, ključ USB za kopije, izpad elektrike |
 | Pravi Debian | lastna v Cloudflare | Cloudflare | najbližje strežniku pri stranki |
 | Pravi Ubuntu | lastna v Cloudflare | Tailscale | kombinacija, ki je drugje ni |
+
+## Kje sva zdaj (30. 12. 2026)
+
+- Na vrsti je Debian 13 VM, 2. krog: lastna domena in Cloudflare, najnovejše različice (`Latest versions`). 1. krog odpade (B34).
+- Na VM je klon z različico `9d15ec2`. **Med namestitvijo in obnovo na VM ne delaj `git pull` in ne spreminjaj kode.** Kar najdeva, zapiši v datoteko naprave, popravki so po obnovi.
+- Naslednji korak: lastnik potrdi, da ima novega Telegram bota, da domena v Cloudflare nima zapisov A, AAAA ali CNAME zase in za `*` ter da ni spletne strani ali pošte na njej, in da je računalnik s Sambo prižgan. Nato `bash install.sh`, vprašanja po korakih (vrstice D1 do D4).
+- Mape: `/mnt/backup` za kopije računalnikov (UrBackup), `/mnt/server-backup` za kopije strežnika, poleg nje še Samba. Neobvezne storitve: Nextcloud, Paperless in UrBackup. Pri Paperless izberi samo slovenščino, ker več jezikov izgubi šumnike.
+- Raspberry Pi in VM lahko tečeta hkrati, ker imata različni domeni in različna bota.
+- Na VM prvič preveri popravke 1 do 4 in 9 do 11 (datoteka Raspberry Pi), ker se vidijo samo ob novi namestitvi.
+- Stanje CI za `9d15ec2`: polni pregled uspešen. P16 je nazadnje uspel na `f0e32e4` (AMD64 in ARM64), pred popravki 17 do 21.
+- P7 na GitHubu pada, ker Cloudflare za začasni naslov `trycloudflare.com` ne naredi zapisa DNS. Predor in storitev delata, vzrok ni v najini kodi. Pravi predor uporablja domeno lastnika in ga preveri vrstica D3.
+- Odprto, ni potrjeno za namestitev: v P7 je Nginx Proxy Manager zasebni ključ naloženega potrdila izpisal v svoj dnevnik. Preveri pri načinu brez domene (Ubuntu VM), kjer melSanKel potrdilo naloži sam. `bash install.sh report` tega dnevnika ne vključi.
 
 ## Stanje kode
 

@@ -91,4 +91,4 @@ Trajanje kopije na tej napravi je 5 do 6 minut, od tega samo približno pol minu
 | F3 | `sudo mlsk backup undo` | PASS, izpis in lastnik: Nextcloud je tak kot pred obnovo |
 | F4 | `sudo mlsk scanner on`, dva dokumenta v mapo iz Windows, `mlsk vault sync` | PASS, izpis in lastnik: oba sta v Paperless; pripombi 17 in 18 |
 
-Popravki 1 do 4, 9, 10 in 11 se vidijo šele pri naslednji novi namestitvi (Debian VM).
+Popravki 1 do 4, 9, 10 in 11 se vidijo šele pri naslednji novi namestitvi (Debian VM). Popravka 20 in 21 na napravi še nista preverjena (`git pull`, `bash install.sh refresh-cli`).

@@ -4,10 +4,10 @@ Veliki preizkus iz točke 10 načrta (`dev/plan/business.md`). Rezultate vpisuje
 
 | Polje | Vrednost |
 |---|---|
-| Datum | |
+| Datum | od 30. 12. 2026 |
 | Sistem | Debian 13 (trixie) brez namizja, samo strežnik SSH in običajna orodja |
 | Naprava | VM v Hyper-V, External switch, 2 jedri, 4 GB stalnega pomnilnika (gostitelj ima samo 8 GB; Dynamic Memory izklopljen), trije diski po 127 GB: sistem, kopije računalnikov, kopije strežnika |
-| Veja | `feat/business` |
+| Veja | `feat/business`, `9d15ec2` |
 | **Rezultat** | |
 
 Odločitev lastnika 27. 12. 2026: namestitev za vsak način (DuckDNS, Tailscale, Cloudflare) in za vsakega ena obnova.
@@ -31,12 +31,12 @@ V zapis in v pogovor ne sodijo gesla, žetoni, obnovitveni ključ, prava domena 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
 | A1 | Domena v Cloudflare | piše `Active` | PASS, lastnik, 27. 12. 2026 |
-| A2 | Novo brezplačno ime v DuckDNS, samo za ta VM | ime, ki ga ne uporablja nobena druga naprava | |
+| A2 | Novo brezplačno ime v DuckDNS, samo za ta VM | ime, ki ga ne uporablja nobena druga naprava | odpade (B34) |
 | A3 | Nov Telegram bot, samo za ta VM | enega bota lahko posluša samo en strežnik | |
 | A4 | Mapa v skupni rabi (Samba) zunaj VM, vsaj 20 GB prostora | računalnik z njo je med testom prižgan | |
-| A5 | Drugi disk (`/mnt/backup`) in tretji (`/mnt/server-backup`): ext4, zapis v `/etc/fstab` | `findmnt` pokaže oba | PASS, 30. 12. 2026 |
-| A6 | `bash install.sh snapshot` | posnetek je shranjen | |
-| A7 | Checkpoint v Hyper-V z imenom `pred namestitvijo` | vrnitev na čist sistem brez nove namestitve | |
+| A5 | Drugi disk (`/mnt/backup`) in tretji (`/mnt/server-backup`): ext4, zapis v `/etc/fstab` | `findmnt` pokaže oba | PASS, izpis 30. 12. 2026, tudi po ponovnem zagonu |
+| A6 | `bash install.sh snapshot` | posnetek je shranjen | PASS, izpis 30. 12. 2026 (353 paketov, 3069 datotek, 2 odprti vrati) |
+| A7 | Checkpoint v Hyper-V z imenom `pred namestitvijo` | vrnitev na čist sistem brez nove namestitve | PASS, lastnik, 30. 12. 2026 |
 
 ## 1. krog: DuckDNS in Tailscale
 
