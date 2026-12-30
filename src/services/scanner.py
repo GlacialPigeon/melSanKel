@@ -17,6 +17,11 @@ PORT = 445
 PORTS = 'scans from your printer or scanner'
 
 
+def place(host):
+    """The address of the folder, as Windows writes it."""
+    return f'\\\\{host}\\{SHARE}'
+
+
 def build(shared):
     """Creates the App of this service. `shared` carries values that a later service needs."""
     password = c.typed_password()

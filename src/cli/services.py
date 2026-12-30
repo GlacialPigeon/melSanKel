@@ -208,7 +208,8 @@ def list_services(everything=False):
     running=[app for app in apps if app['always'] or app['deployment']=='deployed']
     live=set(base.run(['docker','ps','--format','{{.Names}}'],capture_output=True,text=True).stdout.split())
     states=final_summary.service_states(base.ROOT,running,live)
-    rows=[(states.get(app['slug']) or app['deployment'].upper(),app['name'],(app['url'] or '-').rstrip('/')) for app in apps]
+    places={module.ID:module.place(base.HOST) for module in plugins.load('services') if hasattr(module,'place')}
+    rows=[(states.get(app['slug']) or app['deployment'].upper(),app['name'],(app['url'] or places.get(app['slug']) or '-').rstrip('/')) for app in apps]
     _table(rows,head=('STATE','SERVICE','ADDRESS'))
     if everything:_containers({app['slug']:app['name'] for app in apps})
 

@@ -158,6 +158,7 @@ class Installed(unittest.TestCase):
         self.assertEqual(app['ports'], [f'{catalogue.HOST}:445:445'], 'only on the address of the server')
         self.assertIn('../paperless/consume:/scanner', app['volumes'])
         samba = yaml.safe_load((self.root / 'scanner/samba.json').read_text())
+        self.assertEqual(scanner.place('192.0.2.13'), r'\\192.0.2.13\scanner', 'in `mlsk list` and `mlsk scanner`')
         self.assertEqual((samba['share'][0]['guestok'], samba['share'][0]['validusers']), ('no', 'scanner'))
         password = self.root / 'scanner/password'
         self.assertEqual(password.read_text(), catalogue.read_env(self.root / 'scanner/.env')['SCANNER_PASSWORD'])

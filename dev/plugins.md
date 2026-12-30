@@ -95,6 +95,7 @@ the end (a higher number) unless there is a reason.
 | `CHANGES_ONLY` | true, optional | A big folder: it goes into the backup as changes only (`src/backup_changes.py`) |
 | `START_SECONDS` | number, optional | How long a start may take (default 180) |
 | `STOP_FIRST` | true, optional | The service is stopped while its data is copied or restored |
+| `place(host)` | function, optional | Where to find a service that has no website, for `mlsk list`: the folder for scanners |
 | `PORTS`, `DOCKER_ACCESS` | text, optional | What its open ports in the network are for, and why it can control Docker: for the report about the changes (`src/changes_report.py`). A test asks for them when the service has either |
 
 Still outside the file: the one-time setup of Kuma, ntfy and Beszel (`mlsk internal ...`), the

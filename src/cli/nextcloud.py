@@ -86,7 +86,7 @@ def upgrade():
     history_versions.look_quietly(base.ROOT)
     _status('',f'Nextcloud is upgraded to {major}','success')
 
-@registry.command('nextcloud', docker=True, setup=lambda q: q.add_argument('action',choices=['upgrade']), rows=[('ACCOUNTS AND SERVICES', 344, 'sudo mlsk nextcloud upgrade', 'The next major version of Nextcloud, with a backup first')])
+@registry.command('nextcloud', docker=True, setup=lambda q: q.add_argument('action',choices=['upgrade']), rows=[('ACCOUNTS AND SERVICES', 348, 'sudo mlsk nextcloud upgrade', 'The next major version of Nextcloud, with a backup first')])
 def _run_nextcloud(a):
     base.require_root()
     if not sys.stdin.isatty():base.abort('Run this in an interactive terminal:','sudo mlsk nextcloud upgrade')

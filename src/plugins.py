@@ -146,6 +146,7 @@ INTERFACES: dict[str, dict] = {
             "FROM_OUTSIDE": str,       # it may be opened to the internet; the text is where a person turns on two-factor authentication in it
             "DOCKER_ACCESS": str,      # it can control Docker: "to install updates" (src/changes_report.py)
             "HSTS": bool,              # browsers remember that its address is only for HTTPS; the service itself asks for it
+            "place": callable,         # (address of the server) -> where to find it, when it has no website
             "PORTS": str,              # what its open ports in the network are for: "backups of the computers"
             "MAIL_SENDER": str,        # it sends mail: the setting in its .env that holds the address of the sender
             "SETTINGS": tuple,         # folders with settings; files beside compose.yaml always are, other folders are data

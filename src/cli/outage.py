@@ -72,7 +72,7 @@ def off():
 def _setup(q):
     q.add_argument('action',nargs='?',choices=['setup','off'])
 
-@registry.command('outage-alarm',setup=_setup,docker=True,rows=[('NOTIFICATIONS AND CHECKS',394,SETUP,'An outside service writes to you when the server is off'),
+@registry.command('outage-alarm',setup=_setup,docker=True,rows=[('NOTIFICATIONS AND CHECKS',393,'mlsk outage-alarm','Shows whether the alarm from outside is on'),('NOTIFICATIONS AND CHECKS',394,SETUP,'An outside service writes to you when the server is off'),
                                                                  ('NOTIFICATIONS AND CHECKS',396,OFF,'Turn that alarm off')])
 def _run(a):
     if a.action:return setup() if a.action=='setup' else off()

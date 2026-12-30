@@ -180,7 +180,7 @@ def _port_taken(port):
 
 def scanner_show():
     module=_scanner();env=read_env(base.ROOT/SCANNER/'.env')
-    share=f'\\\\{base.HOST}\\{module.SHARE}'
+    share=module.place(base.HOST)
     columns([('Folder',share),('On server',str(base.ROOT/module.EXTRA_OF/'consume')),('Username',env[module.CREDENTIALS[0]]),('Password','in Vaultwarden, entry "'+module.LABEL+'"')])
     names=module.group_folders(base.ROOT)
     if names:
@@ -233,9 +233,9 @@ def _run_extra(a):
 
 def _setup_scanner(q):q.add_argument('action',nargs='?',choices=['on','off'])
 
-@registry.command('scanner', docker=True, setup=_setup_scanner, rows=[('ACCOUNTS AND SERVICES', 343, 'sudo mlsk scanner on|off', 'A folder in your network where scanners save documents for Paperless')])
+@registry.command('scanner', docker=True, setup=_setup_scanner, rows=[('ACCOUNTS AND SERVICES', 343, 'mlsk scanner', 'Shows the address of the folder for scanners, the user name and where the password is'), ('ACCOUNTS AND SERVICES', 344, 'sudo mlsk scanner on|off', 'A folder in your network where scanners save documents for Paperless')])
 def _run_scanner(a):
-    base.require_root()
+    if a.action:base.require_root()
     if a.action=='on':return _failed(scanner_on)
     if a.action=='off':return _failed(scanner_off)
     if SCANNER not in extras.chosen(setup_config.load()):base.abort('The folder for scanners is off. Turn it on with:','sudo mlsk scanner on')
