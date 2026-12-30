@@ -67,7 +67,7 @@ def add(name=None):
     if base.read_env(base.ROOT/SERVICE/'.env').get('BACKUP_PLACE')!=module.SERVER:
         print('  It backs up the files of the users (C:\\Users) and once a week the whole disk C, so you can bring back Windows too.')
     else:print('  It backs up the files of the users (C:\\Users). The disk of this server has no room for the whole disk C.')
-    print('  More detailed settings, for example other folders, are here and not in the program on the computer:')
+    print('  Advanced settings, such as additional folders, can only be changed on the website, not here or in the program on the computer:')
     web_address(base.app(SERVICE)['url'])
 
 def remove(name=None):
