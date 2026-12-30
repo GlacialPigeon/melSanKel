@@ -96,6 +96,7 @@ Telefon brez WiFi, samo mobilni podatki, brez Tailscale.
 |---|---|---|---|
 | F1 | `sudo mlsk mail on`, `sudo mlsk mail test` | sporočilo pride v pravi nabiralnik, ne med neželeno pošto | |
 | F2 | `sudo mlsk mail devices on`, sporočilo tiskalnika ali kamere, če je na voljo | sporočilo pride | |
+| F3 | Pošta na lastni domeni (predal pri ponudniku, zapisi MX, SPF, DKIM in DMARC v Cloudflare), `sudo mlsk mail on` z njegovim SMTP, `sudo mlsk mail test`, odgovor nazaj v predal | sporočilo pride v pravi nabiralnik, odgovor pride v predal, zapisi melSanKel in pošte so skupaj v Cloudflare | |
 
 ### Obnova
 
@@ -185,6 +186,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 28 | `mlsk access`, izbira storitev: ne pokaže, katere so odprte. Izbira nadomesti celoten seznam, zato izbira samo ene brez opozorila zapre vse druge. Ponuja `Pause installation`, čeprav namestitve ni | najdeno 30. 12. 2026 (lastnik, E6); besedilo spodaj potrjeno 30. 12. 2026. Odprte storitve si mora program zapomniti (zdaj shrani samo ključ predora); v kodi od `e35dd54`, na napravi še ni preizkušeno |
 | 29 | `mlsk access`, `Add Tailscale`: znova vpraša za storitve in žeton Cloudflare, ker zažene vse izbrane načine | najdeno 30. 12. 2026 (lastnik, E7), popravljeno v `e35dd54`: nastavi se samo dodani način |
 | 30 | Med dodajanjem Tailscale pride `Tailscale is not running`, ker je v nastavitvah, še preden je nameščen; nasvet `bash install.sh continue` tam ne pomaga | najdeno 30. 12. 2026 (lastnik), popravljeno v `e35dd54`: v nastavitve pride šele, ko dela. Besedila obvestil lastnik uredi na koncu |
+| 31 | Podjetja domeno že uporabljajo za spletno stran in pošto. Zdaj program zahteva domeno brez obojega: zapis za samo domeno zavrne, če že obstaja, in poddomene Cloudflare v predoru ne pokrije. Mailpit ima `mail.DOMENA`, kar je pogosto ime pravega poštnega strežnika, zato bi v omrežju strežnika vodilo na Mailpit | najdeno v kodi 30. 12. 2026 ob vprašanju lastnika o pošti; odločitev lastnika pred 1.0: domena samo za strežnik ali podpora domene, ki je v rabi |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
