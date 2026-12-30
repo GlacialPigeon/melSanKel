@@ -162,5 +162,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 5 | Pri dodatkih vprašanji za jezik in za mesto kopij ne povesta, za katero storitev gre (Paperless, UrBackup) | zapisano 30. 12. 2026, predlog lastnika; besedilo še ni potrjeno, koda po obnovi |
 | 6 | Povzetek pred namestitvijo ne pokaže, kam gredo kopije računalnikov in kateri jezik ima Paperless | zapisano 30. 12. 2026, besedilo še ni predlagano, koda po obnovi |
 | 7 | Ob nadaljevanju začetnih vprašanj se pri shranjeni domeni ponovijo navodila za vnos, čeprav vprašanja ni več | zapisano 30. 12. 2026, koda po obnovi |
+| 8 | Korak 4: usmerjevalnik je ob shranjevanju rezervacije znova zagnal omrežje. SSH se je prekinil, strežnik je dobil drug naslov. Korak ne opozori na prekinitev, ne pove ukaza za nadaljevanje in po `Yes, continue` ne preveri, ali rezervacija velja | potrjeno z dnevnikom `dhcpcd` 30. 12. 2026; zakaj je bil naslov drug, še ni znano; koda po obnovi |
+| 9 | Ob nadaljevanju z napačnim naslovom program piše samo `Network IP differs from saved configuration.`, brez obeh naslovov in brez navodila (najdeno v kodi) | zapisano 30. 12. 2026, koda po obnovi |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
