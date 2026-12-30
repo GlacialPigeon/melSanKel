@@ -96,7 +96,7 @@ Telefon brez WiFi, samo mobilni podatki, brez Tailscale.
 |---|---|---|---|
 | F1 | `sudo mlsk mail on`, `sudo mlsk mail test` | sporočilo pride v pravi nabiralnik, ne med neželeno pošto | PASS, lastnik, izpis in slika 30. 12. 2026: Gmail z geslom za aplikacije, vsa sporočila v nabiralniku (tudi za štiri osebe) |
 | F2 | `sudo mlsk mail devices on`, sporočilo tiskalnika ali kamere, če je na voljo | sporočilo pride | |
-| F3 | Pošiljanje z domene strežnika prek Cloudflare Email Sending (`smtp.mx.cloudflare.net`, vrata 465, uporabnik `api_token`), `sudo mlsk mail on`, `sudo mlsk mail test` | sporočilo pride v pravi nabiralnik, pošiljatelj je `noreply@` na lastni domeni, zapisi melSanKel in pošte so skupaj v Cloudflare | |
+| F3 | Pošiljanje z domene strežnika prek Cloudflare Email Sending (`smtp.mx.cloudflare.net`, vrata 465, uporabnik `api_token`), `sudo mlsk mail on`, `sudo mlsk mail test` | sporočilo pride v pravi nabiralnik, pošiljatelj je `noreply@` na lastni domeni, zapisi melSanKel in pošte so skupaj v Cloudflare | PASS, izpis in slika 30. 12. 2026: sporočilo je prišlo s pošiljateljem `noreply@` na lastni domeni, žeton sme samo pošiljati; na brezplačnem paketu mora vsak prejemnik svoj naslov potrditi v `Email Routing`, `Destination addresses` |
 
 ### Obnova
 
@@ -190,6 +190,8 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 32 | `mlsk people`: vrstica `The accounts follow with: mlsk people apply` se izgubi, ker se takoj za njo znova izpišeta seznam in meni | najdeno 30. 12. 2026 (lastnik); besedilo spodaj potrjeno 30. 12. 2026; v kodi od `0697ec9`, na napravi še ni preizkušeno |
 | 33 | `mlsk people`: nikjer ne piše, kaj je skupina; seznam nima naslovov stolpcev, zato ni jasno, da je zadnja beseda skupina | najdeno 30. 12. 2026 (lastnik); besedilo spodaj potrjeno 30. 12. 2026; v kodi od `0697ec9`, na napravi še ni preizkušeno |
 | 34 | `mlsk mail on`: `Server:` ne pove, kaj vpisati, če kdo SMTP ne pozna | najdeno 30. 12. 2026 (lastnik), besedilo potrjeno; v kodi od `0697ec9`: najprej izbira Gmail ali drug ponudnik, pri Gmailu samo naslov in geslo za aplikacije; na napravi še ni preizkušeno |
+| 35 | `mlsk people apply`: `Create it in the browser: New organization` ne pove, kje je; v Vaultwarden je pod `Vaults`, v seznamu `FILTERS`, pod `My vault` | najdeno 30. 12. 2026 (lastnik); besedilo predlagano, še ni potrjeno; koda po obnovi |
+| 36 | Pri ponudniku, ki pošilja samo na potrjene naslove (Cloudflare), `mlsk mail on` reče, da gre pošta vsem na seznamu, preizkusi pa samo enega. Vabila drugim bi bila zavrnjena | najdeno 30. 12. 2026 ob F3; rešitev še ni predlagana |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
