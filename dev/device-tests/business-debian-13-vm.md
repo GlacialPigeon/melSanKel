@@ -181,6 +181,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 24 | Gesla storitev imajo 14 znakov, samo črke in številke (približno 83 bitov); lastnik hoče za javno izdajo močnejša, ker so vsa v Vaultwarden | zapisano 30. 12. 2026. Predlagano: 24 znakov, črke, številke in `-`, `_`, `.`, prvi znak je črka; brez znakov, ki pokvarijo `.env`, Compose ali naslove. Izjema `scanner`: 12 črk in številk brez podobnih znakov (`0 O o 1 l I`), ker se vpiše na tiskalnik in velja samo v omrežju. Potrjeno (B35), dolžino za skener je lastnik želel krajšo od predlaganih 16; koda po obnovi |
 | 25 | `mlsk logs IME` v cevi (`mlsk logs vaultwarden \| tail -3`) se nikoli ne konča, ker čaka nove vrstice | najdeno 30. 12. 2026 (izpis); predlog: kadar izpis ne gre na zaslon, naj izpiše, kar je, in konča; koda po obnovi |
 | 26 | Meni `mlsk access` ni razumljiv: `Set up Cloudflare again` je lastnik razumel kot menjavo domene, `Turn off Cloudflare` kot preklic domene. Nikjer ne piše, da se tu odpre ali zapre posamezna storitev in katere so odprte | najdeno 30. 12. 2026 (lastnik, E6); besedilo predlagano spodaj, še ni potrjeno; koda po obnovi |
+| 27 | Pogoji drugih podjetij v kodi (B36): `The free plan is not for business use.` (Tailscale), `make a free account` (healthchecks.io), `A free name such as` (DuckDNS) | lastnik, 30. 12. 2026. Predlog: vrstica pri Tailscale odpade, `make an account`, `A name such as`; še ni potrjeno za zadnji dve; koda po obnovi |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
@@ -237,6 +238,5 @@ ACCESS FROM OUTSIDE
       No service is open on the internet any more. In your network everything works as before.
   [3] Add Tailscale
       Private, for all services. Every device needs the Tailscale app.
-      The free plan is not for business use.
   [4] Change nothing
 ```

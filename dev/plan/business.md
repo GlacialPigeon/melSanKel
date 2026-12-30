@@ -47,6 +47,7 @@ Potrjene 26. 12. 2026:
 | B33 | Nameserver v Tailscale (Split DNS) ostane potreben samo, kadar javni DNS ne vodi na strežnik. Korak 8 pove, da ni potreben, navodila za omrežja, ki skrivajo zasebne naslove, izpiše `mlsk access dns`. Dodano 28. 12. 2026. |
 | B34 | Debian VM začne z lastno domeno in Cloudflare. Krog z DuckDNS in Tailscale na njem odpade, ker ga je v celoti opravil Raspberry Pi. Potrjeno 29. 12. 2026. |
 | B35 | Glavni račun storitev je `mlsk-admin` (kjer je potreben e-naslov, `mlsk-admin@DOMENA`), ne ime uporabnika sistema; uporabnik za SSH in lastnik datotek se ne spremeni. Ustvarjena gesla imajo 24 znakov, skener 12 lahko berljivih. Velja za nove namestitve, obnova ohrani imena in gesla iz kopije. Nadomesti `USER@DOMAIN`. Potrjeno 30. 12. 2026. |
+| B36 | Program ne navaja cen, paketov in pogojev drugih podjetij, ker se spremenijo in bi bile informacije napačne; za to je odgovoren uporabnik. Nadomesti zahtevo, da program pove, za kaj velja brezplačni paket Tailscale. Lastnik, 30. 12. 2026. |
 
 ## 2. Vloge in pravice
 
