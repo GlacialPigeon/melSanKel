@@ -224,11 +224,15 @@ class Installed(unittest.TestCase):
         self.assertIn('sudo mlsk extra add paperless', self.go(command.scanner_on)[0])
         self.render(ON)
         people.save(self.root, {'groups': {'accounting': {}}, 'people': [{'name': 'Ana', 'email': 'ana@example.com', 'roles': ['owner'], 'groups': ['accounting']}]})
+        journal = self.root / command.history.FILES[command.history.CHANGES]
+        journal.parent.mkdir(exist_ok=True)
+        journal.touch()
         text, error = self.go(command.scanner_on)
         self.assertIsNone(error, text)
         share = f'\\\\{catalogue.HOST}\\scanner'
         self.assertIn(f'  ✓ Scanners can save to this server\n\n  ! The password is not in Vaultwarden yet. Save it with:\n\n    mlsk vault sync\n\n  Folder     {share}\n', text)
         self.assertNotIn('vault sync', self.go(command.scanner_on)[0], 'on already: nothing new to save')
+        self.assertNotIn('The password is new', text, 'no scanner has an older one')
         for part in (f'  Folder     {share}\n  On server  {self.root}/paperless/consume\n  Username   scanner\n  Password   in Vaultwarden, entry "Scanner"\n', f'    {share}\\accounting\n',
                      '  What a scanner saves there goes to Paperless and disappears from the folder.\n  It works only in your network.\n'):
             self.assertIn(part, text)
@@ -238,6 +242,8 @@ class Installed(unittest.TestCase):
         self.assertIsNone(self.go(command.scanner_off)[1])
         self.assertEqual((extras.chosen(setup_config.load(self.file)), (self.root / 'scanner').exists()), (['paperless'], False))
         self.assertTrue((self.root / 'paperless/consume/accounting/last.pdf').exists())
+        self.assertTrue(self.go(command.scanner_on)[0].endswith('\n\n  ! The password is new. Change it on every scanner and printer.\n'
+                        f'  If Windows asks for it again and again, remove its old connection there:\n\n    net use {share} /delete\n'))
 
     def test_vaultwarden_gets_the_password_of_a_service_that_starts_from_nothing(self):
         import vault_sync

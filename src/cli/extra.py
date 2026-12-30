@@ -196,10 +196,15 @@ def scanner_on():
         if _port_taken(module.PORT):base.abort('This server shares folders with another program already (Samba), so the folder for scanners cannot be added.')
         _set_up(config,module,{})
         history_versions.look_quietly(base.ROOT,tell=False,only=SCANNER)
+        before=any(item.get('event') in ('scanner.on','scanner.off') for item in history.load(base.ROOT,history.CHANGES))
         history.add('scanner.on')
         _status('','Scanners can save to this server','success')
         base.save_in_vaultwarden()
         blank_line();scanner_show()
+        if before:
+            blank_line();_status('','The password is new. Change it on every scanner and printer.','warning')
+            print('  If Windows asks for it again and again, remove its old connection there:');blank_line()
+            command_block(f'net use \\\\{base.HOST}\\{module.SHARE} /delete')
         return
     _status('','Scanners can save to this server','success');blank_line();scanner_show()
 
