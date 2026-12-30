@@ -411,6 +411,10 @@ Odloženo, vprašanje lastnika 30. 12. 2026: **pošta brez gesla za aplikacije**
 
 Odločeno 30. 12. 2026: **koledar, roki in naloge** pokrije Nextcloud z dodatki Calendar, Contacts in Deck (najdba 54). Baserow, NocoDB, Plane in TryPost ne pridejo v izbor; kdor jih želi, jih doda s čarovnikom za aplikacije. **Odloženo:** morda še ena izbrana storitev, ki dobro pokrije dovolj panog, ne samo napol. Izbere se, ko bo vse drugo urejeno in preizkušeno.
 
+Za narediti, ideja lastnika 30. 12. 2026: **`mlsk` na enem listu** (cheat sheet) z najpomembnejšimi ukazi, za tisk.
+
+Za narediti, ideja lastnika 30. 12. 2026: **obrazec PDF za obnovitvene podatke**, kot list za obnovitveno frazo pri denarnicah. Natisne se prazen in izpolni na roko: obnovitveni ključ v oštevilčenih skupinah znakov, glavno geslo za Vaultwarden in kar je še potrebno za obnovo. Program vanj nikoli ne zapiše ključa, ker bi ostal v datoteki in v tiskalniku. Tudi na zaslonu se ključ pokaže v enakih skupinah, vnos pa sprejme presledke in nove vrstice.
+
 ## 9a. Več strežnikov (ločen projekt, odloženo)
 
 Upravljalnik strežnikov ne bo del te kode (B28). Spodnji predlog je samo izhodišče zanj. V melSanKel ostane pravilo: nova koda ne sme predpostavljati, da je na svetu en sam strežnik ali da ima podjetje samo enega.
