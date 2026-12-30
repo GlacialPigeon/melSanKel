@@ -76,6 +76,9 @@ class Vault:
     def organizations(self):
         return self.found
 
+    def keep_server_logins(self):
+        return 0
+
     def use(self, organization):
         self.log.append(('use', organization['id']))
 
@@ -86,7 +89,7 @@ class Vault:
         found = self.member(*known, person['email'])
         new = not found
         if new:
-            found = self.people[person['email']] = {'id': 'm-' + person['id'], 'email': person['email'], 'status': 0}
+            found = self.people[person['email']] = {'id': 'm-' + person['id'], 'userId': 'u-' + person['id'], 'email': person['email'], 'status': 0}
         found['spec'] = spec
         return 'invited' if new else 'member', found['id']
 
@@ -112,6 +115,35 @@ class Vault:
         self.log.append(('forget', person['id']))
 
 
+class Page:
+    """The admin page: the accounts, in memory."""
+    def __init__(self):
+        self.log, self.broken, self.accounts = [], False, {'u-p-1': 'ana@example.com', 'u-p-2': 'bor@example.com'}
+
+    @contextlib.contextmanager
+    def opened(self, server):
+        self.log.append('on')
+        try:
+            yield self
+        finally:
+            self.log.append('off')
+
+    def account(self, *who):
+        return next(({'id': key, 'email': email} for name in who for key, email in self.accounts.items() if name in (key, email)), None)
+
+    def lock(self, account):
+        if self.broken:
+            raise RuntimeError('no answer')
+        self.log.append('lock ' + account['id'])
+
+    def unlock(self, account):
+        self.log.append('unlock ' + account['id'])
+
+    def delete(self, account):
+        self.log.append('delete ' + account['id'])
+        del self.accounts[account['id']]
+
+
 class Case(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -120,6 +152,7 @@ class Case(unittest.TestCase):
         (self.root / '_lab').mkdir()
         (self.root / '_lab/apps.json').write_text(json.dumps([{'slug': name, 'name': name, 'url': f'https://{name}.example.com'} for name in ('nextcloud', 'paperless', 'vaultwarden', 'mailpit')]))
         self.cloud, self.documents, self.vault = Service('nextcloud', 'Nextcloud'), Service('paperless', 'Paperless'), Vault()
+        self.page = Page()
         people.save(self.root, BOTH)
 
         @contextlib.contextmanager
@@ -129,7 +162,7 @@ class Case(unittest.TestCase):
                      patch.object(accounts, 'with_accounts', lambda installed: [self.cloud, self.documents]), patch.object(command.services, 'is_running', lambda slug: True),
                      patch.object(vault_sync, 'opened', opened), patch.object(vault_people, 'Vault', lambda env, server: self.vault), patch.object(command.os, 'geteuid', lambda: 1000),
                      patch.object(people_command, '_refresh_mail', lambda: None), patch.object(people_command, '_refresh_services', lambda: None),
-                     patch.object(command.mail_relay, 'saved', lambda root: {'sender': 'office@example.com'})):
+                     patch.object(command.vault_commands, 'admin_page', self.page.opened), patch.object(command.mail_relay, 'saved', lambda root: {'sender': 'office@example.com'})):
             item.start()
             self.addCleanup(item.stop)
 
@@ -256,7 +289,9 @@ class Leaving(Case):
     def test_remove_and_give_away(self):
         self.vault.people['bor@example.com']['status'] = 2
         text = self.run_it('remove', '1', name='bor žagar')
-        self.assertIn('  Bor Žagar loses access to Nextcloud, Paperless and the shared passwords.\n  The files and documents stay.\n\n  [1] Remove access\n  [2] Cancel\n', text)
+        self.assertIn('Bor Žagar loses access to Nextcloud, Paperless and Vaultwarden, also to the personal vault.', ' '.join(text.split()))
+        self.assertIn('  Nothing is deleted yet. To delete everything later: mlsk people delete\n\n  [1] Remove access\n  [2] Cancel\n', text)
+        self.assertEqual(self.page.log, ['on', 'lock u-p-2', 'off'])
         self.assertIn('  ✓ Bor Žagar has no access any more\n\n  Bor knew these shared passwords, change them:\n\n    Bank\n    Supplier portal\n', text)
         self.assertEqual([person['name'] for person in people.load(self.root)['people']], ['Ana Example'])
         self.assertNotIn('bor@example.com', self.vault.people)
@@ -265,6 +300,8 @@ class Leaving(Case):
         self.assertIn('  What happens to the files and documents of Bor Žagar?\n\n  [1] Give them to another person\n  [2] Delete them\n  [3] Cancel\n', text)
         self.assertEqual(self.documents.log[-1], ('delete', 'bor.zagar', 'ana.example'))
         self.assertIn(('forget', 'p-2'), self.vault.log)
+        self.assertIn('The personal vault of Bor Žagar is deleted too. Nobody can open it, and it cannot be brought back.', ' '.join(text.split()))
+        self.assertEqual(self.page.log[3:], ['on', 'delete u-p-2', 'off'])
         self.assertTrue(accounts.load(self.root)['p-2']['deleted'], 'what he had is still known, an old backup holds it')
         self.assertIn('There is nobody.', self.run_it('delete', name='Bor Žagar', stops=True))
 
@@ -325,6 +362,21 @@ class Leaving(Case):
         self.run_it('apply', '1')
         self.assertTrue(self.cloud.users['bor.zagar']['active'])
         self.assertNotIn('closed', accounts.load(self.root)['p-2'])
+        self.assertEqual(self.page.log[3:], ['on', 'unlock u-p-2', 'off'])
+
+    def test_a_vault_that_stays_open_is_said_and_tried_again(self):
+        self.page.broken = True
+        text = self.run_it('remove', '1', name='Bor Žagar', stops=True)
+        self.assertIn('Bor Žagar, Vaultwarden: no answer', text)
+        self.assertNotIn('has no access any more', text)
+        self.page.broken = False
+        self.assertIn('✓ Bor Žagar has no access any more', self.run_it('apply', '1'))
+        self.assertEqual(self.page.log[-2:], ['lock u-p-2', 'off'])
+
+    def test_the_account_that_is_signed_in_is_never_locked(self):
+        self.vault.people['bor@example.com']['userId'] = 'u-p-1'
+        self.assertIn('This is the account you are signed in with', self.run_it('remove', '1', name='Bor Žagar', stops=True))
+        self.assertNotIn('lock u-p-1', self.page.log)
 
     def test_somebody_who_is_added_anew_is_the_same_person(self):
         self.run_it('remove', '1', name='Bor Žagar')
@@ -496,6 +548,22 @@ class Organization(unittest.TestCase):
         self.users.append({'id': 'm', 'email': 'ana@example.com', 'type': 0, 'status': 2, 'collections': []})
         self.assertEqual(self.vault.give(ANA, {'owner': True, 'it': False, 'groups': {}}), ('member', 'm'))
         self.assertEqual({item[0] for item in self.sent}, {'GET'})
+
+    def test_the_logins_of_the_server_move_and_nothing_else_does(self):
+        ours, calls = {'folderId': 'f', 'notes': vault_sync.REPOSITORY}, []
+        items = [{'id': 'pihole', **ours}, {'id': 'moved', **ours, 'organizationId': 'o'}, {'id': 'own', 'folderId': 'f', 'notes': None}, {'id': 'elsewhere', 'notes': vault_sync.REPOSITORY}]
+        before = vault_people.cli
+
+        def cli(args, env, input_text=None, ok=True):
+            if args[0] == 'move':
+                calls.append((args, json.loads(input_text)))
+            answer = {('list', 'folders'): [{'id': 'f', 'name': 'melSanKel'}], ('list', 'items'): items}.get(tuple(args))
+            return before(args, env, input_text) if answer is None else SimpleNamespace(stdout=json.dumps(answer), returncode=0)
+        with patch.object(vault_people, 'cli', cli):
+            self.assertEqual(self.vault.keep_server_logins(), 1)
+        self.assertEqual(calls, [(['move', 'pihole', 'o'], ['new1'])])
+        self.assertEqual(self.made[0][1]['externalId'], 'melsankel-server')
+        self.assertNotIn('new1', [item['id'] for item in self.vault.wanted(BOR, {'owner': False, 'it': True, 'groups': {}})])
 
     def test_passwords_that_somebody_knew(self):
         self.vault.collection('person-p-2', 'Bor')

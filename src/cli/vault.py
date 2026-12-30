@@ -188,6 +188,20 @@ def vault_admin_enable(minutes_text=None):
     print('  To turn the page off now:')
     blank_line();_commands('mlsk vault admin disable')
 
+@contextlib.contextmanager
+def admin_page(server):
+    """The admin page for one task of melSanKel, with a token that nobody sees; it is off again right after it. When that part is lost,
+    the periodic check turns it off."""
+    token=vault_admin.new_token();hashed=_vault_hash(token)
+    vault_admin.write_window(base.ROOT,2*READY_MINUTES,window=vault_admin.ADMIN_WINDOW)
+    try:
+        _vault_apply({'ADMIN_TOKEN':hashed});_vault_ready()
+        yield vault_admin.Page(server,token)
+    finally:
+        _vault_apply({'ADMIN_TOKEN':''})
+        vault_admin.clear_window(base.ROOT,vault_admin.ADMIN_WINDOW)
+        _vault_ready()
+
 def vault_admin_disable():
     if not services.is_running('vaultwarden'):base.abort('Start Vaultwarden first:','mlsk start vaultwarden')
     was_on=bool(read_env(base.ROOT/'vaultwarden/.env').get('ADMIN_TOKEN'))

@@ -11,12 +11,16 @@ holds the end time. It ends like the registration: by a timer of its own, or by 
 The registration window is a number of minutes. `_lab/vault-signups.json` keeps the end time, a one-time timer
 closes the window at that time, and the periodic check closes it when the timer was lost (a restart of the server)."""
 from __future__ import annotations
+import http.cookiejar
 import json
 import os
 import re
 import secrets
 import select
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 WINDOW = '_lab/vault-signups.json'
@@ -138,3 +142,39 @@ def expired(root, now=None, window=WINDOW):
     """True when a window was opened and its time is over."""
     until = read_window(root, window)
     return until is not None and (time.time() if now is None else now) >= until
+
+
+class Page:
+    """The admin page of a running Vaultwarden, signed in. Only there can the account of somebody else be locked or deleted (B39)."""
+
+    def __init__(self, server, token, opener=None):
+        import certificates
+        self.server = server + '/admin'
+        self.opener = opener or urllib.request.build_opener(urllib.request.HTTPSHandler(context=certificates.context()),
+                                                            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())).open
+        self._call('', urllib.parse.urlencode({'token': token}).encode(), 'application/x-www-form-urlencoded')
+
+    def _call(self, path, data=None, kind='application/json'):
+        request = urllib.request.Request(self.server + path, data=data, headers={'Content-Type': kind, 'Accept': 'application/json'} if data is not None else {})
+        try:
+            with self.opener(request, timeout=60) as answer:
+                return answer.read()
+        except urllib.error.HTTPError as error:
+            raise VaultError(f'Vaultwarden did not accept it: HTTP {error.code}') from None
+        except OSError:
+            raise VaultError('Vaultwarden does not answer') from None
+
+    def account(self, *who):
+        """{'id', 'email'} of the account with one of these ids or addresses, the first that is found, or None."""
+        users = json.loads(self._call('/users'))
+        return next((user for name in who if name for user in users if name.casefold() in (user['id'].casefold(), user['email'].casefold())), None)
+
+    def lock(self, account):
+        """All devices are signed out and nobody can sign in. What is in the vault stays."""
+        self._call(f"/users/{account['id']}/disable", b'{}')
+
+    def unlock(self, account):
+        self._call(f"/users/{account['id']}/enable", b'{}')
+
+    def delete(self, account):
+        self._call(f"/users/{account['id']}/delete", b'{}')

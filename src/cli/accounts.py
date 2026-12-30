@@ -12,6 +12,7 @@ import vault_people
 import vault_sync
 import cli.base as base
 import cli.services as services
+import cli.vault as vault_commands
 
 VAULT=accounts.VAULT
 PROBLEMS=(OSError,RuntimeError,ValueError,KeyError,subprocess.SubprocessError)
@@ -94,6 +95,16 @@ def apply():
     problems=0;invited=[]
     with _opened() as (env,server):
         vault=vault_people.Vault(env,server);_organization(vault);_prepare(modules)
+        with base.no_line('Moving the logins of the server'):moved=vault.keep_server_logins()
+        if moved:_status('','The logins of the server are in the collection Server, only owners see it','success')
+        locked=[key for key in plan.missing if state.get(key,{}).get('services',{}).get(VAULT,{}).get('locked')]
+        if locked:  # somebody comes back
+            with base.no_line('Opening the vault again'),vault_commands.admin_page(server) as page:
+                for key in locked:
+                    found=page.account(*_vault_account(state[key]))
+                    if found:page.unlock(found)
+                    del state[key]['services'][VAULT]['locked']
+            accounts.save(base.ROOT,state)
         for key in dict.fromkeys([*plan.missing,*plan.changes]):
             person=listed[key];failed=_one(vault,modules,data,state,person,[*plan.missing.get(key,[]),*plan.changes.get(key,[])],existing,invited)
             wrong=[service for service,_ in failed]
@@ -103,9 +114,8 @@ def apply():
                 problems+=1
                 for service,reason in failed:_status('',f'{person["name"]}, {_label(service)}: {reason}','error')
             else:_status('',f'The accounts of {person["name"]} are ready','success')
-        for key in plan.leaving:
-            _not_own(vault,state[key])
-            problems+=bool(_close(vault,modules,state,{'id':key,**state[key]}))
+        for key in plan.leaving:_not_own(vault,state[key])
+        if plan.leaving:problems+=_close(vault,modules,state,[{'id':key,**state[key]} for key in plan.leaving])
     if invited:
         blank_line()
         if mail_relay.saved(base.ROOT).get('sender'):
@@ -143,8 +153,32 @@ def _one(vault,modules,data,state,person,wanted,existing,invited):
         except PROBLEMS as error:failed.append((VAULT,_reason(error)))
     return failed
 
-def _close(vault,modules,state,person):
-    """No access from here on. The files and documents stay. Returns what did not work."""
+def _vault_account(entry):
+    """How the account of a person in Vaultwarden is found. The id first: the person can change the address."""
+    made=entry.get('services',{}).get(VAULT,{})
+    return [name for name in (made.get('account'),made.get('user'),entry.get('email')) if name]
+
+def _close(vault,modules,state,leaving):
+    """No access from here on, also not to the own vault. The files, the documents and the vault stay. Returns for how many it did not work.
+    The accounts in Vaultwarden come last and together: for them it starts twice."""
+    done=[(person,*_close_one(vault,modules,state,person)) for person in leaving]
+    vaults=[(person,failed) for person,failed,_ in done if VAULT in state[person['id']]['services'] and not any(service==VAULT for service,_ in failed)]
+    if vaults:
+        try:
+            with base.no_line('Locking the personal vault'),vault_commands.admin_page(vault.server) as page:
+                for person,failed in vaults:
+                    found=page.account(*_vault_account(state[person['id']]))
+                    if found and found['email'].casefold()==vault.email.casefold():failed.append((VAULT,'This is the account you are signed in with'));continue
+                    if found:page.lock(found)
+                    state[person['id']]['services'][VAULT]['locked']=True
+        except PROBLEMS as error:
+            for person,failed in vaults:
+                if not state[person['id']]['services'][VAULT].get('locked'):failed.append((VAULT,_reason(error)))
+        accounts.save(base.ROOT,state)
+    return sum(_closed(state,person,failed,known) for person,failed,known in done)
+
+def _close_one(vault,modules,state,person):
+    """Returns ([(service, reason)] that did not work, the shared passwords that the person knew)."""
     failed=[];made=state[person['id']]['services']
     for module in modules:
         user=made.get(module.ID,{}).get('user')
@@ -159,19 +193,24 @@ def _close(vault,modules,state,person):
             member=vault.member(*accounts.membership(state[person['id']])) if VAULT in made else None
             if member:
                 if member['status']==vault_people.CONFIRMED:known=vault.known_passwords(person,member)
+                if member.get('userId'):made[VAULT]['account']=member['userId'];accounts.save(base.ROOT,state)
                 vault.remove(member)
     except PROBLEMS as error:failed.append((VAULT,_reason(error)))
+    return failed,known
+
+def _closed(state,person,failed,known):
+    """Says how it went. True when the person still has access somewhere."""
     for service,reason in failed:_status('',f'{person["name"]}, {_label(service)}: {reason}','error')
     if failed:
         _note('account.not_closed',person,[service for service,_ in failed],ok=False)
-        _status('',f'{person["name"]} still has access there. Try it again with: mlsk people apply','warning');return failed
+        _status('',f'{person["name"]} still has access there. Try it again with: mlsk people apply','warning');return True
     state[person['id']]['closed']=accounts.now();accounts.save(base.ROOT,state)
-    _note('account.closed',person,list(made))
+    _note('account.closed',person,list(state[person['id']]['services']))
     _status('',f'{person["name"]} has no access any more','success')
     if known:
         blank_line();print(f'  {_first(person["name"])} knew these shared passwords, change them:');blank_line()
         for name in known:print('    '+name)
-    return []
+    return False
 
 def _not_own(vault,person):
     member=vault.member(*accounts.membership(person))
@@ -205,16 +244,16 @@ def remove(name=None):
     if not has_accounts(person):
         people.save(base.ROOT,left);_status('',person['name']+' is no longer on the list','success');return
     modules=_modules();made=state[person['id']]['services']
-    places=[module.LABEL for module in modules if module.ID in made]+(['the shared passwords'] if VAULT in made else [])
-    print(f"  {person['name']} loses access to {', '.join(places[:-1])+' and '+places[-1] if len(places)>1 else places[0]}.")
-    print('  The files and documents stay.')
+    places=[module.LABEL for module in modules if module.ID in made]+(['Vaultwarden'] if VAULT in made else [])
+    print(f"  {person['name']} loses access to {', '.join(places[:-1])+' and '+places[-1] if len(places)>1 else places[0]}{', also to the personal vault' if VAULT in made else ''}.")
+    print('  Nothing is deleted yet. To delete everything later: mlsk people delete')
     if _choose('Remove access','Cancel')==2:
         print('  Nothing was changed.');return
     with _opened() as (env,server):
         vault=vault_people.Vault(env,server);_organization(vault);_not_own(vault,state[person['id']])
         # Off the list first: when something fails now, `mlsk people apply` still knows that the person has to go.
         people.save(base.ROOT,left)
-        failed=_close(vault,modules,state,person)
+        failed=_close(vault,modules,state,[person])
     if failed:raise SystemExit(1)
 
 def delete(name=None):
@@ -226,6 +265,8 @@ def delete(name=None):
     person=_find(closed,name,'Whose data?')
     if not person:return
     modules=[module for module in _modules() if module.ID in person['services']]
+    if VAULT in person['services']:
+        print(f"  The personal vault of {person['name']} is deleted too. Nobody can open it, and it cannot be brought back.");blank_line()
     print(f"  What happens to the files and documents of {person['name']}?")
     answer=_choose('Give them to another person','Delete them','Cancel')
     if answer==3:
@@ -248,6 +289,11 @@ def delete(name=None):
     with _opened() as (env,server):
         vault=vault_people.Vault(env,server);_organization(vault)
         with base.no_line('Vaultwarden'):vault.forget(person)
+        if VAULT in person['services']:
+            with base.no_line('Deleting the personal vault'),vault_commands.admin_page(server) as page:
+                found=page.account(*_vault_account(person))
+                if found and found['email'].casefold()==vault.email.casefold():base.abort('This is the account you are signed in with. It was not deleted.')
+                if found:page.delete(found)
     if VAULT in state[person['id']]['services']:accounts.forget(state,person['id'],VAULT)
     state[person['id']]['deleted']=accounts.now();accounts.save(base.ROOT,state)
     if to:_note('files.given',person,to=to['name'],to_id=to['id'])

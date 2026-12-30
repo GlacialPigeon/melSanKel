@@ -116,8 +116,21 @@ def request(service, path, user, password, method='GET', data=None, kind=''):
         return error.code, error.read()
 
 
+APPS = [app for app in json.loads((STACKS / '_lab/apps.json').read_text()) if app['slug'] in ('nextcloud', 'paperless')]
+
+
+def save_logins():
+    screen = io.StringIO()
+    with patch.object(vault_sync, 'ask', asked), contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):
+        vault_sync.sync(STACKS, APPS, catalogue.read_env)
+    print('INFO  logins of the server:', ' '.join(screen.getvalue().split()), flush=True)
+    return screen.getvalue()
+
+
+assert 'in the folder melSanKel' in save_logins()
 text = mlsk('apply', '1')
-assert text.count('are ready') == 4
+assert text.count('are ready') == 4 and 'only owners see it' in text
+assert 'in Vaultwarden already' in save_logins(), 'no second entry after the move'
 assert 'Everybody on the list has their accounts' in mlsk('apply')
 passwords = {}
 
@@ -133,6 +146,9 @@ with opened() as environment:
     bw('sync')
     groups = {item['externalId']: item['id'] for item in json.loads(bw('list', 'org-collections', '--organizationid', organization)) if item['externalId']}
     print('INFO  collections:', sorted(groups))
+    kept = json.loads(bw('list', 'items', '--collectionid', groups['melsankel-server']))
+    print('INFO  collection Server:', sorted(item['name'] for item in kept))
+    assert len(kept) == len(APPS) and all(item['login']['password'] for item in kept)
     for person in ('ana', 'bor', 'cene', 'dan'):
         for item in json.loads(bw('list', 'items', '--collectionid', groups['melsankel-person-p-' + person])):
             passwords[item['login']['username'], item['name'].lower()] = item['login']['password']
@@ -225,11 +241,34 @@ assert 'change them:\n\n    Bank\n' in text
 closed = {'nextcloud': files('bor.example', 'own.txt'), 'nextcloud write': files('bor.example', 'late.txt', 'PUT', b'x'), 'paperless': request('paperless', '/api/documents/', 'bor.example', passwords['bor.example', 'paperless'])}
 print('INFO  after the removal:', {name: (status, answer[:120]) for name, (status, answer) in closed.items()}, flush=True)
 assert all(status in (401, 403, 503) for status, _ in closed.values())
-bor.bw('sync')
-assert json.loads(bor.bw('list', 'items')) == []
-print('OK    Bor has no access anywhere', flush=True)
+bor.bw('logout', ok=False)
+bor.session = None
+
+
+def signs_in(person):
+    try:
+        person.sign_in()
+        return True
+    except RuntimeError as error:
+        print('INFO  the sign-in is refused:', str(error)[-200:])
+        return False
+
+
+assert not signs_in(bor)
+assert not catalogue.read_env(env).get('ADMIN_TOKEN'), 'the admin page is off again'
+print('OK    Bor has no access anywhere, also not to his own vault', flush=True)
+# He comes back, and leaves once more.
+gone = people.load(STACKS)
+people.save(STACKS, {**gone, 'people': [*gone['people'], {'id': 'p-bor', 'name': 'Bor Example', 'email': bor.email, 'roles': ['user'], 'groups': []}]})
+mlsk('apply', '1')
+assert signs_in(bor)
+print('OK    Bor can come back to the same vault', flush=True)
+mlsk('remove', '1', name='Bor Example')
 # Cene has never signed in to Nextcloud, neither has Dan.
 mlsk('delete', '1', '2', name='Bor Example')
+left = sh('sudo', '/usr/bin/python3', '-c', "import sqlite3; print(sqlite3.connect('/opt/stacks/vaultwarden/data/db.sqlite3').execute('select count(*) from users where email = ?', ('bor@example.com',)).fetchone()[0])")
+assert left.strip() == '0', left
+print('OK    the vault of Bor is deleted', flush=True)
 
 
 def names(user, folder=''):

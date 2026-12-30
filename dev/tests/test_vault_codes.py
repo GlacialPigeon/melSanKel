@@ -16,12 +16,12 @@ TEMPLATE = {'uris': [], 'username': 'jdoe', 'password': 'myp@ssword123', 'totp':
 
 
 class Codes(unittest.TestCase):
-    def save(self, items):
+    def save(self, items, collections=()):
         """Runs `_save` for What's Up Docker. Returns the new and the changed entries."""
         made, edited = [], []
 
         def cli(arguments, _env, **_options):
-            answer = {('list', 'folders'): [{'id': 'f', 'name': 'melSanKel'}], ('list', 'items'): items,
+            answer = {('list', 'folders'): [{'id': 'f', 'name': 'melSanKel'}], ('list', 'items'): items, ('list', 'collections'): list(collections),
                       ('get', 'template', 'item'): {}, ('get', 'template', 'item.login'): dict(TEMPLATE)}.get(tuple(arguments), {})
             return types.SimpleNamespace(stdout=json.dumps(answer))
         with tempfile.TemporaryDirectory() as folder, patch.object(vault_sync, 'cli', cli), \
@@ -35,6 +35,13 @@ class Codes(unittest.TestCase):
     def test_a_new_login_has_no_code(self):
         made, _ = self.save([])
         self.assertEqual((made[0]['login']['username'], made[0]['login']['totp']), ('mlsk-admin', None))
+
+    def test_in_the_collection_of_the_owners(self):
+        there = [{'id': 'c', 'organizationId': 'o', 'externalId': 'melsankel-server'}]
+        made, _ = self.save([], there)
+        self.assertEqual((made[0]['organizationId'], made[0]['collectionIds']), ('o', ['c']))
+        item = {'id': 'i', 'name': "What's Up Docker", 'folderId': None, 'collectionIds': ['c'], 'notes': vault_sync.REPOSITORY, 'login': {'username': 'x', 'password': 'y', 'totp': None}}
+        self.assertEqual(self.save([item], there), ([], []), 'no second entry')
 
     def test_the_example_goes_and_a_real_code_stays(self):
         for code, edits in ((vault_sync.SAMPLE_CODE, 1), ('REALCODEREALCODE', 0), (None, 0)):

@@ -11,12 +11,11 @@ import urllib.request
 from pathlib import Path
 
 import certificates
-from vault_sync import cli
+from vault_sync import FOLDER, PREFIX, REPOSITORY, cli
 
 OWNER, MEMBER = 0, 2
 INVITED, ACCEPTED, CONFIRMED = 0, 1, 2
-PREFIX = 'melsankel-'  # in the external ID of our collections; everything else in the organization is left alone
-COMPANY, IT = 'company', 'it'
+COMPANY, IT, SERVER = 'company', 'it', 'server'
 RIGHTS = {'view': {'readOnly': True, 'hidePasswords': False, 'manage': False}, 'edit': {'readOnly': False, 'hidePasswords': False, 'manage': False},
           'manage': {'readOnly': False, 'hidePasswords': False, 'manage': True}}
 
@@ -92,6 +91,18 @@ class Vault:
             found.append((self.collection(IT, 'IT'), 'edit'))
         found += [(self.collection('group-' + group, group), level) for group, level in spec['groups'].items()]
         return [{'id': identifier, **RIGHTS[level]} for identifier, level in found]
+
+    def keep_server_logins(self) -> int:
+        """The logins of the server go from the own vault of the owner to a collection that only owners see (B38). Returns how many went."""
+        folder = next((item['id'] for item in json.loads(cli(['list', 'folders'], self.env).stdout) if item.get('name') == FOLDER), None)
+        mine = [item for item in json.loads(cli(['list', 'items'], self.env).stdout)
+                if folder and item.get('folderId') == folder and not item.get('organizationId') and REPOSITORY in (item.get('notes') or '')]
+        if mine:
+            where = cli(['encode'], self.env, input_text=json.dumps([self.collection(SERVER, 'Server')])).stdout.strip()
+            for item in mine:
+                cli(['move', item['id'], self.organization], self.env, input_text=where + '\n')
+            cli(['sync'], self.env)
+        return len(mine)
 
     def items(self, collection) -> list[dict]:
         return json.loads(cli(['list', 'items', '--collectionid', collection], self.env).stdout)

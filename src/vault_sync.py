@@ -25,6 +25,8 @@ import plugins
 from setup_config import load as load_setup
 
 SERVICES = {m.ID: m for m in plugins.load('services')}
+FOLDER, REPOSITORY = 'melSanKel', 'https://github.com/GlacialPigeon/melSanKel'
+PREFIX = 'melsankel-'  # in the external ID of our collections; everything else in the organization is left alone
 CHANGED = {name for m in SERVICES.values() for name in getattr(m, 'CHANGED_LOGINS', ())}  # melSanKel makes new passwords for these
 
 def cli(args, env, input_text=None, ok=True):
@@ -173,24 +175,30 @@ def opened(*reason):
 def sync(root, apps, read_env):
     with opened('melSanKel needs your Vaultwarden account to save the logins of the core services there.') as (env,_):
         with Progress('Saving the logins') as progress:
-            saved,changed=_save(root,apps,read_env,env,progress)
+            saved,changed=_save(root,apps,read_env,env,progress);shared=_server_collection(env)
             progress.clear()
         if saved:
-            status('','Saved in Vaultwarden, in the folder melSanKel:','success')
+            status('',f"Saved in Vaultwarden, in the {'collection Server' if shared else 'folder '+FOLDER}:",'success')
             print('    '+', '.join(saved))
         if changed:status('','Changed in Vaultwarden: '+', '.join(changed),'success')
         if not saved and not changed:
             status('','The logins of all services are in Vaultwarden already','success')
+
+def _server_collection(env):
+    """The collection that has the logins of the server since `mlsk people apply` (vault_people.keep_server_logins), or None."""
+    found=json.loads(cli(['list','collections'],env).stdout or '[]')
+    return next((item for item in found if item.get('externalId')==PREFIX+'server'),None)
 
 def _save(root, apps, read_env, env, progress):
     """Every login that is not in the folder melSanKel yet becomes an entry there. Returns the names of the new entries and of those
     with a new password. A password is changed only when melSanKel made a new one (CHANGED_LOGINS, new_password), so what a person changed stays."""
     cli(['sync'],env)
     folders=json.loads(cli(['list','folders'],env).stdout)
-    folder=next((f for f in folders if f.get('name')=='melSanKel'),None)
-    if not folder:folder=create('folder',{'name':'melSanKel'},env)
+    folder=next((f for f in folders if f.get('name')==FOLDER),None)
+    if not folder:folder=create('folder',{'name':FOLDER},env)
     existing=json.loads(cli(['list','items'],env).stdout)
-    byname={x.get('name'):x for x in existing if x.get('folderId')==folder['id']}
+    shared=_server_collection(env)
+    byname={x.get('name'):x for x in existing if x.get('folderId')==folder['id'] or shared and shared['id'] in (x.get('collectionIds') or [])}
     saved,changed=[],[]
     for a in apps:
         slug=a['slug']
@@ -204,8 +212,7 @@ def _save(root, apps, read_env, env, progress):
                 updated=dict(old_item)
                 updated['name']=name
                 notes=updated.get('notes') or ''
-                repo='https://github.com/GlacialPigeon/melSanKel'
-                if repo not in notes:updated['notes']=notes.rstrip()+('\n' if notes.strip() else '')+repo
+                if REPOSITORY not in notes:updated['notes']=notes.rstrip()+('\n' if notes.strip() else '')+REPOSITORY
                 if (made or name in CHANGED) and (old_item.get('login') or {}).get('password')!=creds[1]:
                     updated['login']={**(old_item.get('login') or {}),'password':creds[1]};changed.append(name)
                 if (updated.get('login') or {}).get('totp')==SAMPLE_CODE:updated['login']={**updated['login'],'totp':None}
@@ -217,7 +224,8 @@ def _save(root, apps, read_env, env, progress):
             item=json.loads(cli(['get','template','item'],env).stdout)
             login_template=json.loads(cli(['get','template','item.login'],env).stdout)
             login_template.update({'username':user,'password':password,'totp':None,'uris':[{'uri':a['url'],'match':1}] if a['url'] else []})
-            item.update({'name':name,'type':1,'folderId':folder['id'],'login':login_template,'notes':'Created automatically by melSanKel. The password is also stored in the .env file of the service.\nhttps://github.com/GlacialPigeon/melSanKel'})
+            item.update({'name':name,'type':1,'folderId':folder['id'],'login':login_template,'notes':'Created automatically by melSanKel. The password is also stored in the .env file of the service.\n'+REPOSITORY})
+            if shared:item.update({'organizationId':shared['organizationId'],'collectionIds':[shared['id']]})
             create('item',item,env)
             saved.append(name)
         mark.unlink(missing_ok=True)
