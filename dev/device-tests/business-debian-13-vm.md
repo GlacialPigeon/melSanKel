@@ -135,7 +135,7 @@ Dve poskusni osebi s pravima e-naslovoma, ena skupina.
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
 | J1 | Izbris datoteke v Nextcloudu, nato obnova samo Nextclouda s `sudo mlsk backup restore` | datoteka je spet tam, druge storitve so ostale enake | PASS, izpis lastnika, 30. 12. 2026: samo Nextcloud iz kopije 22.54, izbrisani PDF je nazaj; ali so druge storitve enake, še ni posebej potrjeno |
-| J2 | `sudo mlsk backup undo` | Nextcloud je tak kot pred obnovo | |
+| J2 | `sudo mlsk backup undo` | Nextcloud je tak kot pred obnovo | PASS, izpis lastnika, 30. 12. 2026: izbrisani PDF po `undo` spet manjka, Nextcloud teče |
 | J3 | Tretji disk odklopljen (`sudo umount /mnt/server-backup`), nato `sudo mlsk backup now` | javi, da disk ni priklopljen (`Backup incomplete`), kopija je na Sambi, na sistemskem disku ne ostane nič; po `sudo mount /mnt/server-backup` je naslednja kopija spet na obeh | |
 | J4 | `mlsk people history` in `mlsk history` | vse od zgoraj je zapisano, z imenom tistega, ki je to naredil | |
 | J5 | `mlsk handover` | stran je razumljiva nekomu, ki strežnika ne pozna | |
