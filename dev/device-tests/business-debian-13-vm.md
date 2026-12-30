@@ -117,8 +117,8 @@ Dve poskusni osebi s pravima e-naslovoma, ena skupina.
 |---|---|---|---|
 | H1 | `mlsk people` | osebi in skupina so na seznamu | PASS, izpis 30. 12. 2026: štiri osebe (owner, dvakrat it, user) in ena skupina, dodane pred pošto, ker jih `mlsk mail on` zahteva; najdeno 32 in 33 |
 | H2 | `mlsk people apply` | računi v Vaultwardnu, Nextcloudu in Paperlessu, vabilo pride po pošti | PASS, izpis 30. 12. 2026: računi štirih oseb narejeni, vabilo pride po pošti; pri tem najdeno 35 do 38 |
-| H3 | Oseba sprejme vabilo od zunaj, nato `mlsk people confirm` | v Vaultwardnu vidi svoja gesla in gesla skupine | deloma, lastnik, 30. 12. 2026: uporabnik je sprejel vabilo, potrditev uspe, njegovi gesli za Nextcloud in Paperless sta v trezorju; skupna gesla in dostop od zunaj še čakajo |
-| H4 | Oseba se prijavi v Nextcloud in Paperless | vidi mapo in dokumente svoje skupine, drugih ne | |
+| H3 | Oseba sprejme vabilo od zunaj, nato `mlsk people confirm` | v Vaultwardnu vidi svoja gesla in gesla skupine | PASS, lastnik, 30. 12. 2026: uporabnik je sprejel vabilo, po `confirm` ima svoji gesli in ne vidi gesel skrbnika; skupno geslo skupine preveri še po obnovi |
+| H4 | Oseba se prijavi v Nextcloud in Paperless | vidi mapo in dokumente svoje skupine, drugih ne | PASS, lastnik, 30. 12. 2026: v Nextcloud ima vsak svoje datoteke in mape skupin, v Paperless ne vidi dokumenta skrbnika; deljenje znotraj skupine preveri še po obnovi |
 | H5 | `mlsk people remove IME` | oseba ne pride nikamor več | |
 | H6 | `mlsk people delete IME` | datoteke dobi druga oseba | |
 
@@ -194,6 +194,8 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 36 | Pri ponudniku, ki pošilja samo na potrjene naslove (Cloudflare), `mlsk mail on` reče, da gre pošta vsem na seznamu, preizkusi pa samo enega. Vabila drugim bi bila zavrnjena | najdeno 30. 12. 2026 ob F3; predlog: pri testnem sporočilu izbira `Everybody`, izpis pove, kdo je zavrnjen; potrjeno, v kodi od `8f8f7a8`, na napravi še ni preizkušeno |
 | 37 | `mlsk people confirm` vpraša za vsako osebo posebej, pri več zaposlenih je to zamudno | najdeno 30. 12. 2026 (lastnik); predlog spodaj; potrjeno, v kodi od `8f8f7a8`, na napravi še ni preizkušeno |
 | 38 | Obvestilo `Mail could not be sent` pove samo `it refused the message`, ne pa komu in zakaj | najdeno 30. 12. 2026 (lastnik); vzrok iz dnevnika: `554 5.7.1 destination address is not a verified address`, eden od prejemnikov pri Cloudflare še ni bil potrjen; predlog spodaj; potrjeno, v kodi od `8f8f7a8`, na napravi še ni preizkušeno |
+| 39 | Vaultwarden: prijave strežnika so v osebnem trezorju lastnika, pomešane z zbirkami oseb. Zbirka `IT` obstaja, a je prazna, zato vloga `it` gesel za upravljanje ne dobi (načrt, razdelek 2) | najdeno 30. 12. 2026 (lastnik in koda); predlog: `mlsk people apply` prijave strežnika prestavi v zbirko `IT`, vidijo jih `owner` in `it`; odločitev lastnika |
+| 40 | Po ustvarjanju organizacije Vaultwarden odpre Admin Console, kjer prijav ni; preklop v Password Manager ni očiten | najdeno 30. 12. 2026 (lastnik); besedilo predlagano, še ni potrjeno; koda po obnovi |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
