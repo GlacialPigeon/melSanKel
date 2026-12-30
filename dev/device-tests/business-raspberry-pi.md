@@ -61,7 +61,7 @@ UrBackup: kopije računalnikov ne gredo na ključ USB, ker so prevelike. Izberi 
 | 17 | Geslo nove storitve se v Vaultwarden shrani šele, če človek sam zažene `mlsk vault sync` (`scanner on`, `extra add`, `kuma-setup`) | popravljeno (e3d6d6e): poziv za prijavo pride takoj; kdor ga prekine, dobi ukaz. Poziv na napravi dela (30. 12. 2026), glej še 19 |
 | 18 | `mlsk scanner` pokaže samo naslov v omrežju, ne pa mape na strežniku (`paperless/consume`) | popravljeno (8b6a820). PASS na napravi 30. 12. 2026 |
 | 19 | Po `scanner off` in `scanner on` ima mapa novo geslo, v Vaultwarden ostane staro, izpis pa pravi `The logins of all services are in Vaultwarden already`. Enako velja za dodatek, ki se izbriše s podatki in doda znova | najdeno 30. 12. 2026, v kodi potrjeno (`_save` v `src/vault_sync.py` spremeni samo gesla iz `CHANGED_LOGINS`); potrjeno 30. 12. 2026, popravljeno v `1e9f18d`. Na napravi 30. 12. 2026 `Changed in Vaultwarden: Scanner`; PASS |
-| 20 | Po novem geslu mape Windows vedno znova odpre okno za prijavo in ne pove, zakaj. Vzrok: drži staro povezavo; pomaga `net use ... /delete` | potrjeno 30. 12. 2026, popravljeno v `5406ab2`: opozorilo po `scanner on`, če je bila mapa vklopljena že prej |
+| 20 | Po novem geslu mape Windows vedno znova odpre okno za prijavo in ne pove, zakaj. Vzrok: drži staro povezavo; pomaga `net use ... /delete` | potrjeno 30. 12. 2026, popravljeno v `5406ab2`: opozorilo po `scanner on`, če je bila mapa vklopljena že prej. PASS na napravi 30. 12. 2026 |
 | 21 | Pri share z imenom računalnika se ne vidi, kateri naslov je bil najden | potrjeno 30. 12. 2026, popravljeno v `3f11b3b` |
 
 Pri obnovi (D3) preveri še, ali je Paperless obdržal jezik `slv`, ki je nastavljen v njem samem, in Sambo vpiši z naslovom IP.
@@ -91,4 +91,4 @@ Trajanje kopije na tej napravi je 5 do 6 minut, od tega samo približno pol minu
 | F3 | `sudo mlsk backup undo` | PASS, izpis in lastnik: Nextcloud je tak kot pred obnovo |
 | F4 | `sudo mlsk scanner on`, dva dokumenta v mapo iz Windows, `mlsk vault sync` | PASS, izpis in lastnik: oba sta v Paperless; pripombi 17 in 18 |
 
-Popravki 1 do 4, 9, 10 in 11 se vidijo šele pri naslednji novi namestitvi (Debian VM). Popravka 20 in 21 na napravi še nista preverjena (`git pull`, `bash install.sh refresh-cli`).
+Popravki 1 do 4, 9, 10 in 11 se vidijo šele pri naslednji novi namestitvi (Debian VM). Na napravi je treba preveriti samo še 21: `mlsk backup targets`, Samba, `Test it again`.

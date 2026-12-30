@@ -43,7 +43,7 @@ Vrstni red do cilja:
 
 | Naprava | Datoteka | Stanje |
 |---|---|---|
-| Raspberry Pi 4 | `dev/device-tests/business-raspberry-pi.md` | krog končan, vse PASS; popravki 1 do 21 so v kodi (20 in 21 na napravi še nista preverjena), neobvezno ostane E5 |
+| Raspberry Pi 4 | `dev/device-tests/business-raspberry-pi.md` | krog končan, vse PASS; popravki 1 do 21 so v kodi (na napravi še ni preverjen samo 21), E5 je zaključen brez kode |
 | Debian 13 VM | `dev/device-tests/business-debian-13-vm.md` | **na vrsti**: pripravljen, Checkpoint `pred namestitvijo` je narejen, namestitev se še ni začela |
 | Ubuntu 26.04 VM | `dev/device-tests/business-ubuntu-26.04-vm.md` | čaka |
 | Pravi računalnik, Debian 13 | `dev/device-tests/business-debian-13-pc.md` | čaka |
