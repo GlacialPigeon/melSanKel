@@ -50,6 +50,7 @@ Potrjene 26. 12. 2026:
 | B36 | Program ne navaja cen, paketov in pogojev drugih podjetij, ker se spremenijo in bi bile informacije napačne; za to je odgovoren uporabnik. Nadomesti zahtevo, da program pove, za kaj velja brezplačni paket Tailscale. Lastnik, 30. 12. 2026. |
 | B37 | Pošta ima tri enakovredne poti: predal podjetja na njegovi glavni domeni (`Another provider`), pošiljanje z domene strežnika in Gmail za dom ali majhno ekipo. Strežnik ima lahko svojo domeno (`domena1.si`), pošta pa ostane na glavni (`domena.si`); urejenih predalov podjetja se program ne dotika. Lastnik, 30. 12. 2026. |
 | B38 | Prijave strežnika vidi samo `owner`, v zbirki `Server`. Oseba `it` vidi samo svoje prijave in tisto, kar `owner` namenoma deli, in ne more delovati v imenu druge osebe: v Nextcloud je navaden uporabnik, v Paperless ureja samo polja in poti shranjevanja. Orodja za upravljanje za zdaj nimajo osebnih računov. Spremeni stolpec `it` v razdelku 2, koda sledi po obnovi na Debian VM. Lastnik, 30. 12. 2026. |
+| B39 | Strežnik je za podjetje, zato po odhodu osebi ne ostane niti osebni trezor. `mlsk people remove` račun zaklene, `mlsk people delete` ga trajno izbriše. Lastnik, 30. 12. 2026. |
 
 ## 2. Vloge in pravice
 
@@ -119,7 +120,7 @@ people:
 
 ### Odhod
 
-Vrstni red: Nextcloud (račun onemogočen, seje zaprte), Paperless (račun neaktiven, žeton izbrisan), Vaultwarden (odvzet dostop do organizacije), UrBackup (računalnik ostane, kopije ostanejo). Osebni trezor je od osebe in se ne briše sam. Izpis našteje skupna gesla, do katerih je imela dostop, ker jih morda pozna.
+Vrstni red: Nextcloud (račun onemogočen, seje zaprte), Paperless (račun neaktiven, žeton izbrisan), Vaultwarden (odvzet dostop do organizacije), UrBackup (računalnik ostane, kopije ostanejo). `remove` zaklene tudi račun v Vaultwarden z osebnim trezorjem in odjavi naprave, `delete` ga trajno izbriše (B39). Izpis našteje skupna gesla, do katerih je imela dostop, ker jih morda pozna.
 
 ## 3. Omrežje in dostop
 
