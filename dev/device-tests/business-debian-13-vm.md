@@ -136,7 +136,7 @@ Dve poskusni osebi s pravima e-naslovoma, ena skupina.
 |---|---|---|---|
 | J1 | Izbris datoteke v Nextcloudu, nato obnova samo Nextclouda s `sudo mlsk backup restore` | datoteka je spet tam, druge storitve so ostale enake | PASS, izpis lastnika, 30. 12. 2026: samo Nextcloud iz kopije 22.54, izbrisani PDF je nazaj; ali so druge storitve enake, še ni posebej potrjeno |
 | J2 | `sudo mlsk backup undo` | Nextcloud je tak kot pred obnovo | PASS, izpis lastnika, 30. 12. 2026: izbrisani PDF po `undo` spet manjka, Nextcloud teče |
-| J3 | Tretji disk odklopljen (`sudo umount /mnt/server-backup`), nato `sudo mlsk backup now` | javi, da disk ni priklopljen (`Backup incomplete`), kopija je na Sambi, na sistemskem disku ne ostane nič; po `sudo mount /mnt/server-backup` je naslednja kopija spet na obeh | |
+| J3 | Tretji disk odklopljen (`sudo umount /mnt/server-backup`), nato `sudo mlsk backup now` | javi, da disk ni priklopljen (`Backup incomplete`), kopija je na Sambi, na sistemskem disku ne ostane nič; po `sudo mount /mnt/server-backup` je naslednja kopija spet na obeh | PASS, izpis lastnika, 31. 12. 2026: `its disk is not connected`, Samba `backup verified`, mapa na sistemskem disku prazna, Telegram `Backup incomplete`; po `mount` obe kopiji `verified` in `The local folder works again` |
 | J4 | `mlsk people history` in `mlsk history` | vse od zgoraj je zapisano, z imenom tistega, ki je to naredil | |
 | J5 | `mlsk handover` | stran je razumljiva nekomu, ki strežnika ne pozna | |
 | J6 | Ponovni zagon VM | vse storitve delajo, `sudo mlsk selftest` ima 0 failed | |
@@ -214,6 +214,8 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 56 | Nextcloud, `Security & setup warnings`: 4 napake v dnevniku, HSTS ni nastavljen, AppAPI nima strežnika, ni privzete države za telefonske številke, ni ID strežnika, dvostopenjska prijava ni obvezna | najdeno 30. 12. 2026 (izpis lastnika); predlog: AppAPI izklopi, državo vzemi iz časovnega pasu, nastavi ID in HSTS za Nextcloud, dvostopenjske prijave ne vsili; potrjeno 30. 12. 2026, v kodi, na napravi še ni preizkušeno; 4 napake v dnevniku še niso pregledane |
 | 57 | `mlsk help all` ne pove, da `mlsk scanner` pokaže naslov mape, uporabnika in kje je geslo; enako `mlsk outage-alarm` brez dodatka | najdeno 30. 12. 2026 (lastnik, pregled vseh ukazov); v kodi, test odslej zahteva vsak ukaz in vsako dejanje v pomoči; na napravi še ni preizkušeno |
 | 58 | `mlsk list` pri storitvi Scanner nima naslova | predlog lastnika 30. 12. 2026: pokaži pot za Windows; v kodi, pot na strežniku ostane v `mlsk scanner`; na napravi še ni preizkušeno |
+| 59 | V seznamih nekatere vrstice nimajo časa (`✓ AutoKuma`), ker se čas pod eno sekundo ne pokaže; videti je, kot da manjka | najdeno 31. 12. 2026 (lastnik); predlog: `(under 1 s)`; še ni potrjeno |
+| 60 | Telegram po kopiji pravi `105 MiB`, brez datotek Nextcloud in Paperless, isti vzrok kot 44 in 47 | najdeno 31. 12. 2026 (izpis lastnika); uredi skupaj z besedili obvestil na koncu |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
