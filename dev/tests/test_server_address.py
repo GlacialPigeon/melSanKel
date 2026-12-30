@@ -293,7 +293,7 @@ class Settings(unittest.TestCase):
         self.assertFalse(host_checks.virtual_machine(missing))
 
     def test_a_restore_offers_no_other_address(self):
-        for other, expected in ((True, 'You can keep the current address'), (False, 'in step 4')):
+        for other, expected in ((True, 'You can keep the current address'), (False, 'in part 3')):
             screen = io.StringIO()
             with patch.object(static_ip, 'detect_system', lambda _i: 'networkmanager'), \
                  patch.object(dhcp_probe, 'present', lambda _i: True), patch('builtins.input', lambda _p='': '2'), \

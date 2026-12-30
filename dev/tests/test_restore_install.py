@@ -106,9 +106,11 @@ class Source(unittest.TestCase):
         import plugins
         samba = plugins.get('backup_targets', 'samba')
         typed, last = iter(('//192.0.2.9/backup', 'OFFICE\\me', 'secret')), {}
+        screen = io.StringIO()
         with patch.object(samba, 'ask', lambda *_, **__: next(typed)), patch.object(r, 'choice', lambda _: '1'), \
-                patch.object(r.subprocess, 'run', run), contextlib.redirect_stdout(io.StringIO()):
+                patch.object(r.subprocess, 'run', run), contextlib.redirect_stdout(screen):
             path = r.from_target(samba, self.folder, last)
+        self.assertIn('The files of large services, such as Nextcloud, are not counted here.', screen.getvalue())
         self.assertEqual(path, self.folder / 'melSanKel_restore' / NAME)
         self.assertEqual(last, {'share': '//192.0.2.9/backup', 'user': 'OFFICE\\me'}, 'offered again after a mistake, the password is not')
         self.assertFalse(any('secret' in ' '.join(args) for args, _ in calls), 'the password is never on a command line')
@@ -350,6 +352,7 @@ exec "{sys.executable}" "$@"
         for phase in [phase for step in install_status.step_phases('ntfy') for phase in step]:
             self.assertTrue((self.root / f'state/{phase}.done').exists(), phase)
         self.assertIn('RESTORE COMPLETE', output)
+        self.assertNotIn('second token', output)
         self.assertIn('Make a first backup:', output)
         self.assertNotIn('DuckDNS', output)
 

@@ -41,11 +41,7 @@ if ! has_completed vault-cli; then
   run vault-cli sudo bash "$ROOT/scripts/vault-cli.sh" "$ROOT"
 fi
 if ! has_completed outside; then
-  if [[ "$(cfg access.outside)" == none ]]; then
-    part 3 'Connect the network' 'About 1 minute. You do not need to do anything.'
-  else
-    part 3 'Connect the network' "$(python3 "$ROOT/src/access.py")"
-  fi
+  part 3 'Connect the network' "$(python3 "$ROOT/src/access.py" restore)"
   run stable-ip sudo python3 "$ROOT/src/static_ip.py" apply "$ROOT" restore
   run outside bash "$ROOT/scripts/access.sh" "$ROOT" restore
 fi

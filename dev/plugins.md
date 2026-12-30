@@ -218,6 +218,7 @@ for each of them; that script skips what is finished and gets `restore` as its s
 | `ID`, `LABEL` | text | Key in the settings, name for the person |
 | `NOTE` | text | Lines below the name in the wizard |
 | `STEP_NOTE` | text | The line below the heading of step 8: how long it takes and what the person does |
+| `RESTORE_NOTE` | text | Optional: the same for a restore, only when the person has to do something there again |
 | `MANUAL_STEP` | text | What nobody can do for the person, for `--answers` |
 | `SECURITY` | tuple | What is open now, why, and the risk, for the report about the changes (`src/changes_report.py`) |
 | `PROVIDER` | text, optional | The only domain provider it works with |

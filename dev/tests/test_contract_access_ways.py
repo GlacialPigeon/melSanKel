@@ -27,6 +27,7 @@ class Contract(unittest.TestCase):
                 self.assertRegex(way.ID, r'^[a-z0-9]+$')
                 self.assertTrue(all(len(line) < 74 and line.endswith('.') for line in way.NOTE.split('\n')), way.NOTE)
                 self.assertRegex(way.STEP_NOTE, r'^About \d+ minutes?\. .*\.$')
+                self.assertRegex(getattr(way, 'RESTORE_NOTE', way.STEP_NOTE), r'^About \d+ minutes?\. .*\.$')
                 self.assertFalse(way.MANUAL_STEP.endswith('.'))
                 self.assertTrue((ROOT / f'scripts/access-{way.ID}.sh').is_file(), 'the steps of the way')
                 if hasattr(way, 'PROVIDER'):

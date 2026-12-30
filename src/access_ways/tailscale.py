@@ -8,6 +8,7 @@ NOTE = 'Private, for all services. Every device needs the Tailscale app.'
 ACCOUNT = 'Tailscale'
 MANUAL_STEP = 'the sign-in to Tailscale and the approval of the route'
 STEP_NOTE = 'About 3 minutes. You sign in to Tailscale and change two settings in the browser.'
+RESTORE_NOTE = STEP_NOTE  # the sign-in belongs to the device, so the backup does not have it
 SECURITY = ('Your devices with Tailscale reach this server', 'your services work also when you are not at home',
             'Who can sign in to your Tailscale account reaches all services')
 LINK = ('Tailscale Admin', 'tailscale', 'https://login.tailscale.com/admin/machines')

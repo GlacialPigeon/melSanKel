@@ -160,10 +160,11 @@ class Login(unittest.TestCase):
         return result, screen.getvalue(), errors.getvalue()
 
     def test_only_the_address(self):
-        code, text, _ = self.login('\nTo authenticate, visit:\n\n\thttps://login.tailscale.com/a/0123\n\nSuccess.\n')
+        code, text, _ = self.login('\nTo authenticate, visit:\n\n\thttps://login.tailscale.com/a/0123\n\nSuccess.\nSome peers are advertising routes but --accept-routes is false\n')
         self.assertEqual(code, 0)
         self.assertNotIn('To authenticate', text)
         self.assertIn('  Open this address in your browser and sign in:\n\n    https://login.tailscale.com/a/0123\n\n', text)
+        self.assertNotIn('advertising routes', text)
         self.assertEqual((text.count('Success'), text.count('Signed in to Tailscale')), (0, 1))
         self.assertNotIn('\n\n\n', text)
 

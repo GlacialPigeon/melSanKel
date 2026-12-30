@@ -21,7 +21,7 @@ from terminal_format import Progress, blank_line, columns, error, output, status
 ADMIN = 'https://login.tailscale.com/admin/machines'
 WAIT, PAUSE = 20, 2  # seconds: a setting that was just saved needs a moment to reach this device
 # What `tailscale up` says besides the address: the step has its own words for it.
-_KNOWN = ('To authenticate, visit:', 'Success.')
+_KNOWN = ('To authenticate, visit:', 'Success.', 'Some peers are advertising routes but --accept-routes is false')
 
 
 def login(popen=subprocess.Popen) -> int:

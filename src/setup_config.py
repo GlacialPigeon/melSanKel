@@ -557,12 +557,13 @@ def _server_address_choice(progress, interface: str, host_ip: str, *, other_addr
     backup, so there no other one is offered."""
     from static_ip import detect_system
     system = detect_system(interface)
+    place = "Step 4" if other_address else "Part 3"  # a restore has parts of its own (scripts/restore.sh)
     _heading("SERVER ADDRESS")
     changes = f"  The server needs an address that never changes. Its address is now {host_ip or 'unknown'}.\n"
     if not system:
         print(changes)
         wireless = Path("/sys/class/net", interface, "wireless").exists()
-        print(f"  {'Over Wi-Fi' if wireless else 'On this system'} melSanKel cannot set it, so it has to be reserved in your router. Step 4 shows what to enter.\n")
+        print(f"  {'Over Wi-Fi' if wireless else 'On this system'} melSanKel cannot set it, so it has to be reserved in your router. {place} shows what to enter.\n")
         if progress:
             progress.remember("stable_ip", lambda: "1")
         return "router"
@@ -575,9 +576,9 @@ def _server_address_choice(progress, interface: str, host_ip: str, *, other_addr
                 progress.remember("stable_ip", lambda: "2")
             return "installer"
     labels = ("Reserve it in the router", "Set it on this server")
-    notes = ("You do this yourself in the router. Step 4 shows what to enter.",
+    notes = (f"You do this yourself in the router. {place} shows what to enter.",
              "melSanKel does this. You can keep the current address or enter another one." if other_address else
-             "melSanKel does this in step 4. If the connection is lost, the change undoes itself.")
+             f"melSanKel does this in {place.lower()}. If the connection is lost, the change undoes itself.")
     # Over Wi-Fi the router sees the computer that runs the virtual machine, never the machine itself, so a reservation has no
     # effect. The machine cannot find that out: from the inside its network always looks like a cable.
     import host_checks

@@ -41,5 +41,9 @@ def without(value: str, name: str) -> str:
 
 
 if __name__ == '__main__':  # the line below the heading of step 8, for the Bash part
+    import sys
     import setup_config
-    print(' '.join(way.STEP_NOTE for way in chosen(setup_config.load())))
+    if sys.argv[1:] == ['restore']:  # what the backup holds is not asked again
+        print(' '.join(way.RESTORE_NOTE for way in chosen(setup_config.load()) if hasattr(way, 'RESTORE_NOTE')) or 'About 1 minute. You do not need to do anything.')
+    else:
+        print(' '.join(way.STEP_NOTE for way in chosen(setup_config.load())))

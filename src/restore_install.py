@@ -126,6 +126,7 @@ def from_target(target, home: Path, last: dict) -> Path:
             print(f'  [{number}] {label(entry)}')
         if len(found) > SHOWN:
             print(f'\n  {len(found) - SHOWN} older ones are not shown. For one of them, copy the file to this server.')
+        print('\n  The files of large services, such as Nextcloud, are not counted here. They are restored too.')
         print()
         entry = found[int(choice([str(n) for n in range(1, min(len(found), SHOWN) + 1)])) - 1]
         target = home / 'melSanKel_restore'
