@@ -80,7 +80,7 @@ Trajanje kopije na tej napravi je 5 do 6 minut, od tega samo približno pol minu
 | E2 | Share z imenom računalnika Windows, Tailscale na njem izklopljen (popravek 5) | `The Samba share works` | PASS, 30. 12. 2026: share z imenom dela, mapa `melSanKel_backups` se ne podvoji (popravek 16) |
 | E3 | `sudo mlsk backup now`, po koncu `mlsk status` | nove vrstice pri Nextcloud in Paperless, preverjanje se zažene takoj po kopiji | kopija PASS, 30. 12. 2026; izpis novih vrstic ni bil poslan |
 | E4 | `mlsk access dns` | navodila, `Cancel` ne spremeni nič | PASS, 30. 12. 2026: navodila, `Done, check it` potrdi Split DNS |
-| E5 | Homepage: ključ kot drugi disk (del popravka 8, še ni v kodi) | izvlečen ključ vsebniku ne povzroči težav; sicer Homepage ostane pri enem disku | |
+| E5 | Homepage: ključ kot drugi disk (del popravka 8, še ni v kodi) | izvlečen ključ vsebniku ne povzroči težav; sicer Homepage ostane pri enem disku | preizkušeno 30. 12. 2026 z dvema začasnima vsebnikoma, ključ odklopljen programsko. Priklop samo mape ključa (`ro`): vsebnik po odklopu in vrnitvi še vedno kaže stari disk in ga drži, ključ se vrne pod novim imenom (`sdc1`). Priklop cele `/mnt` (`ro,rslave`): pravilno sledi odklopu in vrnitvi, vendar Homepage brez prijave vidi vse pod `/mnt`, tudi kopije računalnikov. Notranji naslov Homepage je v preizkusu vrnil 500, zato prikaz na strani ni preverjen. Odločitev lastnika je odprta |
 
 ## Dodatni testi na isti namestitvi (`8902c74`, 29. 12. 2026)
 
