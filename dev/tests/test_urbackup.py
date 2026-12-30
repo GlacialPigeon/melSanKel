@@ -169,10 +169,14 @@ class Files(unittest.TestCase):
             self.assertIsNone(code, text)
             address = f'https://urbackup.{catalogue.DOMAIN}/x?a=download_client&clientid=9&authkey=key-1&os=windows'
             self.assertIn('  ✓ Reception can be backed up now\n\n  1. On that computer, open this address and install the program:\n\n     ' + address + '\n\n  2. The first backup starts by itself. It can take hours.\n', text)
+            self.assertIn('The disk of this server has no room for the whole disk C.', ' '.join(text.split()))
+            self.assertIn(f'not in the program on the computer: https://urbackup.{catalogue.DOMAIN}', ' '.join(text.split()))
             self.assertIn('Reception', module.listed(base.ROOT))
+            with patch.object(base, 'read_env', lambda _path: {'BACKUP_PLACE': '/mnt/backup'}):
+                self.assertIn('and once a week the whole disk C, so you can bring back Windows too.', ' '.join(self.go(command.add, 'Till')[0].split()))
             text, _, _ = self.go(command.add, 'reception')
-        self.assertEqual(api.changed[0][0], 9, 'once more with a new key')
-        self.assertIn('authkey=' + api.changed[0][1]['internet_authkey'], text)
+        self.assertEqual(api.changed[-1][0], 9, 'once more with a new key')
+        self.assertIn('authkey=' + api.changed[-1][1]['internet_authkey'], text)
         self.assertIn('does not work any more', text)
         with patch.object(module, 'api', lambda _root: api), patch.object(module, 'program_ready', lambda _root: False):
             self.assertEqual(self.go(command.add, 'Office')[1], 1)
