@@ -194,10 +194,11 @@ def membership(entry) -> list:
     return [name for name in (made.get('member'), made.get('user')) if name]
 
 
-def make(module, person, existing, password_for, before=(), used=()) -> str:
-    """The account in one service. Returns its user name. One with the address of the person is taken over instead of a second one."""
+def make(module, person, existing, password_for, before=(), used=(), known=None) -> str:
+    """The account in one service. Returns its user name. `known`: the one that the person had. That one, or one with the address of the
+    person, is taken over instead of a second one, which would leave the files behind in the first."""
     accounts, found = module.Accounts(), existing[module.ID]
-    own = next((name for name, item in found.items() if (item.get('email') or '').casefold() == person['email'].casefold() and not item.get('system')), None)
+    own = known if known in found and not found[known].get('system') else next((name for name, item in found.items() if (item.get('email') or '').casefold() == person['email'].casefold() and not item.get('system')), None)
     if own and found[own]['active']:
         accounts.change(own, spec(person), before)
         return own

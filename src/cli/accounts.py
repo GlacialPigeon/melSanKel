@@ -141,7 +141,7 @@ def _one(vault,modules,data,state,person,wanted,existing,invited):
                     module.Accounts().change(there,accounts.spec(person),accounts.groups_before(state,person,module.ID));user=there
                 else:
                     user=accounts.make(module,person,existing,lambda service,name:vault.password_for(person,service.LABEL,addresses[service.ID],name,accounts.new_password()),
-                                       accounts.groups_before(state,person,module.ID),accounts.used_names(state,module.ID))
+                                       accounts.groups_before(state,person,module.ID),accounts.used_names(state,module.ID),known=there)
             accounts.record(state,person,module.ID,user=user,spec=accounts.spec(person));accounts.save(base.ROOT,state)
         except PROBLEMS as error:failed.append((module.ID,_reason(error)))
     if VAULT in wanted:

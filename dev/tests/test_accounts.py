@@ -364,6 +364,14 @@ class Leaving(Case):
         self.assertNotIn('closed', accounts.load(self.root)['p-2'])
         self.assertEqual(self.page.log[3:], ['on', 'unlock u-p-2', 'off'])
 
+    def test_somebody_comes_back_with_another_address(self):
+        """Found with the real services: a second account was made, and the files stayed in the first."""
+        self.run_it('remove', '1', name='Bor Žagar')
+        self.save(ANA, {**BOR, 'email': 'bor@new.example.com'})
+        self.run_it('apply', '1')
+        self.assertTrue(self.cloud.users['bor.zagar']['active'])
+        self.assertNotIn('bor.zagar2', self.cloud.users)
+
     def test_a_vault_that_stays_open_is_said_and_tried_again(self):
         self.page.broken = True
         text = self.run_it('remove', '1', name='Bor Žagar', stops=True)
