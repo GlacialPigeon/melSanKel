@@ -94,7 +94,7 @@ Telefon brez WiFi, samo mobilni podatki, brez Tailscale.
 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
-| F1 | `sudo mlsk mail on`, `sudo mlsk mail test` | sporočilo pride v pravi nabiralnik, ne med neželeno pošto | |
+| F1 | `sudo mlsk mail on`, `sudo mlsk mail test` | sporočilo pride v pravi nabiralnik, ne med neželeno pošto | PASS, lastnik, izpis in slika 30. 12. 2026: Gmail z geslom za aplikacije, vsa sporočila v nabiralniku (tudi za štiri osebe) |
 | F2 | `sudo mlsk mail devices on`, sporočilo tiskalnika ali kamere, če je na voljo | sporočilo pride | |
 | F3 | Pošta na lastni domeni (predal pri ponudniku, zapisi MX, SPF, DKIM in DMARC v Cloudflare), `sudo mlsk mail on` z njegovim SMTP, `sudo mlsk mail test`, odgovor nazaj v predal | sporočilo pride v pravi nabiralnik, odgovor pride v predal, zapisi melSanKel in pošte so skupaj v Cloudflare | |
 

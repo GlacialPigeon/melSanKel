@@ -403,6 +403,8 @@ Odloženo 30. 12. 2026, lastnik še ni odločen: **diski za kopije na Homepage**
 
 Odloženo, vprašanje lastnika 30. 12. 2026: **NAS za kopije računalnikov (UrBackup)**. Zdaj so ponujeni samo diski, priklopljeni na strežnik (`ext4`, `xfs`, `btrfs`), ker UrBackup nespremenjene datoteke hrani kot trde povezave. Možnosti za preizkus: NAS prek iSCSI (za strežnik je to navaden disk), NAS prek NFS, ali druga kopija mape `melsankel-computers` na Sambo ali SFTP. Nič od tega še ni preizkušeno.
 
+Odloženo, vprašanje lastnika 30. 12. 2026: **pošta brez gesla za aplikacije**. Google OAuth za javni program zahteva preverjanje pri Googlu, neobjavljen projekt pa novo prijavo vsakih 7 dni, zato ni primeren. Boljša pot je ključ, ki sme samo pošiljati: Cloudflare Email Sending (`smtp.mx.cloudflare.net`, vrata 465, uporabnik `api_token`, žeton z `Email Sending: Edit`) ali druga storitev za pošiljanje. Dela že z izbiro drugega ponudnika, brez nove kode; preizkusi ob F3, če ima lastnik ustrezen paket.
+
 ## 9a. Več strežnikov (ločen projekt, odloženo)
 
 Upravljalnik strežnikov ne bo del te kode (B28). Spodnji predlog je samo izhodišče zanj. V melSanKel ostane pravilo: nova koda ne sme predpostavljati, da je na svetu en sam strežnik ali da ima podjetje samo enega.
