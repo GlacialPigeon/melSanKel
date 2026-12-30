@@ -62,7 +62,7 @@ Predlagana razdelitev (lastnik je še ni potrdil). 1. krog na Debian VM (DuckDNS
 ## Kje sva zdaj (30. 12. 2026)
 
 - Na vrsti je Debian 13 VM, 2. krog: lastna domena in Cloudflare, najnovejše različice (`Latest versions`). 1. krog odpade (B34).
-- Začetna vprašanja na VM so pokazala tri napake, popravki so v kodi `120de01` (datoteka naprave, 2 do 4). Pred namestitvijo: vrnitev na Checkpoint, `git pull`, nov posnetek, nov Checkpoint, nato vprašanja znova. **Med namestitvijo in obnovo na VM ne delaj `git pull` in ne spreminjaj kode.** Kar najdeva, zapiši v datoteko naprave, popravki so po obnovi.
+- Začetna vprašanja na VM so pokazala tri napake, popravki so v kodi `2c7bac5` (datoteka naprave, 2 do 5 in 10). Pred namestitvijo: vrnitev na Checkpoint, `git pull`, nov posnetek, nov Checkpoint, nato vprašanja znova. **Med namestitvijo in obnovo na VM ne delaj `git pull` in ne spreminjaj kode.** Kar najdeva, zapiši v datoteko naprave, popravki so po obnovi.
 - VM je na WiFi gostitelja, zato rezervacija v usmerjevalniku zanj ne deluje (datoteka naprave, 8). Namestitev se začne znova s Checkpointa, naslov: `Set it on this server`.
 - Domena v Cloudflare je brez zapisov (lastnik, 30. 12. 2026). Naslednji korak: lastnik potrdi, da ima novega Telegram bota in da je računalnik s Sambo prižgan. Nato `bash install.sh`, vprašanja po korakih (vrstice D1 do D4).
 - Mape: `/mnt/backup` za kopije računalnikov (UrBackup), `/mnt/server-backup` za kopije strežnika, poleg nje še Samba. Neobvezne storitve: Nextcloud, Paperless in UrBackup. Pri Paperless izberi samo slovenščino, ker več jezikov izgubi šumnike.

@@ -7,7 +7,7 @@ Veliki preizkus iz točke 10 načrta (`dev/plan/business.md`). Rezultate vpisuje
 | Datum | od 30. 12. 2026 |
 | Sistem | Debian 13 (trixie) brez namizja, samo strežnik SSH in običajna orodja |
 | Naprava | VM v Hyper-V, External switch, 2 jedri, 4 GB stalnega pomnilnika (gostitelj ima samo 8 GB; Dynamic Memory izklopljen), trije diski po 127 GB: sistem, kopije računalnikov, kopije strežnika |
-| Veja | `feat/business`, koda `120de01` (prej `6ca2c7c`; popravki 2 do 4 so prišli pred namestitvijo) |
+| Veja | `feat/business`, koda `2c7bac5` (prej `6ca2c7c`; popravki 2 do 4 so prišli pred namestitvijo) |
 | **Rezultat** | |
 
 Odločitev lastnika 27. 12. 2026: namestitev za vsak način (DuckDNS, Tailscale, Cloudflare) in za vsakega ena obnova.
@@ -159,11 +159,11 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 2 | Vprašanje, kam gredo kopije računalnikov, ni ponudilo `/mnt/backup`. Disk je v `/etc/fstab` zapisan z `LABEL=`, program pa je poznal samo `UUID=` in `/dev/...`. | potrjeno 30. 12. 2026, popravljeno v `09c489d`: prepozna tudi `LABEL=`, `PARTLABEL=` in `PARTUUID=`; ime, ki ga imata dva diska, ne velja. Isto preverjanje uporablja disk za podatke Dockerja |
 | 3 | `Ctrl+C` pri začetnih vprašanjih je izpisal `Interrupted.` dvakrat in ni povedal, kako naprej | potrjeno 30. 12. 2026, popravljeno v `281ac33`: enkrat `Installation paused. Resume with:` in ukaz |
 | 4 | Prost prostor istega diska je bil `112.1 GiB` in `120 GB` | potrjeno 30. 12. 2026, popravljeno v `120de01`: povsod GiB, od 1024 GiB naprej TiB |
-| 5 | Pri dodatkih vprašanji za jezik in za mesto kopij ne povesta, za katero storitev gre (Paperless, UrBackup) | zapisano 30. 12. 2026, predlog lastnika; besedilo še ni potrjeno, koda po obnovi |
+| 5 | Pri dodatkih vprašanji za jezik in za mesto kopij ne povesta, za katero storitev gre (Paperless, UrBackup) | predlog lastnika 30. 12. 2026, popravljeno v `2c7bac5`: `PAPERLESS` in `URBACKUP` nad vprašanjem |
 | 6 | Povzetek pred namestitvijo ne pokaže, kam gredo kopije računalnikov in kateri jezik ima Paperless | zapisano 30. 12. 2026, besedilo še ni predlagano, koda po obnovi |
 | 7 | Ob nadaljevanju začetnih vprašanj se pri shranjeni domeni ponovijo navodila za vnos, čeprav vprašanja ni več | zapisano 30. 12. 2026, koda po obnovi |
 | 8 | Korak 4: usmerjevalnik je ob shranjevanju rezervacije znova zagnal omrežje. SSH se je prekinil, strežnik je dobil drug naslov. Korak ne opozori na prekinitev, ne pove ukaza za nadaljevanje in po `Yes, continue` ne preveri, ali rezervacija velja | potrjeno z dnevnikom `dhcpcd` 30. 12. 2026. Rezervacija ni prijela, ker je External switch vezan na WiFi: usmerjevalnik vidi VM z naslovom MAC gostitelja, melSanKel pa pokaže MAC iz VM. Test gre naprej z `Set it on this server` (nov začetek s Checkpoint); koda po obnovi |
 | 9 | Ob nadaljevanju z napačnim naslovom program piše samo `Network IP differs from saved configuration.`, brez obeh naslovov in brez navodila (najdeno v kodi) | zapisano 30. 12. 2026, koda po obnovi |
-| 10 | Predlog lastnika: na navideznem računalniku naj melSanKel priporoči `Set it on this server`, ker rezervacija prek WiFi gostitelja ne prime. Preverjanje takoj po `Yes, continue` tega ne odkrije zanesljivo: usmerjevalnik ponudi isti naslov tudi zaradi še veljavnega najema | zapisano 30. 12. 2026, besedilo predlagano v pogovoru, še ni potrjeno; koda po obnovi |
+| 10 | Predlog lastnika: na navideznem računalniku naj melSanKel priporoči `Set it on this server`, ker rezervacija prek WiFi gostitelja ne prime. Preverjanje takoj po `Yes, continue` tega ne odkrije zanesljivo: usmerjevalnik ponudi isti naslov tudi zaradi še veljavnega najema | potrjeno 30. 12. 2026, popravljeno v `f7e73d0` |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
