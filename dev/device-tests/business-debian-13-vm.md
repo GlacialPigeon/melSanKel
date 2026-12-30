@@ -170,9 +170,43 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 13 | Navodila za nekoga, ki Cloudflare še nikoli ni uporabljal: račun in prijava v dveh korakih, dodajanje domene in imenski strežniki, prvi in drugi žeton s slikami, kaj pustiti izklopljeno | zahteva lastnika 30. 12. 2026; zbirajo se mesta, kjer se med korakoma 5 in 8 ustavi, navodila po obnovi |
 | 14 | Korak 5: Cloudflare ima novo stran `Create token`. `Zone Resources` na njej ni; domena se izbere pod `Policies`, svinčnik pri `Zone policy`. Navodila ne povedo, kaj z imenom, `Token expiration` in `Client IP address filtering`. Navodila koraka 8 verjetno veljajo za isto staro stran | najdeno 30. 12. 2026 (lastnik, slike zaslona). Pravi potek: `Create token`, predloga `Edit zone DNS`, ime, svinčnik pri `Zone policy`, `Include` in `Specific zone` ostaneta, v `Select...` domena, `X` (izbira se ohrani), `No expiration`, IP prazno, `Continue to summary`, `Create Token`. Pripombe lastnika: ime žetona naj bo ime domene, jasno naj piše, da žeton ne sme poteči, žeton je pokazan samo enkrat. Potrjeno besedilo: `1. Choose Create token, then the template "Edit zone DNS"`, `2. Enter a name for the token, for example your domain name`, `3. At Zone policy choose the pencil, then your domain in the field "Select...". Close it with the X above the field.`, `4. Make sure that the token does not expire: "No expiration" is selected. Leave everything else as it is.`, `5. Choose Continue to summary, then Create Token`, `6. Copy the token now, it is shown only once. Keep it until step 5 is finished.` Koda po obnovi |
 | 15 | Korak 6 napove približno 3 minute. Z Nextcloud, Paperless in UrBackup je trajal skoraj 5 minut (2 jedri, 3,8 GiB) | izpis 30. 12. 2026; besedilo še ni predlagano, koda po obnovi |
-| 16 | Korak 8: opozorila o prijavi v dveh korakih so nepregledna, druga vrstica pri Paperless in Nextcloud nima zamika | najdeno 30. 12. 2026 (lastnik); predlagana ena preglednica, besedilo še ni potrjeno; koda po obnovi |
-| 17 | Korak 8: `Create a second token in Cloudflare. It is used now and is not saved.` ne pove, zakaj je potreben drugi žeton; koraki za žeton veljajo za staro stran | najdeno 30. 12. 2026 (lastnik); besedilo za razlog predlagano, koraki, ko bodo znani vsi zasloni; koda po obnovi |
+| 16 | Korak 8: opozorila o prijavi v dveh korakih so nepregledna, druga vrstica pri Paperless in Nextcloud nima zamika | najdeno 30. 12. 2026 (lastnik); predlagana ena preglednica, besedilo je spodaj; koda po obnovi |
+| 17 | Korak 8: `Create a second token in Cloudflare. It is used now and is not saved.` ne pove, zakaj je potreben drugi žeton; koraki za žeton veljajo za staro stran | najdeno 30. 12. 2026 (lastnik); predlog celotnega besedila za terminal je spodaj; koda po obnovi |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
 Izpis 30. 12. 2026: korak 6 je zagnal vse storitve, korak 7 je končan (račun v Vaultwarden, registracija zaprta, gesla shranjena, Telegram in ntfy s poskusnim sporočilom). Vse storitve se v domačem omrežju odprejo prek domene, tudi s povezavami na Homepage (lastnik).
+
+### Predlog besedila za korak 8 (najdeno 12, 16 in 17)
+
+Lastnik 30. 12. 2026: vse to mora pisati v terminalu, besedilno, brez slik. Končno besedilo še potrdi. Preglednica našteje samo izbrane storitve.
+
+```
+  Everybody on the internet will be able to open the login pages of these services.
+  Turn on two-factor authentication in each of them first:
+
+    Vaultwarden   Settings, Security, Two-step login
+    Paperless     your name, My Profile
+    Nextcloud     your picture, Personal settings, Security
+
+  Now melSanKel connects this server to Cloudflare, so no router ports are opened.
+  The first token can only change your domain, so this needs a second token.
+  melSanKel uses it once and does not save it.
+
+  1. Choose Create token, then Start from scratch, then Start with an Account policy
+  2. Enter a name for the token, for example your domain name and "tunnel"
+  3. Choose your account. Search for "tunnel" and select Edit at Cloudflare Tunnel.
+     Close it with the X above the field.
+  4. Choose Add new policy, then Zone policy. In the field "Select..." choose your domain.
+     Search for "DNS" and select Edit at DNS. Close it with the X.
+  5. At Token expiration choose 7 days. Leave everything else as it is.
+  6. Choose Continue to summary, then Create Token
+  7. Copy the token now, it is shown only once. Keep it until step 8 is finished.
+```
+
+Ko je predor povezan:
+
+```
+  Cloudflare may advise you to turn on Bot Fight Mode.
+  Leave it off: it can block the apps on your phone and computer.
+```
