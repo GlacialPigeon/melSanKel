@@ -127,7 +127,7 @@ Dve poskusni osebi s pravima e-naslovoma, ena skupina.
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
 | I1 | `sudo mlsk scanner on`, PDF v mapo z Windows | dokument je v Paperlessu, besedilo se najde z iskanjem | deluje, lastnik, 30. 12. 2026: dokument iz mape skupine `Test` v Paperless vidijo članica skupine, glavni račun in `owner`; iskanje po besedilu še ni potrjeno |
-| I2 | `mlsk computer add IME`, program na računalniku z Windows | računalnik je na seznamu, prva kopija uspe | |
+| I2 | `mlsk computer add IME`, program na računalniku z Windows | računalnik je na seznamu, prva kopija uspe | PASS, dnevnik lastnika, 30. 12. 2026: Windows 10 Pro, polna kopija datotek 22,7 GB (14,2 GB po omrežju) v 11 min 10 s, `Backup succeeded`; slika diska C teče |
 | I3 | Obnova ene datoteke iz kopije računalnika | datoteka je enaka | |
 
 ### Kopije, zgodovina in odstranitev
