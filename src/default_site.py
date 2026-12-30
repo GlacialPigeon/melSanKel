@@ -49,6 +49,31 @@ PAGE_HTML = """<!DOCTYPE html>
 </html>
 """
 
+# A service that stands still, for example during a backup. Without this a person reads `502 Bad Gateway`.
+WAIT_LOCATION = '@melsankel_wait'
+WAIT_HTML = PAGE_HTML[:PAGE_HTML.index('<body>')].replace('404 - Page Not Found', 'Not available at the moment') + """<body>
+    <main class="container">
+        <h1>This service is <span>not available</span> at the moment.</h1>
+        <p>It may be starting or being backed up. Try again in a few minutes.</p>
+    </main>
+</body>
+</html>
+"""
+
+
+def unavailable_config(html=WAIT_HTML):
+    """The nginx text for every address of a service: the page above when it does not answer. A program gets 503 and tries again."""
+    if '$' in html or '\\' in html:
+        raise ValueError('The page must not contain $ or a backslash.')
+    body = ' '.join(html.split()).replace("'", "\\'")
+    return ('error_page 502 504 =503 ' + WAIT_LOCATION + ';\n'
+            'location ' + WAIT_LOCATION + ' {\n'
+            '    default_type text/html;\n'
+            '    add_header Retry-After 120 always;\n'
+            '    add_header Cache-Control no-store always;\n'
+            "    return 503 '" + body + "';\n"
+            '}\n')
+
 
 def advanced_config(html=PAGE_HTML):
     """The nginx text for the 404 Host: the page on one line, `'` escaped (the form that passed on the Pi, 24.8).

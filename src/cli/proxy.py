@@ -258,7 +258,7 @@ def proxy_sync(announce=False):
         # A visitor through the tunnel comes from the container of it; Cloudflare says who it really is, and nobody else may (P7).
         extra=f'set_real_ip_from {catalogue.PROXY_CIDR};\nreal_ip_header CF-Connecting-IP;\n'
         extra+='client_max_body_size 0;\nproxy_read_timeout 600s;\nproxy_send_timeout 600s;\n'
-        extra+=TO_HTTPS
+        extra+=default_site.unavailable_config()+TO_HTTPS
         data={'domain_names':[host],'forward_scheme':scheme,'forward_host':target,
               'forward_port':int(port),'certificate_id':cid,'ssl_forced':True,
               'hsts_enabled':slug in hsts,'hsts_subdomains':False,'http2_support':True,
