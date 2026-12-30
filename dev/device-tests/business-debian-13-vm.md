@@ -85,8 +85,8 @@ Telefon brez WiFi, samo mobilni podatki, brez Tailscale.
 | E1 | Izbrane storitve v brskalniku telefona | odprejo se | PASS, lastnik, 30. 12. 2026 |
 | E2 | Naslov storitve, ki ni izbrana, na primer Pi-hole | se ne odpre (javni DNS vrne zasebni naslov; stran 404 bi pokazal samo predor) | PASS, lastnik, 30. 12. 2026: Homepage in druge neizbrane se prek mobilnih podatkov ne odprejo |
 | E3 | Aplikacije Bitwarden, Nextcloud in ntfy na telefonu | prijava uspe, obvestilo pride | deloma, lastnik, 30. 12. 2026 (mobilni podatki, iPhone): ntfy z računom `reader` in Nextcloud delata; Vaultwarden samo v brskalniku, aplikacija Bitwarden še čaka |
-| E4 | Datoteka nad 100 MB z aplikacijo Nextcloud | se prenese v celoti | |
-| E5 | `mlsk logs vaultwarden` po prijavi s telefona | naslov telefona, ne naslov strežnika | |
+| E4 | Datoteka nad 100 MB z aplikacijo Nextcloud | se prenese v celoti | PASS, lastnik, 30. 12. 2026: video 860 MB z iPhona prek mobilnih podatkov, prenesen nazaj na računalnik in predvajan do konca |
+| E5 | `mlsk logs vaultwarden` po prijavi s telefona | naslov telefona, ne naslov strežnika | PASS, izpis 30. 12. 2026: javni naslovi |
 | E6 | `mlsk access`: ena storitev manj | ta od zunaj ni več dosegljiva, doma dela naprej | |
 | E7 | `mlsk access`: dodaj Tailscale | s Tailscale se odprejo vse storitve, izbrane se še vedno odprejo tudi brez njega | |
 
@@ -179,6 +179,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 22 | V Vaultwarden imajo vsi vnosi melSanKel izpolnjeno polje za kodo TOTP, čeprav je ni nihče nastavil. `src/vault_sync.py` vzame predlogo `bw get template item.login` in zamenja samo ime, geslo in naslov; vzorčna koda predloge ostane (`src/vault_people.py` ima `totp: None` in je v redu) | najdeno 30. 12. 2026 (lastnik), vzrok najden v kodi; popravek: nov vnos brez TOTP, pri obstoječih `mlsk vault sync` odstrani samo natanko to vzorčno kodo; koda po obnovi |
 | 23 | Predlog lastnika: glavni račun storitev naj ne bo ime uporabnika sistema, ampak ime, ki kaže pooblastilo, vendar ne navadni `admin`. Potrjeno `mlsk-admin` in `mlsk-admin@DOMENA` (B35). Zdaj `USER`: Uptime Kuma, What's Up Docker, ntfy, Mailpit, Paperless, Nextcloud, UrBackup; `USER@DOMENA`: Nginx Proxy Manager, Beszel in stik za Let's Encrypt. Pi-hole ima samo geslo | zapisano 30. 12. 2026; spremeni odločitev 3. 11. 2026 (`USER@DOMAIN`), potrjeno; koda po obnovi, preveri obnovo kopije s starimi imeni |
 | 24 | Gesla storitev imajo 14 znakov, samo črke in številke (približno 83 bitov); lastnik hoče za javno izdajo močnejša, ker so vsa v Vaultwarden | zapisano 30. 12. 2026. Predlagano: 24 znakov, črke, številke in `-`, `_`, `.`, prvi znak je črka; brez znakov, ki pokvarijo `.env`, Compose ali naslove. Izjema `scanner`: 12 črk in številk brez podobnih znakov (`0 O o 1 l I`), ker se vpiše na tiskalnik in velja samo v omrežju. Potrjeno (B35), dolžino za skener je lastnik želel krajšo od predlaganih 16; koda po obnovi |
+| 25 | `mlsk logs IME` v cevi (`mlsk logs vaultwarden \| tail -3`) se nikoli ne konča, ker čaka nove vrstice | najdeno 30. 12. 2026 (izpis); predlog: kadar izpis ne gre na zaslon, naj izpiše, kar je, in konča; koda po obnovi |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
