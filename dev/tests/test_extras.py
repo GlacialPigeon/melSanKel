@@ -239,6 +239,17 @@ class Installed(unittest.TestCase):
         self.assertEqual((extras.chosen(setup_config.load(self.file)), (self.root / 'scanner').exists()), (['paperless'], False))
         self.assertTrue((self.root / 'paperless/consume/accounting/last.pdf').exists())
 
+    def test_vaultwarden_gets_the_password_of_a_service_that_starts_from_nothing(self):
+        import vault_sync
+        mark = vault_sync.new_password(self.root, 'paperless')
+        self.go(command.add, 'paperless', typed=['slv'])
+        self.assertTrue(mark.exists())
+        mark.unlink()
+        self.render(None)
+        self.go(command.add, 'paperless', typed=['slv'])
+        self.assertFalse(mark.exists(), 'its data and its password were kept')
+        self.assertIn('Scanner', vault_sync.CHANGED)
+
     def test_another_samba_on_the_server(self):
         self.render(ON)
         with patch.object(command, '_port_taken', lambda _port: True):

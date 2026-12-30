@@ -282,7 +282,7 @@ class Saved(unittest.TestCase):
         self.assertEqual((saved, changed, noted), (["What's Up Docker"], [], ["What's Up Docker"]))
         self.assertEqual([item['name'] for item in made], ["What's Up Docker"])
 
-    def test_only_the_password_of_the_phones_is_changed_in_an_entry_that_exists(self):
+    def test_an_entry_that_exists_changes_only_with_a_password_that_melsankel_made(self):
         import catalogue
         repo = 'https://github.com/GlacialPigeon/melSanKel'
         items = [{'name': name, 'folderId': 'f', 'id': name, 'notes': 'mine ' + repo, 'login': {'username': 'x', 'password': 'OLD', 'totp': 'kept'}}
@@ -307,6 +307,9 @@ class Saved(unittest.TestCase):
                 self.assertEqual(item['login'], {'username': 'x', 'password': 'PHONE-NEW', 'totp': 'kept'})
                 items[1] = item
                 self.assertEqual((save(), len(edited)), (([], []), 1), 'nothing is written when nothing changed')
+                mark = vault_sync.new_password(Path(name), 'ntfy')  # deleted with its data and added again
+                mark.touch()
+                self.assertEqual((save(), edited[-1]['login']['password'], mark.exists()), (([], ['ntfy']), 'OWN-NEW', False))
 
 
 if __name__ == '__main__':

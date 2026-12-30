@@ -13,6 +13,7 @@ import history_versions
 import interaction
 import mail_relay
 import setup_config
+import vault_sync
 from catalogue import read_env
 import cli.registry as registry
 import cli.access as access
@@ -45,9 +46,11 @@ def _generate():
 def _set_up(config,module,answers):
     """Its settings, then its start. When that does not work, the choice is taken back, and what it has already stays for the next try."""
     before={**config,'extras':extras.saved(config)}
+    from_nothing=not (base.ROOT/module.ID/'.env').exists()
     _save({**config,'extras':extras.with_added(config,module.ID,answers)})
     try:
         with base.no_line(f'Preparing {module.LABEL}'):_generate()
+        if from_nothing:vault_sync.new_password(base.ROOT,module.ID).touch(mode=0o600)
         sender=mail_relay.saved(base.ROOT).get('sender')
         if sender and hasattr(module,'MAIL_SENDER'):base.env_update(module.ID,{module.MAIL_SENDER:sender})
         services.start(module.ID,show_address=False)

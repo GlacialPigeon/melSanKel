@@ -54,6 +54,10 @@ def logins(slug, name, values, read_env, root):
     password=values.get(pass_key,'')
     return [(name,(user,password))] if user and password else []
 
+def new_password(root, slug):
+    """The mark of a service that starts from nothing: an older entry in Vaultwarden has the password of the one that was deleted."""
+    return root/slug/'.new-password'
+
 ATTEMPTS = 3  # then the way out is offered; Vaultwarden itself blocks an address after about ten
 
 
@@ -177,7 +181,7 @@ def sync(root, apps, read_env):
 
 def _save(root, apps, read_env, env, progress):
     """Every login that is not in the folder melSanKel yet becomes an entry there. Returns the names of the new entries and of those
-    with a new password. Only the password of the phones is ever changed: `mlsk ntfy-rotate` makes a new one."""
+    with a new password. A password is changed only when melSanKel made a new one (CHANGED_LOGINS, new_password), so what a person changed stays."""
     cli(['sync'],env)
     folders=json.loads(cli(['list','folders'],env).stdout)
     folder=next((f for f in folders if f.get('name')=='melSanKel'),None)
@@ -188,6 +192,7 @@ def _save(root, apps, read_env, env, progress):
     for a in apps:
         slug=a['slug']
         if slug not in catalogue.core_slugs():continue
+        mark=new_password(root,slug);made=mark.exists()
         for name,creds in logins(slug,a['name'],read_env(root/slug/'.env'),read_env,root):
             legacy_name='melSanKel - '+name
             old_item=byname.get(name) or byname.get(legacy_name)
@@ -198,7 +203,7 @@ def _save(root, apps, read_env, env, progress):
                 notes=updated.get('notes') or ''
                 repo='https://github.com/GlacialPigeon/melSanKel'
                 if repo not in notes:updated['notes']=notes.rstrip()+('\n' if notes.strip() else '')+repo
-                if name in CHANGED and (old_item.get('login') or {}).get('password')!=creds[1]:
+                if (made or name in CHANGED) and (old_item.get('login') or {}).get('password')!=creds[1]:
                     updated['login']={**(old_item.get('login') or {}),'password':creds[1]};changed.append(name)
                 if updated!=old_item:edit_item(updated,env)
                 byname[name]=updated
@@ -211,6 +216,7 @@ def _save(root, apps, read_env, env, progress):
             item.update({'name':name,'type':1,'folderId':folder['id'],'login':login_template,'notes':'Created automatically by melSanKel. The password is also stored in the .env file of the service.\nhttps://github.com/GlacialPigeon/melSanKel'})
             create('item',item,env)
             saved.append(name)
+        mark.unlink(missing_ok=True)
     cli(['sync'],env)
     return saved,changed
 

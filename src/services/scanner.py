@@ -9,6 +9,7 @@ LABEL = 'Scanner'
 ORDER = 130
 CHANGELOG = 'https://github.com/crazy-max/docker-samba/releases'
 EXTRA_OF = 'paperless'
+CHANGED_LOGINS = (LABEL,)  # nobody can change it but melSanKel: `mlsk scanner on` makes a new one
 CREDENTIALS = ('SCANNER_USER', 'SCANNER_PASSWORD', None)
 RESTART_ORDER = 21
 SHARE = 'scanner'
