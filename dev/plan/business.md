@@ -49,17 +49,18 @@ Potrjene 26. 12. 2026:
 | B35 | Glavni račun storitev je `mlsk-admin` (kjer je potreben e-naslov, `mlsk-admin@DOMENA`), ne ime uporabnika sistema; uporabnik za SSH in lastnik datotek se ne spremeni. Ustvarjena gesla imajo 24 znakov, skener 12 lahko berljivih. Velja za nove namestitve, obnova ohrani imena in gesla iz kopije. Nadomesti `USER@DOMAIN`. Potrjeno 30. 12. 2026. |
 | B36 | Program ne navaja cen, paketov in pogojev drugih podjetij, ker se spremenijo in bi bile informacije napačne; za to je odgovoren uporabnik. Nadomesti zahtevo, da program pove, za kaj velja brezplačni paket Tailscale. Lastnik, 30. 12. 2026. |
 | B37 | Pošta ima tri enakovredne poti: predal podjetja na njegovi glavni domeni (`Another provider`), pošiljanje z domene strežnika in Gmail za dom ali majhno ekipo. Strežnik ima lahko svojo domeno (`domena1.si`), pošta pa ostane na glavni (`domena.si`); urejenih predalov podjetja se program ne dotika. Lastnik, 30. 12. 2026. |
+| B38 | Prijave strežnika vidi samo `owner`, v zbirki `Server`. Oseba `it` vidi samo svoje prijave in tisto, kar `owner` namenoma deli, in ne more delovati v imenu druge osebe: v Nextcloud je navaden uporabnik, v Paperless ureja samo polja in poti shranjevanja. Orodja za upravljanje za zdaj nimajo osebnih računov. Spremeni stolpec `it` v razdelku 2, koda sledi po obnovi na Debian VM. Lastnik, 30. 12. 2026. |
 
 ## 2. Vloge in pravice
 
 | Storitev | `owner` | `it` | `user` |
 |---|---|---|---|
-| Vaultwarden | lastnik organizacije | svoj trezor, zbirka IT | svoj trezor, skupne zbirke, zbirke skupin |
-| Nextcloud | vse skupne mape | skrbnik | svoje datoteke, mape skupin |
-| Paperless | vsi dokumenti | nastavitve | svoji dokumenti, dokumenti skupin |
-| UrBackup | pregled | vse | obnova svojega računalnika prek odjemalca, brez spletnega računa |
-| Pi-hole, NPM, Kuma, WUD, Beszel, Mailpit | ne | da | ne |
-| Strežnik in `mlsk` | ne | da | ne |
+| Vaultwarden | lastnik organizacije, zbirka `Server` | svoj trezor, skupne zbirke, zbirke skupin, zbirka IT | svoj trezor, skupne zbirke, zbirke skupin |
+| Nextcloud | vse skupne mape | svoje datoteke, mape skupin | svoje datoteke, mape skupin |
+| Paperless | vsi dokumenti | svoji dokumenti, dokumenti skupin, polja in poti shranjevanja | svoji dokumenti, dokumenti skupin |
+| UrBackup | da | ne | obnova svojega računalnika prek odjemalca, brez spletnega računa |
+| Pi-hole, NPM, Kuma, WUD, Beszel, Mailpit | da | ne | ne |
+| Strežnik in `mlsk` | da | ne | ne |
 
 Omejitev, ki jo mora stranka poznati: kdor ima `root`, lahko pride do datotek v Nextcloudu in Paperlessu. Vsebina trezorjev v Vaultwardenu je šifrirana in je tudi `it` ne more prebrati.
 
@@ -246,7 +247,7 @@ Izvedeno (G6), kar je drugače ali natančneje kot v osnutku spodaj:
 - Vsebniki: `paperless-ngx`, PostgreSQL, Redis, Gotenberg in Tika za pisarniške datoteke in pošto.
 - Dokument brez lastnika vidijo vsi uporabniki. Zato program ustvari delovni tok, ki vsakemu uvozu določi lastnika ali skupino. Brez ujemanja dobi lastnika `owner`.
 - Vhodne mape po skupinah: `consume/<group>`.
-- Tehnični skrbniški račun je last programa, geslo je v zbirki IT.
+- Tehnični skrbniški račun je last programa, geslo je v zbirki `Server`, ki jo vidi samo `owner`.
 - Skener (B12): `mlsk scanner on` zažene Sambo z eno mapo na skupino, samo pisanje, lastno geslo, samo lokalno omrežje.
 - Obvestila: ne deluje, nova različica, uvoz ni uspel, datoteka stoji v vhodni mapi več kot eno uro.
 - Program ne trdi, da je to potrjen elektronski arhiv. Izvirnike hrani stranka po svojih predpisih.
