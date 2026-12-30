@@ -160,3 +160,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 3 | `Ctrl+C` pri začetnih vprašanjih je izpisal `Interrupted.` dvakrat in ni povedal, kako naprej | potrjeno 30. 12. 2026, popravljeno v `281ac33`: enkrat `Installation paused. Resume with:` in ukaz |
 | 4 | Prost prostor istega diska je bil `112.1 GiB` in `120 GB` | potrjeno 30. 12. 2026, popravljeno v `120de01`: povsod GiB, od 1024 GiB naprej TiB |
 | 5 | Pri dodatkih vprašanji za jezik in za mesto kopij ne povesta, za katero storitev gre (Paperless, UrBackup) | zapisano 30. 12. 2026, predlog lastnika; besedilo še ni potrjeno, koda po obnovi |
+| 6 | Povzetek pred namestitvijo ne pokaže, kam gredo kopije računalnikov in kateri jezik ima Paperless | zapisano 30. 12. 2026, besedilo še ni predlagano, koda po obnovi |
+| 7 | Ob nadaljevanju začetnih vprašanj se pri shranjeni domeni ponovijo navodila za vnos, čeprav vprašanja ni več | zapisano 30. 12. 2026, koda po obnovi |
+
+Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
