@@ -23,16 +23,25 @@ def _save(config,outside):
     config['access']={'outside':outside}
     setup_config.save(setup_config.config_path(),config,replace=True)
 
-def _set_up(way):
+def _set_up(way,ready=lambda:None):
     """The scripts skip what is finished."""
-    code=subprocess.run(['bash',*_script('access.sh')]).returncode
+    code=subprocess.run(['bash',*_script('access.sh'),'',way.ID]).returncode
     if code:raise SystemExit(code)
+    ready()
     history.add('access.on',id=way.ID,way=way.LABEL)
     _status('',f'Your services can be reached from outside with {way.LABEL}','success')
 
+def _change(way):
+    """What is open, when the way is set up already: no script has anything to do."""
+    if way.step():
+        history.add('access.on',id=way.ID,way=way.LABEL)
+        columns([('Open services',', '.join(way.open_names()) or 'none')])
+
 def _add(config,way):
-    _save(config,ways.with_added(ways.saved(config),way.ID))
-    _set_up(way)
+    """A way that needs no service of its own is in the settings only when it works: the checks look for everything that is there."""
+    settings=lambda:_save(config,ways.with_added(ways.saved(config),way.ID))
+    if hasattr(way,'publishable'):settings();_set_up(way)
+    else:_set_up(way,settings)
 
 def _turn_off(config,way):
     """First it stops, then the settings and the list of services follow. What is left at the provider is deleted by the person."""
@@ -53,17 +62,22 @@ def show_nameserver():
     split_dns.guide(config['domain']['name'],config['network']['host_ip'])
 
 def show():
+    os.environ['MLSK_ACCESS']='1'  # nothing here pauses an installation, also not in the scripts
     config=setup_config.load()
     used=ways.chosen(config)
     others=[way for way in ways.offered(config['domain']['provider']) if way not in used]
     _heading('ACCESS FROM OUTSIDE')
-    if used:columns([(way.LABEL,'on') for way in used])
+    if used:
+        rows=[(way.LABEL,'on') for way in used]
+        names=[name for way in used if hasattr(way,'open_names') for name in way.open_names()]
+        columns([*rows,*([('Open services',', '.join(names))] if names else [])])
     else:print('  Your services work only in this network.')
     blank_line()
     actions=[]  # (text, explanation, what it does)
     for way in used:
-        actions.append((f'Set up {way.LABEL} again','',lambda way=way:_set_up(way)))
-        if hasattr(way,'turn_off'):actions.append((f'Turn off {way.LABEL}','',lambda way=way:_turn_off(config,way)))
+        if hasattr(way,'open_names') and way.open_names():actions.append((*way.CHANGE,lambda way=way:_change(way)))
+        else:actions.append((f'Set up {way.LABEL} again','',lambda way=way:_set_up(way)))
+        if hasattr(way,'turn_off'):actions.append((*getattr(way,'OFF',(f'Turn off {way.LABEL}','')),lambda way=way:_turn_off(config,way)))
     actions+=[(f'Add {way.LABEL}',way.NOTE,lambda way=way:_add(config,way)) for way in others]
     actions.append(('Change nothing','',None))
     for number,(label,note,_) in enumerate(actions,1):

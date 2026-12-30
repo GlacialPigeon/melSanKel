@@ -257,7 +257,7 @@ def kuma_setup(repair=False):
         except kuma_api.KumaError as error:
             raise RuntimeError(str(error)+'. Check the service with: mlsk logs uptime-kuma') from None
         if needed:
-            username,secret=catalogue.USER,catalogue.password(24)
+            username,secret=catalogue.ADMIN,catalogue.password()
             try:
                 kuma_api.create_account(_kuma_runner,username,secret)
             except kuma_api.KumaError as error:

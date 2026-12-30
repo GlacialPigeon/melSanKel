@@ -167,7 +167,7 @@ def entry():
         sys.exit(128+13)  # as every program that SIGPIPE ends
     except (interaction.Paused,EOFError):
         # Only a step of the installation goes on with `install.sh continue`; any other command just ends.
-        if os.environ.get('MLSK_PHASE') or sys.argv[1:2]==['internal']:interaction.paused()
+        if os.environ.get('MLSK_PHASE') or sys.argv[1:2]==['internal'] and not os.environ.get('MLSK_ACCESS'):interaction.paused()
         else:blank_line();print('  Stopped.')
         sys.exit(3)
     except (OSError,ValueError,RuntimeError,subprocess.CalledProcessError,tarfile.TarError,EOFError) as e:

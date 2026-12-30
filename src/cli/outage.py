@@ -37,10 +37,10 @@ def setup():
     if 'HEARTBEAT_URL' not in (base.ROOT/'beszel/compose.yaml').read_text():
         base.abort('This installation was made before the alarm existed, so its Beszel cannot call an outside service.')
     _heading('ALARM FROM OUTSIDE')
-    print('  When the server is off or has no internet, it cannot tell you. A free outside service can: the server calls it every minute, '
+    print('  When the server is off or has no internet, it cannot tell you. An outside service can: the server calls it every minute, '
           'and when the calls stop, the service writes to you.')
     blank_line()
-    print('  1. Open https://healthchecks.io and make a free account.')
+    print('  1. Open https://healthchecks.io and make an account.')
     print('  2. Add a check: period 5 minutes, grace time 5 minutes.')
     print('  3. Copy its ping URL.')
     blank_line()

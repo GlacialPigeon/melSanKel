@@ -6,7 +6,7 @@ import access
 import core_images
 import extras
 import plugins
-from setup_config import derived_email, load, validate
+from setup_config import ADMIN, admin_email, load, validate
 
 HOST = ROUTER = DOMAIN = EMAIL = ADMIN_EMAIL = TZ = USER = PROXY_CIDR = ""
 USER_UID = USER_GID = 0
@@ -33,7 +33,7 @@ def configure(cfg):
     ROUTER = cfg["network"]["gateway"]
     DOMAIN = cfg["domain"]["name"]
     EMAIL = "noreply@" + DOMAIN
-    ADMIN_EMAIL = derived_email(cfg["system"]["username"], cfg["domain"]["name"])
+    ADMIN_EMAIL = admin_email(cfg["domain"]["name"])
     TZ = cfg["system"]["timezone"]
     USER = cfg["system"]["username"]
     USER_UID = cfg["system"]["uid"]
@@ -59,7 +59,7 @@ def _expand(value):
         for old, new in (
             ("__MLSK_DOMAIN__", DOMAIN),
             ("__MLSK_IP__", HOST),
-            ("__MLSK_USER__", USER),
+            ("__MLSK_ADMIN__", ADMIN),
             ("__MLSK_MAIL_FROM__", EMAIL),
             ("__MLSK_LE_EMAIL__", ADMIN_EMAIL),
             ("__MLSK_PROXY_CIDR__", PROXY_CIDR),
@@ -103,10 +103,17 @@ def secret(n=32):
     """Internal application keys (n bytes), NOT user passwords."""
     return secrets.token_hex(n)
 
-def password(length=14):
-    """Generate a random alphanumeric application password."""
-    alphabet=string.ascii_letters+string.digits
-    return ''.join(secrets.choice(alphabet) for _ in range(length))
+PASSWORD_SIGNS='-_.'  # signs that mean nothing in .env, in Compose, in USER:PASSWORD and in an address
+TYPED='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'  # without 0 O o 1 l I
+
+def password(length=24):
+    """A random password that is kept in Vaultwarden (B35). It starts with a letter, so no program takes it for an option."""
+    alphabet=string.ascii_letters+string.digits+PASSWORD_SIGNS
+    return secrets.choice(string.ascii_letters)+''.join(secrets.choice(alphabet) for _ in range(length-1))
+
+def typed_password(length=12):
+    """A random password that somebody enters on the screen of a printer (B35)."""
+    return ''.join(secrets.choice(TYPED) for _ in range(length))
 def ref(k):return '${'+k+'}'
 
 def ntfy_templates():

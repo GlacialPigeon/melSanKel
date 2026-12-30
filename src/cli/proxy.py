@@ -1,5 +1,5 @@
 """Nginx Proxy Manager: the HTTPS certificate and the proxy hosts."""
-import datetime, json, secrets, subprocess, sys, time
+import datetime, json, os, secrets, subprocess, sys, time
 import urllib.error, urllib.request
 from datetime import timezone
 from terminal_format import blank_line, columns, format_time, status as _status
@@ -65,18 +65,26 @@ def certificate_ready(client):
     _status('',f'Certificate for {base.WILDCARD} is ready','success')
     return True
 
+def _leave():
+    """The last answer: there is an installation to pause, or a command that is only stopped (`mlsk access`)."""
+    return 'Stop' if os.environ.get('MLSK_ACCESS') else 'Pause installation'
+
 def choose(*choices):
     """The number of the choice. One more answer is added at the end, which pauses."""
-    options=[*choices,'Pause installation']
+    options=[*choices,_leave()]
     print('\n'+''.join(f'  [{number}] {text}\n' for number,text in enumerate(options,1)))
     selected=int(interaction.choice(tuple(str(number) for number in range(1,len(options)+1))))
     if selected==len(options):raise interaction.Paused()
     print()
     return selected
 
+# The tunnel always comes with https, so `ssl_forced` cannot see that the visitor used http://. Cloudflare says so
+# in CF-Visitor. X-Forwarded-Proto is not used: through a tunnel it is not reliable, and a wrong one would never stop redirecting.
+TO_HTTPS="""if ($http_cf_visitor ~ '"scheme":"http"') { return 301 https://$host$request_uri; }"""
+
 def choose_some(*options):
     """The numbers of one or more choices; the last answer pauses and stands alone."""
-    options=[*options,'Pause installation'];last=str(len(options))
+    options=[*options,_leave()];last=str(len(options))
     print('\n'+''.join(f'  [{number}] {text}\n' for number,text in enumerate(options,1)))
     selected=interaction.choices([str(number) for number in range(1,len(options)+1)],alone=(last,))
     if last in selected:raise interaction.Paused()
@@ -248,7 +256,8 @@ def proxy_sync(announce=False):
         # N9: without these nginx limits an upload to 1 MB (Vaultwarden attachments) and ends a connection after 60 s.
         # A visitor through the tunnel comes from the container of it; Cloudflare says who it really is, and nobody else may (P7).
         extra=f'set_real_ip_from {catalogue.PROXY_CIDR};\nreal_ip_header CF-Connecting-IP;\n'
-        extra+='client_max_body_size 0;\nproxy_read_timeout 600s;\nproxy_send_timeout 600s;'
+        extra+='client_max_body_size 0;\nproxy_read_timeout 600s;\nproxy_send_timeout 600s;\n'
+        extra+=TO_HTTPS
         data={'domain_names':[host],'forward_scheme':scheme,'forward_host':target,
               'forward_port':int(port),'certificate_id':cid,'ssl_forced':True,
               'hsts_enabled':False,'hsts_subdomains':False,'http2_support':True,

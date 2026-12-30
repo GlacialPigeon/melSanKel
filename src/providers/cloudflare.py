@@ -54,9 +54,12 @@ def token_help() -> str:
 
 
 def token_steps() -> list[str]:
-    return ['  1. Choose Create Token, then the template "Edit zone DNS"',
-            "  2. Under Zone Resources choose only your domain",
-            "  3. Create the token and copy it. Cloudflare shows it only once."]
+    return ['  1. Choose Create token, then the template "Edit zone DNS"',
+            "  2. Enter a name for the token, for example your domain name",
+            '  3. At Zone policy choose the pencil, then your domain in the field "Select...". Close it with the X above the field.',
+            '  4. Make sure that the token does not expire: "No expiration" is selected. Leave everything else as it is.',
+            "  5. Choose Continue to summary, then Create Token",
+            "  6. Copy the token now, it is shown only once. Keep it until step 5 is finished."]
 
 
 class Problem(Exception):

@@ -16,8 +16,7 @@ EXTRA_ORDER = 1  # the first in the question of the extras
 HOMEPAGE = ('Files & documents', 'nextcloud', 'Files and calendars', 19)
 CREDENTIALS = ('NEXTCLOUD_ADMIN_USER', 'NEXTCLOUD_ADMIN_PASSWORD', None)
 MAIL_SENDER = 'MAIL_SENDER'
-FROM_OUTSIDE = ('Everybody on the internet can open the login page of Nextcloud.\n'
-                'Turn on two-factor authentication in it first: your picture, then Personal settings, then Security.')
+FROM_OUTSIDE = 'your picture, Personal settings, Security'
 RESTART_ORDER = 19
 START_SECONDS = 900  # the first start and a new version prepare the database; a small device needs minutes
 SPACE_GIB = 6
@@ -71,7 +70,7 @@ def build(shared):
            'NEXTCLOUD_DOMAIN': 'nextcloud.__MLSK_DOMAIN__', 'PROXY_NETWORK': '__MLSK_PROXY_CIDR__', 'MAIL_SENDER': c.EMAIL,
            'PHP_MEMORY_LIMIT': '512M', 'PHP_UPLOAD_LIMIT': '16G'}
     a = c.App(ID, LABEL, 'Files & documents', 'nextcloud', 80, ['./html:/var/www/html'],
-              {**env, 'NEXTCLOUD_ADMIN_USER': c.USER, 'NEXTCLOUD_ADMIN_PASSWORD': c.password(20)}, uid=WEB,
+              {**env, 'NEXTCLOUD_ADMIN_USER': c.ADMIN, 'NEXTCLOUD_ADMIN_PASSWORD': c.password()}, uid=WEB,
               login='Sign in with NEXTCLOUD_ADMIN_USER and NEXTCLOUD_ADMIN_PASSWORD from .env (they are also in Vaultwarden).',
               source='https://docs.nextcloud.com')
     a.env[READY] = ''

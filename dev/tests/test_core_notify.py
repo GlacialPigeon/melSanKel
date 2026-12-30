@@ -39,7 +39,7 @@ assert ntfy['NTFY_CACHE_DURATION'] == '168h' and 'journal_mode = WAL' in ntfy['N
 assert ntfy['NTFY_AUTH_DEFAULT_ACCESS'] == 'deny-all'
 assert ntfy['NTFY_PUBLISHER_USER'] == 'publisher' and ntfy['NTFY_READER_USER'] == 'reader'
 passwords = {ntfy[k] for k in ('NTFY_ADMIN_PASSWORD', 'NTFY_PUBLISHER_PASSWORD', 'NTFY_READER_PASSWORD')}
-assert len(passwords) == 3 and all(len(v) == 14 and v.isalnum() for v in passwords)
+assert len(passwords) == 3 and all(len(v) == 24 and v[0].isalpha() for v in passwords)
 assert 'NTFY_PUBLISHER_TOKEN' not in ntfy  # created by ntfy-init, not by the generator
 env = yaml.safe_load((root / 'ntfy/compose.yaml').read_text())['services']['app']['environment']
 assert 'NTFY_PUBLISHER_PASSWORD' not in env and 'NTFY_READER_PASSWORD' not in env and 'NTFY_ADMIN_PASSWORD' not in env  # not inside the container

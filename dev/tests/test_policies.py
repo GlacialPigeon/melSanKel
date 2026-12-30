@@ -26,9 +26,9 @@ with tempfile.TemporaryDirectory(prefix='melsankel-policies-') as d:
         assert all(svc['restart']=='${RESTART_POLICY}' for svc in c['services'].values())
         for k,value in env.items():
             if k in ('FTLCONF_webserver_api_password','INITIAL_ADMIN_PASSWORD','NTFY_ADMIN_PASSWORD'):
-                assert len(value)==14 and value.isalnum(),(app['slug'],k)
+                assert len(value)==24 and value[0].isalpha(),(app['slug'],k)
     assert 'NTFY_TOPIC' not in read_env(base/'ntfy/.env')
-    assert len(read_env(base/'mailpit/.env')['MP_UI_AUTH'].split(':')[1])==14
+    assert len(read_env(base/'mailpit/.env')['MP_UI_AUTH'].split(':')[1])==24
     a=json.loads((base/'autokuma/monitors/mailpit.json').read_text())
     assert a['active'] is True
     import backup_manager

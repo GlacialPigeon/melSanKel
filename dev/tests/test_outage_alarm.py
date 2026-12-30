@@ -65,11 +65,11 @@ class OutageAlarm(unittest.TestCase):
         self.assertIn("""ALARM FROM OUTSIDE
 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
 
-  When the server is off or has no internet, it cannot tell you. A free outside
+  When the server is off or has no internet, it cannot tell you. An outside
   service can: the server calls it every minute, and when the calls stop, the
   service writes to you.
 
-  1. Open https://healthchecks.io and make a free account.
+  1. Open https://healthchecks.io and make an account.
   2. Add a check: period 5 minutes, grace time 5 minutes.
   3. Copy its ping URL.
 

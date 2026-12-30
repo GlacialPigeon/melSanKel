@@ -19,7 +19,7 @@ PORTS = 'scans from your printer or scanner'
 
 def build(shared):
     """Creates the App of this service. `shared` carries values that a later service needs."""
-    password = c.password()
+    password = c.typed_password()
     a = c.App(ID, LABEL, 'Files & documents', 'crazymax/samba', env={'SCANNER_USER': SHARE, 'SCANNER_PASSWORD': password},
               mounts=['./samba.json:/data/config.yml:ro', './password:/run/scanner-password:ro', f'../{EXTRA_OF}/consume:/scanner'],
               login='Only for a scanner or a printer in your network. The folder, the user name and the password: mlsk scanner',

@@ -39,9 +39,9 @@ for username, domain, ip, uid, gid in [
         env = read_env(root / "pihole" / ".env")
         assert env["FTLCONF_misc_dnsmasq_lines"] == f"address=/{domain}/{ip}"
         assert read_env(root / "ntfy" / ".env")["NTFY_BASE_URL"] == "https://ntfy." + domain
-        from setup_config import derived_email
-        assert read_env(root / "nginx-proxy-manager" / ".env")["INITIAL_ADMIN_EMAIL"] == derived_email(username, domain)
-        assert read_env(root / "mailpit" / ".env")["MAILPIT_LOGIN_USER"] == username
+        from setup_config import admin_email
+        assert read_env(root / "nginx-proxy-manager" / ".env")["INITIAL_ADMIN_EMAIL"] == admin_email(domain)
+        assert read_env(root / "mailpit" / ".env")["MAILPIT_LOGIN_USER"] == "mlsk-admin"
         before = {a["slug"]: (root / a["slug"] / ".env").read_bytes() for a in apps}
         render(root, permissions=False, config=cfg)
         assert all(before[a["slug"]] == (root / a["slug"] / ".env").read_bytes() for a in apps)

@@ -122,7 +122,8 @@ class Files(unittest.TestCase):
         with patch.object(host_storage, 'external_mounts', lambda: mounts), patch('shutil.disk_usage', usage):
             text, _, place = self.go(module.choose_place, typed=['1'])
             self.assertEqual(place, '/mnt/backup')
-            self.assertIn('  Where should the backups of the computers go?\n  They need a lot of space, best on a disk of their own.\n\n'
+            self.assertIn('  Where should the backups of the computers go?\n  They need a lot of space, best on a disk of their own.\n'
+                          '  Only disks connected to this server can be used, not a NAS or a network share.\n\n'
                           '  [1] /mnt/backup   2.0 TiB, 112.1 GiB free\n  [2] On the disk of this server, 180.0 GiB free\n', text)
             self.assertNotIn('If this disk fails', text)
             text, _, place = self.go(module.choose_place, typed=['2'])

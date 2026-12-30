@@ -6,6 +6,7 @@ LABEL='Cloudflare Tunnel'
 ORDER=110
 CHANGELOG='https://github.com/cloudflare/cloudflared/releases'
 RESTART_ORDER = 90
+OPEN='OPEN_FROM_OUTSIDE'  # the names that are open, with commas between them; for `mlsk access`, the container does not need them
 METRICS='127.0.0.1:2000'  # only inside the container, for the check below
 
 
@@ -19,7 +20,7 @@ def not_ready(env):
 
 def build(shared):
     """Creates the App of this service. `shared` carries values that a later service needs."""
-    a=c.App('cloudflared','Cloudflare Tunnel','Network','cloudflare/cloudflared',env={'TUNNEL_TOKEN':''},login='No interface. What is open is in the Cloudflare dashboard; change it with: mlsk access',source='https://github.com/cloudflare/cloudflared')
+    a=c.App('cloudflared','Cloudflare Tunnel','Network','cloudflare/cloudflared',env={'TUNNEL_TOKEN':'',OPEN:''},login='No interface. What is open is in the Cloudflare dashboard; change it with: mlsk access',source='https://github.com/cloudflare/cloudflared')
     app=a.compose['services']['app']
     app['command']=['tunnel','--no-autoupdate','--metrics',METRICS,'run']
     # Healthy means connected. The image has no shell, so the program asks itself.

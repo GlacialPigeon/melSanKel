@@ -52,6 +52,7 @@ def choose_place():
     own = 'On the disk of this server, ' + _space(shutil.disk_usage('/').free) + ' free'
     print('  Where should the backups of the computers go?')
     print('  They need a lot of space, best on a disk of their own.')
+    print('  Only disks connected to this server can be used, not a NAS or a network share.')
     blank_line()
     for number, path in enumerate(disks, 1):
         usage = shutil.disk_usage(path)
@@ -98,7 +99,7 @@ def build(shared):
     app['ports'] = [f'127.0.0.1:{a.port}:{WEB}', f'{c.HOST}:{PORT}:{PORT}']
     app['tmpfs'] = ['/var/log']
     app['healthcheck'] = {'test': ['CMD', 'bash', '-c', f'</dev/tcp/127.0.0.1/{WEB}'], 'interval': '30s', 'timeout': '5s', 'retries': 5, 'start_period': '180s'}
-    a.env.update({'URBACKUP_USER': c.USER, 'URBACKUP_PASSWORD': c.password(), 'BACKUP_PLACE': place, READY: ''})  # not for the container
+    a.env.update({'URBACKUP_USER': c.ADMIN, 'URBACKUP_PASSWORD': c.password(), 'BACKUP_PLACE': place, READY: ''})  # not for the container
 
 
 def api(root):

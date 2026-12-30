@@ -47,7 +47,7 @@ for key, value in expected.items():
     assert wud['environment']['WUD_TRIGGER_DOCKERCOMPOSE_MEL_' + key] == '${WUD_TRIGGER_DOCKERCOMPOSE_MEL_' + key + '}'
 assert not any(k.startswith('WUD_TRIGGER_DOCKERCOMPOSE_MEL_') and k.endswith('_AUTO') and v != 'false' for k, v in env.items())
 # W1: the login of the web interface; the session secret is long and random (and not shared by two installations)
-assert env['WUD_AUTH_ADMIN_USER'] == 'operator' and len(env['WUD_AUTH_ADMIN_PASSWORD']) == 14
+assert env['WUD_AUTH_ADMIN_USER'] == 'mlsk-admin' and len(env['WUD_AUTH_ADMIN_PASSWORD']) == 24
 assert len(env['WUD_AUTH_SESSION_SECRET']) >= 32
 assert env['WUD_AUTH_SESSION_SECRET'] != catalogue.read_env(rendered()[0] / 'wud/.env')['WUD_AUTH_SESSION_SECRET']
 assert ':' not in env['WUD_AUTH_ADMIN_PASSWORD'] and ':' not in env['WUD_AUTH_ADMIN_USER']  # HTTP Basic cannot carry a colon
@@ -295,7 +295,7 @@ def run_updates(address, answer):
     return code, out.getvalue(), fetched
 code, shown, fetched = run_updates('172.18.0.9:3000', sample)
 assert code == 0 and 'Pihole' in shown and 'A major update may need migration' in shown and 'Start an update with the button RUN' in shown
-assert fetched.call_args.args[:3] == ('172.18.0.9:3000', 'operator', env['WUD_AUTH_ADMIN_PASSWORD']) and env['WUD_AUTH_ADMIN_PASSWORD'] not in shown
+assert fetched.call_args.args[:3] == ('172.18.0.9:3000', 'mlsk-admin', env['WUD_AUTH_ADMIN_PASSWORD']) and env['WUD_AUTH_ADMIN_PASSWORD'] not in shown
 code, shown, _ = run_updates('172.18.0.9:3000', [item('vaultwarden', 'tag', '1.32.1', '1.33.0', 'minor')])
 assert code == 0 and 'major update' not in shown
 code, shown, _ = run_updates('172.18.0.9:3000', [])

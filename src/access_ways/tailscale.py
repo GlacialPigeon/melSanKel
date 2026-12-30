@@ -4,8 +4,7 @@ The steps are scripts/access-tailscale.sh: the package, the sign-in, the route t
 ID = 'tailscale'
 LABEL = 'Tailscale'
 ORDER = 20
-NOTE = ('Private, for all services. Every device needs the Tailscale app.\n'
-        'The free plan is not for business use.')
+NOTE = 'Private, for all services. Every device needs the Tailscale app.'
 ACCOUNT = 'Tailscale'
 MANUAL_STEP = 'the sign-in to Tailscale and the approval of the route'
 STEP_NOTE = 'About 3 minutes. You sign in to Tailscale and change two settings in the browser.'

@@ -19,8 +19,7 @@ OPTION = {'key': 'paperless_languages', 'question': 'In which language are most 
 HOMEPAGE = ('Files & documents', 'paperless-ngx', 'Documents', 20)
 CREDENTIALS = ('PAPERLESS_ADMIN_USER', 'PAPERLESS_ADMIN_PASSWORD', None)
 MAIL_SENDER = 'PAPERLESS_EMAIL_FROM'
-FROM_OUTSIDE = ('Everybody on the internet can open the login page of Paperless.\n'
-                'Turn on two-factor authentication in it first: your name, then My Profile.')
+FROM_OUTSIDE = 'your name, My Profile'
 RESTART_ORDER = 20
 START_SECONDS = 600  # the first start prepares the database; a small device needs minutes
 SPACE_GIB = 8  # its programs take almost 6
@@ -43,7 +42,7 @@ def build(shared):
                *(f'./languages/{name}.traineddata:{TESSDATA}{name}.traineddata:ro' for name in _own_languages(languages))],
               {'PAPERLESS_URL': 'https://paperless.__MLSK_DOMAIN__', 'PAPERLESS_SECRET_KEY': c.secret(), 'PAPERLESS_REDIS': 'redis://redis:6379',
                'PAPERLESS_DBENGINE': 'postgresql', 'PAPERLESS_DBHOST': 'db', 'PAPERLESS_DBPASS': database,
-               'PAPERLESS_ADMIN_USER': c.USER, 'PAPERLESS_ADMIN_PASSWORD': c.password(), 'PAPERLESS_ADMIN_MAIL': '__MLSK_LE_EMAIL__',
+               'PAPERLESS_ADMIN_USER': c.ADMIN, 'PAPERLESS_ADMIN_PASSWORD': c.password(), 'PAPERLESS_ADMIN_MAIL': '__MLSK_LE_EMAIL__',
                'PAPERLESS_TIME_ZONE': c.TZ, 'PAPERLESS_OCR_LANGUAGE': '+'.join(languages),
                'PAPERLESS_TIKA_ENABLED': '1', 'PAPERLESS_TIKA_ENDPOINT': 'http://tika:9998', 'PAPERLESS_TIKA_GOTENBERG_ENDPOINT': 'http://gotenberg:3000',
                # What a scanner saves in the folder of a group gets the name of the group as a tag.

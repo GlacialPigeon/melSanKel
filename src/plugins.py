@@ -89,6 +89,9 @@ INTERFACES: dict[str, dict] = {
             "step": callable,          # () -> the part of its script that is written in Python (`mlsk internal access-way ID`)
             "turn_off": callable,      # () -> stops it on this server, returns a note or nothing; needs `removal` too
             "removal": callable,       # (domain) -> what a person deletes there when it is not used any more
+            "CHANGE": tuple,           # (choice, explanation) in the menu of `mlsk access` when something is open; `step` asks what changes
+            "OFF": tuple,              # (choice, explanation) there for `turn_off`
+            "open_names": callable,    # () -> names of the services that are open to the internet now
             "publishable": callable,   # (apps, domain) -> what it can open to the internet, chosen one by one
             "ACCOUNT": str,            # the account to have ready, when it is another one than that of the domain
             "LINK": tuple,             # (name, icon, address) for the Homepage
@@ -139,7 +142,7 @@ INTERFACES: dict[str, dict] = {
             "EXPECTED_STATUS": tuple,  # HTTP statuses that mean it is healthy (default: the usual ones)
             "RESTART_ORDER": int,      # position when the services start again after a backup
             "STEP": str,               # installation step that starts it (dns-core, core, monitoring, ...)
-            "FROM_OUTSIDE": str,       # it may be opened to the internet; the text is what the person does first, or empty
+            "FROM_OUTSIDE": str,       # it may be opened to the internet; the text is where a person turns on two-factor authentication in it
             "DOCKER_ACCESS": str,      # it can control Docker: "to install updates" (src/changes_report.py)
             "PORTS": str,              # what its open ports in the network are for: "backups of the computers"
             "MAIL_SENDER": str,        # it sends mail: the setting in its .env that holds the address of the sender

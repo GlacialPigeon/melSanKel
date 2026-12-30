@@ -60,13 +60,12 @@ class StaleFormat(RuntimeError):
     """The saved installation was made by another version of melSanKel."""
 
 
-def derived_email(username: str, domain: str) -> str:
-    """The address for the NPM administrator and for Let's Encrypt: USER@DOMAIN (48.2).
+ADMIN = "mlsk-admin"  # the main account of every service: not a person, and not the first name that somebody tries (B35)
 
-    It is not a mailbox. When the user name cannot be part of an address, `admin` is used.
-    """
-    candidate = f"{username}@{domain}"
-    return candidate if EMAIL_RE.fullmatch(candidate) and re.fullmatch(r"[A-Za-z0-9._+-]+", username) else f"admin@{domain}"
+
+def admin_email(domain: str) -> str:
+    """The main account where a service wants an address, and the contact for Let's Encrypt. It is not a mailbox."""
+    return f"{ADMIN}@{domain}"
 
 
 def _cmd(*args: str) -> str:
@@ -1099,7 +1098,7 @@ def read_field(key: str) -> str:
         raise ValueError("Unknown configuration field.")
     config = load()
     if key == "domain.email":
-        return derived_email(config["system"]["username"], config["domain"]["name"])
+        return admin_email(config["domain"]["name"])
     if key == "domain.step_note":
         import certificates
         provider = provider_of(config)

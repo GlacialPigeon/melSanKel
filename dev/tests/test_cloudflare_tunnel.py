@@ -66,12 +66,13 @@ class Cloudflare:
 
 
 class Tunnel(unittest.TestCase):
-    def run_step(self, cloud, typed, tokens=('PERSON-SECRET',), opens=(True, True), apps=APPS):
+    def run_step(self, cloud, typed, tokens=('PERSON-SECRET',), opens=(True, True), apps=APPS, now=(), https=True):
         """(screen, .env of the tunnel, started services, paused)"""
         screen, typed, tokens, opens, env, started = io.StringIO(), list(typed), list(tokens), list(opens), {}, []
         real = way.Account
         with patch.object(base, 'apps', lambda: apps), patch.object(catalogue, 'DOMAIN', DOMAIN), patch.object(way, 'Account', lambda d, t: real(d, t, cloud)), \
-                patch.object(base, 'env_update', lambda slug, values: env.update({slug: values})), patch.object(services, 'start', started.append), \
+                patch.object(base, 'env_update', lambda slug, values: env.setdefault(slug, {}).update(values)), patch.object(services, 'start', started.append), \
+                patch.object(way, 'opened', lambda: list(now)), patch.object(way, 'leads_to_https', lambda _h: https), \
                 patch.object(way, 'wait_until_open', lambda _h: opens.pop(0)), patch('builtins.input', lambda _p='': typed.pop(0)), patch('getpass.getpass', lambda _p: tokens.pop(0)), \
                 patch.dict(os.environ, {'COLUMNS': '80', 'NO_COLOR': '1', 'LC_ALL': 'C.UTF-8'}), contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):
             try:
@@ -88,12 +89,30 @@ class Tunnel(unittest.TestCase):
         text, env, started, paused = self.run_step(cloud, ['1 2'])
         self.assertFalse(paused)
         self.assertIn('  Which services do you want to open from outside?\n  You can enter more numbers, for example 1 2.\n\n  [1] Vaultwarden\n  [2] ntfy\n  [3] Pause installation\n', text)
-        self.assertIn('  Create a second token in Cloudflare. It is used now and is not saved.\n\n    https://dash.cloudflare.com/profile/api-tokens\n\n'
-                      '  1. Choose Create Token, then Create Custom Token\n  2. Add the permission Account, Cloudflare Tunnel, Edit\n'
-                      '  3. Add the permission Zone, DNS, Edit\n  4. Under Zone Resources choose only example.com\n', text)
-        self.assertIn('Turn on two-step login in Vaultwarden first: Settings > Security > Two-step login', ' '.join(text.split()))
+        self.assertIn('''OPEN TO EVERYONE
+────────────────
+
+  Everyone on the internet can open the login pages of these services.
+  We strongly recommend two-factor authentication. Turn it on here:
+
+    Vaultwarden  Settings, Security, Two-step login
+    ntfy         not available
+
+  Now melSanKel connects this server to Cloudflare, so no router ports are
+  opened.
+  The first token can only change your domain, so this needs a second token.
+  melSanKel uses it once and does not save it.
+
+    https://dash.cloudflare.com/profile/api-tokens
+
+  1. Choose Create token, then Start from scratch, then Start with an Account
+     policy
+''', text)
+        self.assertIn('  5. At Token expiration choose 7 days. Leave everything else as it is.\n', text)
+        self.assertIn('  Cloudflare may advise you to turn on Bot Fight Mode.\n  Leave it off: it can block the apps on your phone and computer.\n', text)
+        self.assertNotIn('Always Use HTTPS', text)
         self.assertIn('  ✓ The tunnel to Cloudflare is connected\n  ✓ vault.example.com opens from outside\n  ✓ ntfy.example.com opens from outside\n', text)
-        self.assertEqual((env, started), ({'cloudflared': {'TUNNEL_TOKEN': 'TUNNEL-SECRET'}}, ['cloudflared']))
+        self.assertEqual((env, started), ({'cloudflared': {'TUNNEL_TOKEN': 'TUNNEL-SECRET', 'OPEN_FROM_OUTSIDE': f'{VAULT},{NTFY}'}}, ['cloudflared']))
         rules = cloud.config['config']['ingress']
         self.assertEqual([rule.get('hostname') for rule in rules], [VAULT, NTFY, None])
         self.assertEqual(rules[0], {'hostname': VAULT, 'service': 'https://nginx-proxy-manager:443', 'originRequest': {'originServerName': VAULT}})
@@ -115,6 +134,60 @@ class Tunnel(unittest.TestCase):
         self.assertIn('  [2] ntfy\n  [3] Gitea (your own app)\n  [4] Pause installation\n', text)
         self.assertIn('  ! Everybody on the internet can open the login page of Gitea.\n    Turn off open registration in it and use strong passwords.\n', text)
         self.assertEqual([r['name'] for r in cloud.records], ['git.example.com'])
+
+    def test_opening_and_closing_later(self):
+        """Found on the Debian VM: choosing one more service would have closed all the others."""
+        nextcloud = {'slug': 'nextcloud', 'name': 'Nextcloud', 'hostname': 'nextcloud.example.com'}
+        cloud = Cloudflare()
+        self.run_step(cloud, ['1 2'])
+        text, env, *_ = self.run_step(cloud, ['2 3', '1'], apps=[*APPS, nextcloud], now=(VAULT, NTFY))
+        self.assertIn('''  [1] Vaultwarden  open
+  [2] ntfy         open
+  [3] Nextcloud    closed
+  [4] Change nothing
+
+  Which ones do you want to change? An open one is closed, a closed one is
+  opened.
+  You can enter more numbers, for example 1 2.
+
+''', text)
+        self.assertIn('  Close      ntfy\n  Open       Nextcloud\n  Stay open  Vaultwarden\n\n  [1] Yes, continue\n  [2] Choose again\n', text)
+        self.assertNotIn('Pause installation', text)
+        self.assertIn('Turn it on here:\n\n    Nextcloud  your picture', text)
+        self.assertNotIn('Bot Fight Mode', text)
+        self.assertEqual(sorted(r['name'] for r in cloud.records), ['nextcloud.example.com', VAULT])
+        self.assertEqual(env['cloudflared']['OPEN_FROM_OUTSIDE'], f'{VAULT},nextcloud.example.com')
+
+    def test_changing_nothing_and_choosing_again(self):
+        cloud = Cloudflare()
+        text, env, started, paused = self.run_step(cloud, ['1', '2', '3'], tokens=(), now=(VAULT,))
+        self.assertEqual((env, started, paused, cloud.changes), ({}, [], False, []))
+        self.assertEqual(text.count('Which ones do you want to change?'), 2)
+
+    def test_an_application_that_is_gone_is_closed(self):
+        cloud = Cloudflare(records=[{'id': 'g', 'name': 'git.example.com', 'type': 'CNAME', 'content': 'x', 'comment': 'melSanKel'}])
+        self.run_step(cloud, ['2', '1'], now=(VAULT, 'git.example.com'))
+        self.assertEqual(sorted(r['name'] for r in cloud.records), [NTFY, VAULT])
+
+    def test_http_that_stays_http_is_said(self):
+        text, *_ = self.run_step(Cloudflare(), ['1'], opens=(True,), https=False)
+        self.assertIn('! An address with http:// does not lead to https:// here: vault.example.com In Cloudflare choose your domain, SSL/TLS, Edge Certificates, '
+                      'and turn on Always Use HTTPS.', ' '.join(text.split()))
+        self.assertNotIn('Always Use HTTPS', self.run_step(Cloudflare(), ['1'], opens=(True,), https=None)[0])
+
+    def test_where_http_leads(self):
+        import domain_address
+        import http.client
+        for status, location, expected in ((301, 'https://vault.example.com/', True), (200, None, False), (302, '/login', False), (301, 'http://x/', False)):
+            reply = unittest.mock.Mock(status=status, getheader=lambda _n, location=location: location)
+            with patch.object(domain_address, 'ask', lambda *_: {'192.0.2.200'}), patch.object(http.client, 'HTTPConnection') as connection:
+                connection.return_value.getresponse.return_value = reply
+                self.assertIs(way.leads_to_https(VAULT), expected)
+                self.assertEqual(connection.call_args.args, ('192.0.2.200', 80))
+        with patch.object(domain_address, 'ask', lambda *_: None):
+            self.assertIsNone(way.leads_to_https(VAULT))
+        self.assertIn('return 301 https://$host$request_uri;', proxy.TO_HTTPS)
+        self.assertIn('CF_VISITOR', proxy.TO_HTTPS.upper(), 'X-Forwarded-Proto is not reliable through a tunnel')
 
     def test_a_second_time_closes_what_is_not_chosen_and_makes_no_second_tunnel(self):
         cloud = Cloudflare()

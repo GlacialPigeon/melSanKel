@@ -116,7 +116,7 @@ def _set_account_email(client,email):
 
 def _issue(client,token):
     """Request the certificate; when Let's Encrypt refuses our contact address, ask for another one. True when it was issued."""
-    email=catalogue.ADMIN_EMAIL
+    account=email=getattr(client,'login',{}).get('identity') or catalogue.ADMIN_EMAIL
     changed=False
     try:
         for attempt in range(3):
@@ -137,9 +137,9 @@ def _issue(client,token):
     finally:
         if changed:
             try:
-                _set_account_email(client,catalogue.ADMIN_EMAIL)
+                _set_account_email(client,account)
             except (OSError,RuntimeError,ValueError):
-                print(f'  The NPM administrator address could not be set back to {catalogue.ADMIN_EMAIL}. '
+                print(f'  The NPM administrator address could not be set back to {account}. '
                       'melSanKel asks for the NPM login if it cannot sign in.')
 
 def _leads_here():

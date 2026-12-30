@@ -50,9 +50,12 @@ def logins(slug, name, values, read_env, root):
         return service.logins(name,values,lambda other:read_env(root/other/'.env'),root)
     if not hasattr(service,'CREDENTIALS'):return []
     user_key,pass_key,user_default=service.CREDENTIALS
-    user=values.get(user_key,'') if user_key else (catalogue.USER if user_default=='__MLSK_USER__' else user_default)
+    user=values.get(user_key,'') if user_key else (catalogue.ADMIN if user_default=='__MLSK_ADMIN__' else user_default)
     password=values.get(pass_key,'')
     return [(name,(user,password))] if user and password else []
+
+# The template of the Bitwarden CLI holds an example of a two-factor code, and older versions of melSanKel saved it in every login.
+SAMPLE_CODE='JBSWY3DPEHPK3PXP'
 
 def new_password(root, slug):
     """The mark of a service that starts from nothing: an older entry in Vaultwarden has the password of the one that was deleted."""
@@ -205,6 +208,7 @@ def _save(root, apps, read_env, env, progress):
                 if repo not in notes:updated['notes']=notes.rstrip()+('\n' if notes.strip() else '')+repo
                 if (made or name in CHANGED) and (old_item.get('login') or {}).get('password')!=creds[1]:
                     updated['login']={**(old_item.get('login') or {}),'password':creds[1]};changed.append(name)
+                if (updated.get('login') or {}).get('totp')==SAMPLE_CODE:updated['login']={**updated['login'],'totp':None}
                 if updated!=old_item:edit_item(updated,env)
                 byname[name]=updated
                 continue
@@ -212,7 +216,7 @@ def _save(root, apps, read_env, env, progress):
             progress.note(name)
             item=json.loads(cli(['get','template','item'],env).stdout)
             login_template=json.loads(cli(['get','template','item.login'],env).stdout)
-            login_template.update({'username':user,'password':password,'uris':[{'uri':a['url'],'match':1}] if a['url'] else []})
+            login_template.update({'username':user,'password':password,'totp':None,'uris':[{'uri':a['url'],'match':1}] if a['url'] else []})
             item.update({'name':name,'type':1,'folderId':folder['id'],'login':login_template,'notes':'Created automatically by melSanKel. The password is also stored in the .env file of the service.\nhttps://github.com/GlacialPigeon/melSanKel'})
             create('item',item,env)
             saved.append(name)

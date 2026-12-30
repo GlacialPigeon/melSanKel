@@ -26,12 +26,8 @@ def flat(text):
     return ' '.join(text.split())
 
 
-# --- 1. The e-mail is derived: USER@DOMAIN, or admin@DOMAIN (48) -----------------------------------------------------------
-assert s.derived_email('gregor', 'grgpi.duckdns.org') == 'gregor@grgpi.duckdns.org'
-assert s.derived_email('first.last', 'x.duckdns.org') == 'first.last@x.duckdns.org'
-assert s.derived_email('john doe', 'x.duckdns.org') == 'admin@x.duckdns.org'
-assert s.derived_email('a@b', 'x.duckdns.org') == 'admin@x.duckdns.org'
-assert s.derived_email('', 'x.duckdns.org') == 'admin@x.duckdns.org'
+# --- 1. The main account is mlsk-admin, never the user of the system (B35) -----------------------------------------------------------
+assert s.admin_email('x.duckdns.org') == 'mlsk-admin@x.duckdns.org'
 config = sample_config(username='operator', domain='test-lab.duckdns.org')
 assert 'email' not in config['domain']
 config['notifications'] = {'channel': 'ntfy'}
@@ -40,9 +36,11 @@ for source in (ROOT / 'src/setup_config.py').read_text(), (ROOT / 'src/catalogue
     assert "Email for Let's Encrypt notices" not in source and 'Enter a valid email address' not in source
 import catalogue
 catalogue.configure(config)
-assert catalogue.ADMIN_EMAIL == 'operator@test-lab.duckdns.org'
+for made in (catalogue.password(), catalogue.typed_password()):
+    assert re.fullmatch(r'[A-Za-z][A-Za-z0-9._-]{23}|[a-km-np-zA-HJ-NP-Z2-9]{12}', made), made
+assert catalogue.ADMIN_EMAIL == 'mlsk-admin@test-lab.duckdns.org'
 npm = next(a for a in catalogue.build() if a.slug == 'nginx-proxy-manager')
-assert npm.env['INITIAL_ADMIN_EMAIL'] == 'operator@test-lab.duckdns.org'
+assert npm.env['INITIAL_ADMIN_EMAIL'] == 'mlsk-admin@test-lab.duckdns.org'
 assert 'not a mailbox' in npm.login
 
 # --- 2. The format version (18.2) ------------------------------------------------------------------------------------------------
@@ -377,15 +375,15 @@ def run_certificate(results, log, answers=()):
 
 requests, failed, text, asked = run_certificate([True], '')
 assert len(requests) == 1 and not failed and account == []
-assert 'operator@test-lab.duckdns.org' not in text, 'the address is a matter of the owner only when it is refused'
+assert 'mlsk-admin@test-lab.duckdns.org' not in text, 'the address is a matter of the owner only when it is refused'
 requests, failed, text, asked = run_certificate([False, True], 'acme error invalidContact', ['real@example.org'])
 assert len(requests) == 2 and not failed
-assert account == ['real@example.org', 'operator@test-lab.duckdns.org'], account   # the account address is put back
-assert 'did not accept the address operator@test-lab.duckdns.org' in text and 'not saved by melSanKel' in text
+assert account == ['real@example.org', 'mlsk-admin@test-lab.duckdns.org'], account   # the account address is put back
+assert 'did not accept the address mlsk-admin@test-lab.duckdns.org' in text and 'not saved by melSanKel' in text
 requests, failed, text, asked = run_certificate([False], 'connection timed out')
 assert len(requests) == 1 and failed and account == [], 'a failure that is not the address must not ask for another address'
 requests, failed, text, asked = run_certificate([False, False, False], 'invalidContact', ['a@example.org', 'b@example.org'])
-assert len(requests) == 3 and failed and account == ['a@example.org', 'b@example.org', 'operator@test-lab.duckdns.org']
+assert len(requests) == 3 and failed and account == ['a@example.org', 'b@example.org', 'mlsk-admin@test-lab.duckdns.org']
 
 # --- 9. The status shows steps, not phases (R11, T21) ----------------------------------------------------------------------------------------------
 import install_status as st

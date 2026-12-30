@@ -120,7 +120,7 @@ class Screens(unittest.TestCase):
       Your own domain. Needed if you want to reach services from outside without
       a VPN.
   [2] DuckDNS
-      A free name such as mylab.duckdns.org.
+      A name such as mylab.duckdns.org.
   [3] No domain, only this network
       No account needed. You install a certificate on every device.
       Every device must use this server for DNS.''')
@@ -156,8 +156,8 @@ class Screens(unittest.TestCase):
         self.assertNotIn('Full log', text)
         self.assertNotIn('WRONG', text)
         self.assertNotIn('RIGHT', text)
-        self.assertIn('  1. Choose Create Token, then the template "Edit zone DNS"\n', text)
-        self.assertLess(text.index('https://dash.cloudflare.com/profile/api-tokens'), text.index('1. Choose Create Token'))
+        self.assertIn('  1. Choose Create token, then the template "Edit zone DNS"\n', text)
+        self.assertLess(text.index('https://dash.cloudflare.com/profile/api-tokens'), text.index('1. Choose Create token'))
         self.assertLessEqual(max(map(len, text.splitlines())), 90)
 
 

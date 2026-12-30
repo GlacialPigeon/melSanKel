@@ -49,11 +49,11 @@ with tempfile.TemporaryDirectory(prefix='melsankel-static-') as tmp:
         env_path=root/slug/'.env'
         assert (env_path.stat().st_mode & 0o077)==0, slug
     mail=read_env(root/'mailpit/.env')
-    assert mail['MP_UI_AUTH'].startswith('operator:') and len(mail['MP_UI_AUTH'].split(':',1)[1])==14 and mail['MP_UI_AUTH'].split(':',1)[1].isalnum()
-    assert logins('mailpit','Mailpit',mail,read_env,root)[0][1][0]=='operator'
+    assert mail['MP_UI_AUTH'].startswith('mlsk-admin:') and len(mail['MP_UI_AUTH'].split(':',1)[1])==24
+    assert logins('mailpit','Mailpit',mail,read_env,root)[0][1][0]=='mlsk-admin'
     ntfy=read_env(root/'ntfy/.env')
-    assert ntfy['NTFY_ADMIN_USER']=='operator'
-    assert len(ntfy['NTFY_ADMIN_PASSWORD'])==14 and ntfy['NTFY_ADMIN_PASSWORD'].isalnum()
+    assert ntfy['NTFY_ADMIN_USER']=='mlsk-admin'
+    assert len(ntfy['NTFY_ADMIN_PASSWORD'])==24
     assert 'NTFY_TOPIC' not in ntfy and ntfy['NTFY_PUBLISHER_USER']=='publisher' and ntfy['NTFY_READER_USER']=='reader'
     assert ntfy['NTFY_UPSTREAM_BASE_URL']=='https://ntfy.sh'
     assert 'NODE_EXTRA_CA_CERTS' not in yaml.safe_load((root/'uptime-kuma/compose.yaml').read_text())['services']['app']['environment']
