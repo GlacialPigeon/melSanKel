@@ -15,6 +15,7 @@ import catalogue
 import cli.base as base
 import cli.handover as command
 import people
+import plugins
 import setup_config
 from _sample_config import sample_config
 
@@ -45,9 +46,10 @@ class Handover(unittest.TestCase):
         data = backup_settings.new_settings(local={'path': '/copies', 'mount': {}}, remotes=['sftp'])
         (self.root / '_lab/backup-settings.json').write_text(backup_settings.dump(data))
         (self.root / '_lab/backup-result.json').write_text(json.dumps({'last_success': {'local': 1800000000, 'sftp': 1700000000}}))
-        text = self.page()
+        with patch.object(plugins.get('backup_targets', 'sftp'), 'location', lambda _root: 'nas.example.com, folder /srv/melSanKel_backups/server_1a'):
+            text = self.page()
         self.assertIn('HANDOVER\n────────\n\n  Addresses\n    Nextcloud    https://nextcloud.example.com\n    Paperless    https://paperless.example.com\n    Vaultwarden  https://vault.example.com\n\n'
-                      '  People\n    Ana Example  owner\n    Bor Example  user, accounting\n\n  Backups\n    When          every day at 03:00\n    Where         Local folder, SFTP server\n    Last one      ', text)
+                      '  People\n    Ana Example  owner\n    Bor Example  user, accounting\n\n  Backups\n    When          every day at 03:00\n    Local folder  /copies\n    SFTP server   nas.example.com, folder /srv/melSanKel_backups/server_1a\n    Last one      ', text)
         self.assertIn(', checked\n    Not included  the backups of the computers\n\n  Recovery key\n    Without it nobody can open the backups. Write down who has it:\n\n    ____', text)
         self.assertIn('    1. Install Debian 13 on a new device\n    2. Run: bash install.sh restore\n    3. Enter the recovery key\n', text)
         self.assertIn('  The domain example.com has to be renewed every year at your provider.', text)

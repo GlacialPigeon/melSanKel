@@ -3,6 +3,7 @@ import json
 from terminal_format import blank_line, columns, format_time, heading, output as print
 import accounts
 import app_registry
+import backup_manager
 import backup_settings
 import people
 import plugins
@@ -22,6 +23,11 @@ def _addresses():
 def _people():
     return [(person['name'],', '.join([*person['roles'],*person['groups']])) for person in people.load(base.ROOT)['people']]
 
+def _place(name,data):
+    """Where to find the backups, for somebody who has never seen this server."""
+    try:return backup_manager.location(name,folder=base.ROOT,data=data)
+    except (OSError,ValueError,RuntimeError,KeyError):return 'melSanKel_backups'
+
 def _backups():
     """The rows, or nothing when there are no backups."""
     try:data=backup_settings.load(base.ROOT/'_lab/backup-settings.json')
@@ -33,7 +39,7 @@ def _backups():
     last=max((times[name] for name in chosen if isinstance(times.get(name),(int,float))),default=None)
     installed={entry['slug'] for entry in base.apps()}
     left_out=[module.KEEPS for module in plugins.load('services') if module.ID in installed and hasattr(module,'NOT_IN_BACKUP')]
-    return [('When',backup_settings.when(data['schedule'])),('Where',', '.join(backup_settings.LABELS[name] for name in chosen)),
+    return [('When',backup_settings.when(data['schedule'])),*((backup_settings.LABELS[name],_place(name,data)) for name in chosen),
             ('Last one',format_time(last)+', checked' if last else 'none yet'),*(('Not included','the '+what) for what in left_out)]
 
 def _part(title,rows=()):
