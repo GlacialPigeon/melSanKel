@@ -58,8 +58,9 @@ UrBackup: kopije računalnikov ne gredo na ključ USB, ker so prevelike. Izberi 
 | 14 | Po nepopolni kopiji sporočilo `Backup finished` ne pove, da je težava odpravljena (loči se samo po stopnji) | potrjeno 29. 12. 2026, popravljeno v `7850a29`: samo po prejšnji nepopolni kopiji druga vrstica `The local folder works again.` (`src/backup_run.py`, `report`) |
 | 15 | Sporočilo `Disk errors in the system log` ne pove, kateri disk ima napake. Tu sta bili 2 napaki na ključu (`sdb1`) zaradi programskega odklopa pri C2, na SSD nobene (izpis `dmesg`) | potrjeno 29. 12. 2026, popravljeno v `cc96cea`: disk za kopije: `The system log shows 2 errors of the backup disk (sdb, DataTraveler 3.0).` in `They also appear when it is unplugged while in use. If there are more errors, replace it.`; drugi diski: `The system log shows 2 errors of the system disk (sda, NVMe31).` in `Check that you have a backup. If there are more errors, replace the disk.` (`src/watch.py`, `check_io_errors`) |
 | 16 | Share, vpisan z mapo `melSanKel_backups` na koncu, dobi to mapo še enkrat (`melSanKel_backups/melSanKel_backups/...`). Kopije se začnejo na novem mestu, stare ostanejo in se ne brišejo več (najdeno v kodi po vprašanju lastnika) | potrjeno 29. 12. 2026, popravljeno v `2745651`: če se pot konča z `melSanKel_backups` ali z mapo tega strežnika, se ne doda še enkrat; Samba in SFTP, brez spremembe besedil |
-| 17 | Geslo nove storitve se v Vaultwarden shrani šele, če človek sam zažene `mlsk vault sync` (`scanner on`, `extra add`, `kuma-setup`) | popravljeno (e3d6d6e): poziv za prijavo pride takoj; kdor ga prekine, dobi ukaz. Na napravi še ni preverjeno |
-| 18 | `mlsk scanner` pokaže samo naslov v omrežju, ne pa mape na strežniku (`paperless/consume`) | popravljeno (8b6a820). Na napravi še ni preverjeno |
+| 17 | Geslo nove storitve se v Vaultwarden shrani šele, če človek sam zažene `mlsk vault sync` (`scanner on`, `extra add`, `kuma-setup`) | popravljeno (e3d6d6e): poziv za prijavo pride takoj; kdor ga prekine, dobi ukaz. Poziv na napravi dela (30. 12. 2026), glej še 19 |
+| 18 | `mlsk scanner` pokaže samo naslov v omrežju, ne pa mape na strežniku (`paperless/consume`) | popravljeno (8b6a820). PASS na napravi 30. 12. 2026 |
+| 19 | Po `scanner off` in `scanner on` ima mapa novo geslo, v Vaultwarden ostane staro, izpis pa pravi `The logins of all services are in Vaultwarden already`. Enako velja za dodatek, ki se izbriše s podatki in doda znova | najdeno 30. 12. 2026, v kodi potrjeno (`_save` v `src/vault_sync.py` spremeni samo gesla iz `CHANGED_LOGINS`); predlagano, čaka na potrditev |
 
 Pri obnovi (D3) preveri še, ali je Paperless obdržal jezik `slv`, ki je nastavljen v njem samem, in Sambo vpiši z naslovom IP.
 
@@ -73,10 +74,10 @@ Trajanje kopije na tej napravi je 5 do 6 minut, od tega samo približno pol minu
 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
-| E1 | `git pull && bash install.sh refresh-cli`, nato `mlsk watch` in `mlsk status` | vrstica `Backup disk` z zasedenostjo ključa | |
+| E1 | `git pull && bash install.sh refresh-cli`, nato `mlsk watch` in `mlsk status` | vrstica `Backup disk` z zasedenostjo ključa | PASS, 30. 12. 2026: ključ je v `mlsk watch` in `mlsk status` |
 | E2 | Share z imenom računalnika Windows, Tailscale na njem izklopljen (popravek 5) | `The Samba share works` | |
 | E3 | `sudo mlsk backup now`, po koncu `mlsk status` | nove vrstice pri Nextcloud in Paperless, preverjanje se zažene takoj po kopiji | |
-| E4 | `mlsk access dns` | navodila, `Cancel` ne spremeni nič | |
+| E4 | `mlsk access dns` | navodila, `Cancel` ne spremeni nič | PASS, 30. 12. 2026: navodila, `Done, check it` potrdi Split DNS |
 | E5 | Homepage: ključ kot drugi disk (del popravka 8, še ni v kodi) | izvlečen ključ vsebniku ne povzroči težav; sicer Homepage ostane pri enem disku | |
 
 ## Dodatni testi na isti namestitvi (`8902c74`, 29. 12. 2026)
