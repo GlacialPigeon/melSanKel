@@ -61,6 +61,10 @@ def remove_config_folder(config: Path, expected_uid: int) -> list:
     shutil.rmtree(folder)
     removed=[folder]
     parent=folder.parent
+    try:
+        (parent/'rclone').rmdir()  # rclone makes it when it starts; one with something in it belongs to somebody
+    except OSError:
+        pass
     if created_parent and parent.name=='.config' and not parent.is_symlink():
         try:
             parent.rmdir()  # only when nothing else lives there

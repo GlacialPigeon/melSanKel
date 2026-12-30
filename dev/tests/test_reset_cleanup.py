@@ -38,7 +38,9 @@ with tempfile.TemporaryDirectory() as temp:
     (home / ".config").rmdir()
     folder = config_home.make_folder(home / ".config/melsankel")
     (home / ".config/other-program").mkdir()
+    (home / ".config/rclone").mkdir()  # found on the Debian VM: rclone leaves it behind
     assert reset.remove_config_folder(folder / "config.toml", uid) == [folder] and (home / ".config/other-program").is_dir()
+    assert not (home / ".config/rclone").exists()
     assert reset.remove_config_folder(folder / "config.toml", uid) == [], "nothing there: nothing to do"
     # Links and files of other users are refused, and nothing is removed.
     folder = config_home.make_folder(home / ".config/melsankel")

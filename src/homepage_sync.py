@@ -335,3 +335,24 @@ def remove(root, slug):
 
 def _normalize(document):
     return json.loads(json.dumps(document, sort_keys=False))
+
+
+def link_lines(name, icon, address):
+    """One page that belongs to the server but is no service, as it stands in bookmarks.yaml."""
+    return f'    - {name}:\n        - icon: {icon}\n          href: {address}\n'
+
+
+def set_link(root, link, there=True):
+    """A way of access that was added or turned off later: its page follows. Only our own lines are touched; a list that somebody arranged
+    in another way stays as it is. Returns whether something changed."""
+    path = Path(root) / 'homepage/config/bookmarks.yaml'
+    try:
+        text = path.read_text(encoding='utf-8')
+    except OSError:
+        return False
+    lines, first = link_lines(*link), '- Links:\n'
+    if there == (lines in text) or not text.startswith(first) or there and f'- {link[0]}:' in text:
+        return False
+    changed = first + lines + text[len(first):] if there else text.replace(lines, '', 1)
+    _atomic(path, changed, like=path)
+    return True

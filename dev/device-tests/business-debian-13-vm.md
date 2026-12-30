@@ -140,7 +140,7 @@ Dve poskusni osebi s pravima e-naslovoma, ena skupina.
 | J4 | `mlsk people history` in `mlsk history` | vse od zgoraj je zapisano, z imenom tistega, ki je to naredil | PASS, izpis lastnika, 31. 12. 2026: osebe, potrditve, odhod, predaja datotek, obnova in `undo` so zapisani z imenom in uro |
 | J5 | `mlsk handover` | stran je razumljiva nekomu, ki strežnika ne pozna | PASS, lastnik, 31. 12. 2026: razumljivo, manjkala je samo lokacija kopij (61) |
 | J6 | Ponovni zagon VM | vse storitve delajo, `sudo mlsk selftest` ima 0 failed | PASS, izpis lastnika, 31. 12. 2026: `39 passed, 0 failed`; prvi zagon testa takoj po zagonu je bil prezgoden, Paperless se je še zaganjal |
-| J7 | `bash install.sh uninstall`, `bash install.sh reset`, `bash install.sh snapshot diff` | razlik ni, tudi datoteke `melSanKel-changes.txt` ni več | |
+| J7 | `bash install.sh uninstall`, `bash install.sh reset`, `bash install.sh snapshot diff` | razlik ni, tudi datoteke `melSanKel-changes.txt` ni več | deloma, izpis lastnika, 31. 12. 2026: odstranitev z `reset` približno 5 minut, `snapshot diff` najde samo mapo `~/.config/rclone` (62); `melSanKel-changes.txt` še ni preverjen; naslov je spet od usmerjevalnika, kar je pravilno |
 
 ## 3. krog: samo lokalno omrežje
 
@@ -214,9 +214,11 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 56 | Nextcloud, `Security & setup warnings`: 4 napake v dnevniku, HSTS ni nastavljen, AppAPI nima strežnika, ni privzete države za telefonske številke, ni ID strežnika, dvostopenjska prijava ni obvezna | najdeno 30. 12. 2026 (izpis lastnika); predlog: AppAPI izklopi, državo vzemi iz časovnega pasu, nastavi ID in HSTS za Nextcloud, dvostopenjske prijave ne vsili; potrjeno 30. 12. 2026, v kodi, na napravi še ni preizkušeno; 4 napake v dnevniku še niso pregledane |
 | 57 | `mlsk help all` ne pove, da `mlsk scanner` pokaže naslov mape, uporabnika in kje je geslo; enako `mlsk outage-alarm` brez dodatka | najdeno 30. 12. 2026 (lastnik, pregled vseh ukazov); v kodi, test odslej zahteva vsak ukaz in vsako dejanje v pomoči; na napravi še ni preizkušeno |
 | 58 | `mlsk list` pri storitvi Scanner nima naslova | predlog lastnika 30. 12. 2026: pokaži pot za Windows; v kodi, pot na strežniku ostane v `mlsk scanner`; na napravi še ni preizkušeno |
-| 59 | V seznamih nekatere vrstice nimajo časa (`✓ AutoKuma`), ker se čas pod eno sekundo ne pokaže; videti je, kot da manjka | najdeno 31. 12. 2026 (lastnik); predlog: `(under 1 s)`; še ni potrjeno |
+| 59 | V seznamih nekatere vrstice nimajo časa (`✓ AutoKuma`), ker se čas pod eno sekundo ne pokaže; videti je, kot da manjka | najdeno 31. 12. 2026 (lastnik); v seznamih zdaj piše `(under 1 s)`; potrjeno 31. 12. 2026, v kodi, na napravi še ni preizkušeno |
 | 60 | Telegram po kopiji pravi `105 MiB`, brez datotek Nextcloud in Paperless, isti vzrok kot 44 in 47 | najdeno 31. 12. 2026 (izpis lastnika); uredi skupaj z besedili obvestil na koncu |
 | 61 | `mlsk handover` pove samo `Local folder, Samba share`, ne pa, kje sta | najdeno 31. 12. 2026 (lastnik); vsaka kopija ima svojo vrstico z mestom; v kodi, na napravi še ni preizkušeno |
+| 62 | Po `reset` ostane mapa `~/.config/rclone`, ki jo naredi rclone | najdeno 31. 12. 2026 (`snapshot diff`); `reset` jo odstrani, kadar je prazna; v kodi, na napravi še ni preizkušeno |
+| 63 | Homepage nima povezave `Tailscale Admin`, če je bil Tailscale dodan pozneje z `mlsk access` | najdeno 31. 12. 2026 (lastnik); povezava odslej pride in gre z načinom dostopa; v kodi, na napravi še ni preizkušeno |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 

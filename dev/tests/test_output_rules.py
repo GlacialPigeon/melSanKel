@@ -152,7 +152,7 @@ class Services(unittest.TestCase):
         host = self.backup.BackupHost()
         tf.output('  text')
         text = shown(host.stop, ['autokuma', 'uptime-kuma', 'wud'])
-        self.assertEqual(text, "\n  Stopping services ...\n  ✓ AutoKuma\n  ✓ Uptime Kuma\n  ✓ What's Up Docker\n\n")
+        self.assertEqual(text, "\n  Stopping services ...\n  ✓ AutoKuma (under 1 s)\n  ✓ Uptime Kuma (under 1 s)\n  ✓ What's Up Docker (under 1 s)\n\n")
         self.assertIn('  Starting services ...\n', shown(host.restart, {'autokuma': ['app'], 'wud': ['app']}))
         self.assertEqual(shown(host.stop, ['wud']), "  ✓ What's Up Docker stopped\n")
 
@@ -925,7 +925,7 @@ class StepSeven(unittest.TestCase):
         self.assertIn('Starting services ...', self.python(listed))
         for script in (code % start, listed):
             text = self.python(script, MLSK_SERVICE_LIST='1')
-            self.assertIn('  ✓ Uptime Kuma\n', text)
+            self.assertIn('  ✓ Uptime Kuma (under 1 s)\n', text)
             self.assertNotIn('Starting services', text)
             self.assertNotIn('\n\n', text)
 

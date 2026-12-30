@@ -673,6 +673,8 @@ class Progress:
     - The cursor is always restored, including on Ctrl+C.
     """
 
+    listed = False  # one line of a list where the others have a time: then a very short one says so too
+
     def __init__(self, label, *, file=None, indent="  ", quiet_for=3.0, keepalive=60.0):
         self.label = label
         self.stream = file if file is not None else sys.stdout
@@ -750,7 +752,7 @@ class Progress:
         """Replace the progress line with its result line. Without `detail` the label itself, in the past tense."""
         self._finish()
         duration = format_duration(self.elapsed)
-        suffix = f" ({duration})" if self.elapsed >= 1 else ""
+        suffix = f" ({duration})" if self.elapsed >= 1 else " (under 1 s)" if ok and self.listed else ""
         text = (detail or (done_text(self.label) if ok else self.label)) + suffix
         status(self.indent, text, "success" if ok else "error",
                file=self.stream if ok else sys.stderr)

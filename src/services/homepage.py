@@ -24,5 +24,6 @@ def build(shared):
     a.file('config/settings.yaml','title: melSanKel\nheaderStyle: clean\nstatusStyle: dot\nhideVersion: true\n',0o640)
     # How loaded the server is, and the pages that belong to it but are no services. No password is needed for any of them.
     a.file('config/widgets.yaml','- resources:\n    cpu: true\n    memory: true\n    disk: /\n    refresh: 10000\n',0o640)
+    import homepage_sync  # it reads all services, this file too
     links=(('Router','mdi-router-network','http://'+c.ROUTER),*(way.LINK for way in c.ACCESS if hasattr(way,'LINK')),*((p.LABEL,p.ID,getattr(p,'HOME',p.SITE)) for p in (plugins.get('providers',c.PROVIDER),) if hasattr(p,'SITE')))
-    a.file('config/bookmarks.yaml','- Links:\n'+''.join(f'    - {name}:\n        - icon: {icon}\n          href: {address}\n' for name,icon,address in links),0o640)
+    a.file('config/bookmarks.yaml','- Links:\n'+''.join(homepage_sync.link_lines(*link) for link in links),0o640)

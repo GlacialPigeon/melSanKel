@@ -5,6 +5,7 @@ from terminal_format import output as print
 import access as ways
 import events
 import history
+import homepage_sync
 import interaction
 import release
 import setup_config
@@ -42,6 +43,7 @@ def _add(config,way):
     settings=lambda:_save(config,ways.with_added(ways.saved(config),way.ID))
     if hasattr(way,'publishable'):settings();_set_up(way)
     else:_set_up(way,settings)
+    if hasattr(way,'LINK'):homepage_sync.set_link(base.ROOT,way.LINK)
 
 def _turn_off(config,way):
     """First it stops, then the settings and the list of services follow. What is left at the provider is deleted by the person."""
@@ -49,6 +51,7 @@ def _turn_off(config,way):
     note=way.turn_off()
     _save(config,ways.without(ways.saved(config),way.ID))
     subprocess.run(['sudo','bash',*generate],check=True)
+    if hasattr(way,'LINK'):homepage_sync.set_link(base.ROOT,way.LINK,False)
     history.add('access.off',id=way.ID,way=way.LABEL)
     _status('',f'Your services can no longer be reached through {way.LABEL}','success')
     blank_line()

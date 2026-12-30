@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'src'))
 import access
@@ -143,6 +145,23 @@ class Command(unittest.TestCase):
                 else:
                     command._add(config, way)
             self.assertEqual(order, saved)
+
+    def test_the_page_on_the_homepage_follows(self):
+        """Found on the Debian VM: Tailscale that was added later had no link."""
+        import homepage_sync
+        link = plugins.get('access_ways', 'tailscale').LINK
+        own = '- Links:\n    - Router:\n        - icon: x\n          href: http://192.0.2.1\n'
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder, 'homepage/config/bookmarks.yaml')
+            self.assertFalse(homepage_sync.set_link(folder, link), 'no Homepage')
+            file.parent.mkdir(parents=True)
+            file.write_text(own)
+            self.assertEqual((homepage_sync.set_link(folder, link), homepage_sync.set_link(folder, link)), (True, False))
+            self.assertEqual([next(iter(item)) for item in yaml.safe_load(file.read_text())[0]['Links']], ['Tailscale Admin', 'Router'])
+            self.assertTrue(homepage_sync.set_link(folder, link, False))
+            self.assertEqual(file.read_text(), own)
+            file.write_text('- Mine:\n    - A: []\n')
+            self.assertFalse(homepage_sync.set_link(folder, link), 'a list of somebody else stays')
 
 
 if __name__ == '__main__':

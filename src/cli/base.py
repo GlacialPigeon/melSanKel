@@ -55,7 +55,7 @@ def one_line(doing,done):
     """Several commands for one service that the person sees as one line."""
     global _MERGED
     with Progress(doing) as progress:
-        before,_MERGED=_MERGED,True
+        before,_MERGED,progress.listed=_MERGED,True,_LISTED
         try:yield
         finally:_MERGED=before
         progress.done(True,done)
@@ -75,7 +75,7 @@ def task(args,doing,done=None):
     progress=contextlib.nullcontext() if _MERGED else Progress(doing)
     with progress:
         result=subprocess.run([str(x) for x in args],capture_output=True,text=True)
-        if not _MERGED and not result.returncode:progress.done(True,done or doing)
+        if not _MERGED and not result.returncode:progress.listed=_LISTED;progress.done(True,done or doing)
     log=ROOT/'_lab/operations.log'
     fd=os.open(log,os.O_WRONLY|os.O_CREAT|os.O_APPEND|os.O_NOFOLLOW,0o600)
     if os.geteuid()==0:os.fchown(fd,catalogue.USER_UID,catalogue.USER_GID)
