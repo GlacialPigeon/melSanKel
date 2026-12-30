@@ -62,7 +62,7 @@ Predlagana razdelitev (lastnik je še ni potrdil). 1. krog na Debian VM (DuckDNS
 ## Kje sva zdaj (30. 12. 2026)
 
 - Na vrsti je Debian 13 VM, 2. krog: lastna domena in Cloudflare, najnovejše različice (`Latest versions`). 1. krog odpade (B34).
-- Na VM je klon z različico `9d15ec2`. **Med namestitvijo in obnovo na VM ne delaj `git pull` in ne spreminjaj kode.** Kar najdeva, zapiši v datoteko naprave, popravki so po obnovi.
+- Na VM je klon z različico `6ca2c7c` (koda je ista kot v `9d15ec2`, razlika je samo v dokumentaciji), posnetek je narejen znova. **Med namestitvijo in obnovo na VM ne delaj `git pull` in ne spreminjaj kode.** Kar najdeva, zapiši v datoteko naprave, popravki so po obnovi.
 - Domena v Cloudflare je brez zapisov (lastnik, 30. 12. 2026). Naslednji korak: lastnik potrdi, da ima novega Telegram bota in da je računalnik s Sambo prižgan. Nato `bash install.sh`, vprašanja po korakih (vrstice D1 do D4).
 - Mape: `/mnt/backup` za kopije računalnikov (UrBackup), `/mnt/server-backup` za kopije strežnika, poleg nje še Samba. Neobvezne storitve: Nextcloud, Paperless in UrBackup. Pri Paperless izberi samo slovenščino, ker več jezikov izgubi šumnike.
 - Raspberry Pi in VM lahko tečeta hkrati, ker imata različni domeni in različna bota.

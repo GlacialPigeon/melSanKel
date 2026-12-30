@@ -7,7 +7,7 @@ Veliki preizkus iz točke 10 načrta (`dev/plan/business.md`). Rezultate vpisuje
 | Datum | od 30. 12. 2026 |
 | Sistem | Debian 13 (trixie) brez namizja, samo strežnik SSH in običajna orodja |
 | Naprava | VM v Hyper-V, External switch, 2 jedri, 4 GB stalnega pomnilnika (gostitelj ima samo 8 GB; Dynamic Memory izklopljen), trije diski po 127 GB: sistem, kopije računalnikov, kopije strežnika |
-| Veja | `feat/business`, `9d15ec2` |
+| Veja | `feat/business`, `6ca2c7c` |
 | **Rezultat** | |
 
 Odločitev lastnika 27. 12. 2026: namestitev za vsak način (DuckDNS, Tailscale, Cloudflare) in za vsakega ena obnova.
