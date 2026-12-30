@@ -6,7 +6,7 @@ Veliki preizkus iz točke 10 načrta (`dev/plan/business.md`). Rezultate vpisuje
 |---|---|
 | Datum | |
 | Sistem | Debian 13 (trixie) brez namizja, samo strežnik SSH in običajna orodja |
-| Naprava | VM v Hyper-V, External switch, 4 jedra, 8 GB stalnega pomnilnika (Dynamic Memory izklopljen), sistemski disk 100 GB, drugi disk 100 GB (kopije računalnikov), tretji disk 50 GB (kopije strežnika) |
+| Naprava | VM v Hyper-V, External switch, 2 jedri, 4 GB stalnega pomnilnika (gostitelj ima samo 8 GB; Dynamic Memory izklopljen), trije diski po 127 GB: sistem, kopije računalnikov, kopije strežnika |
 | Veja | `feat/business` |
 | **Rezultat** | |
 
