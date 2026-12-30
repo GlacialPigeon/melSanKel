@@ -30,7 +30,7 @@ INSTALLED_NEXT = ('Add the first computer:', 'mlsk computer add')
 
 
 def _space(size):
-    return f'{size / 10 ** 12:.1f}'.replace('.0', '') + ' TB' if size >= 10 ** 12 else f'{size / 10 ** 9:.0f} GB'
+    return f'{size / 1024 ** 4:.1f} TiB' if size >= 1024 ** 4 else f'{size / 1024 ** 3:.1f} GiB'
 
 
 def read_place(text):

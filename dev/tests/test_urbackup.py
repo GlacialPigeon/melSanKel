@@ -118,12 +118,12 @@ class Files(unittest.TestCase):
     def test_the_question(self):
         mounts = [{'path': '/mnt/backup', 'fstype': 'ext4', 'persistent': True, 'read_only': False}, {'path': '/mnt/stick', 'fstype': 'exfat', 'persistent': True, 'read_only': False},
                   {'path': '/mnt/once', 'fstype': 'ext4', 'persistent': False, 'read_only': False}]
-        usage = lambda path: types.SimpleNamespace(total=2 * 10 ** 12, free=int(1.8 * 10 ** 12)) if path == '/mnt/backup' else types.SimpleNamespace(total=500 * 10 ** 9, free=180 * 10 ** 9)
+        usage = lambda path: types.SimpleNamespace(total=2 * 1024 ** 4, free=int(112.1 * 1024 ** 3)) if path == '/mnt/backup' else types.SimpleNamespace(total=500 * 1024 ** 3, free=180 * 1024 ** 3)
         with patch.object(host_storage, 'external_mounts', lambda: mounts), patch('shutil.disk_usage', usage):
             text, _, place = self.go(module.choose_place, typed=['1'])
             self.assertEqual(place, '/mnt/backup')
             self.assertIn('  Where should the backups of the computers go?\n  They need a lot of space, best on a disk of their own.\n\n'
-                          '  [1] /mnt/backup   2 TB, 1.8 TB free\n  [2] On the disk of this server, 180 GB free\n', text)
+                          '  [1] /mnt/backup   2.0 TiB, 112.1 GiB free\n  [2] On the disk of this server, 180.0 GiB free\n', text)
             self.assertNotIn('If this disk fails', text)
             text, _, place = self.go(module.choose_place, typed=['2'])
         self.assertEqual(place, 'server')

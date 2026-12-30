@@ -187,7 +187,7 @@ class Installed(unittest.TestCase):
         with patch.object(command.shutil, 'disk_usage', lambda _path: types.SimpleNamespace(free=7 * 1024 ** 3)):
             text, error = self.go(command.add, 'paperless')
         self.assertEqual((error, self.calls), (1, []))
-        self.assertIn('Paperless needs 8 GB of free disk space', text)
+        self.assertIn('Paperless needs 8 GiB of free disk space', text)
 
     def test_an_unknown_name(self):
         self.assertIn("There is no extra 'other'. The extras are: nextcloud, paperless, urbackup", self.go(command.add, 'other')[0])
