@@ -87,7 +87,7 @@ Telefon brez WiFi, samo mobilni podatki, brez Tailscale.
 | E3 | Aplikacije Bitwarden, Nextcloud in ntfy na telefonu | prijava uspe, obvestilo pride | deloma, lastnik, 30. 12. 2026 (mobilni podatki, iPhone): ntfy z računom `reader` in Nextcloud delata; Vaultwarden samo v brskalniku, aplikacija Bitwarden še čaka |
 | E4 | Datoteka nad 100 MB z aplikacijo Nextcloud | se prenese v celoti | PASS, lastnik, 30. 12. 2026: video 860 MB z iPhona prek mobilnih podatkov, prenesen nazaj na računalnik in predvajan do konca |
 | E5 | `mlsk logs vaultwarden` po prijavi s telefona | naslov telefona, ne naslov strežnika | PASS, izpis 30. 12. 2026: javni naslovi |
-| E6 | `mlsk access`: ena storitev manj | ta od zunaj ni več dosegljiva, doma dela naprej | |
+| E6 | `mlsk access`: ena storitev manj | ta od zunaj ni več dosegljiva, doma dela naprej | PASS, lastnik, 30. 12. 2026: Paperless se prek mobilnih podatkov ne odpre, doma na telefonu in računalniku se; najdeno 26 in 28 |
 | E7 | `mlsk access`: dodaj Tailscale | s Tailscale se odprejo vse storitve, izbrane se še vedno odprejo tudi brez njega | |
 
 ### Pošta
@@ -190,15 +190,19 @@ Izpis 30. 12. 2026: korak 6 je zagnal vse storitve, korak 7 je končan (račun v
 
 ### Predlog besedila za korak 8 (najdeno 12, 16 in 17)
 
-Lastnik 30. 12. 2026: vse to mora pisati v terminalu, besedilno, brez slik. Končno besedilo še potrdi. Preglednica našteje samo izbrane storitve.
+Lastnik 30. 12. 2026: vse to mora pisati v terminalu, besedilno, brez slik. Končno besedilo še potrdi. Preglednica našteje samo izbrane storitve, z naslovom in seznamom, kot je predlagal lastnik. Pri ntfy pred kodo preveri, ali prijave v dveh korakih res nima.
 
 ```
-  Everybody on the internet will be able to open the login pages of these services.
-  Turn on two-factor authentication in each of them first:
+OPEN TO EVERYONE
+────────────────
 
-    Vaultwarden   Settings, Security, Two-step login
-    Paperless     your name, My Profile
-    Nextcloud     your picture, Personal settings, Security
+  Everyone on the internet can open the login pages of these services.
+  We strongly recommend two-factor authentication. Turn it on here:
+
+    Vaultwarden  Settings, Security, Two-step login
+    Paperless    your name, My Profile
+    Nextcloud    your picture, Personal settings, Security
+    ntfy         not available
 
   Now melSanKel connects this server to Cloudflare, so no router ports are opened.
   The first token can only change your domain, so this needs a second token.
