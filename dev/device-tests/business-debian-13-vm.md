@@ -73,7 +73,7 @@ Začne se s Checkpointom iz A7.
 |---|---|---|---|
 | D1 | Korak 5: prvi žeton | žeton je sprejet, zapisa za domeno sta narejena, certifikat velja | PASS, izpis 30. 12. 2026 (certifikat v 1 min 3 s); navodila za žeton so zastarela, najdeno 14 |
 | D2 | Korak 5: usmerjevalnik (P4) | če zavrne zasebni naslov, pove, katero domeno dodati med izjeme | PASS, izpis 30. 12. 2026: usmerjevalnik zasebnega naslova ne zavrne, domena vodi na strežnik; sporočilo o izjemi se zato ni pokazalo |
-| D3 | Korak 8: drugi žeton in izbira storitev (P5) | predor je povezan, pogled od zunaj uspe | |
+| D3 | Korak 8: drugi žeton in izbira storitev (P5) | predor je povezan, pogled od zunaj uspe | PASS, izpis 30. 12. 2026: predor povezan, Vaultwarden, ntfy, Paperless in Nextcloud se odprejo od zunaj; najdeno 12, 16 in 17 |
 | D4 | `sudo mlsk selftest` | 0 failed | |
 
 ### Dostop od zunaj
