@@ -116,8 +116,8 @@ Dve poskusni osebi s pravima e-naslovoma, ena skupina.
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
 | H1 | `mlsk people` | osebi in skupina so na seznamu | PASS, izpis 30. 12. 2026: štiri osebe (owner, dvakrat it, user) in ena skupina, dodane pred pošto, ker jih `mlsk mail on` zahteva; najdeno 32 in 33 |
-| H2 | `mlsk people apply` | računi v Vaultwardnu, Nextcloudu in Paperlessu, vabilo pride po pošti | |
-| H3 | Oseba sprejme vabilo od zunaj, nato `mlsk people confirm` | v Vaultwardnu vidi svoja gesla in gesla skupine | |
+| H2 | `mlsk people apply` | računi v Vaultwardnu, Nextcloudu in Paperlessu, vabilo pride po pošti | PASS, izpis 30. 12. 2026: računi štirih oseb narejeni, vabilo pride po pošti; pri tem najdeno 35 do 38 |
+| H3 | Oseba sprejme vabilo od zunaj, nato `mlsk people confirm` | v Vaultwardnu vidi svoja gesla in gesla skupine | deloma, lastnik, 30. 12. 2026: uporabnik je sprejel vabilo, potrditev uspe, njegovi gesli za Nextcloud in Paperless sta v trezorju; skupna gesla in dostop od zunaj še čakajo |
 | H4 | Oseba se prijavi v Nextcloud in Paperless | vidi mapo in dokumente svoje skupine, drugih ne | |
 | H5 | `mlsk people remove IME` | oseba ne pride nikamor več | |
 | H6 | `mlsk people delete IME` | datoteke dobi druga oseba | |
@@ -192,6 +192,8 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 34 | `mlsk mail on`: `Server:` ne pove, kaj vpisati, če kdo SMTP ne pozna | najdeno 30. 12. 2026 (lastnik), besedilo potrjeno; v kodi od `0697ec9`: najprej izbira Gmail ali drug ponudnik, pri Gmailu samo naslov in geslo za aplikacije; na napravi še ni preizkušeno |
 | 35 | `mlsk people apply`: `Create it in the browser: New organization` ne pove, kje je; v Vaultwarden je pod `Vaults`, v seznamu `FILTERS`, pod `My vault` | najdeno 30. 12. 2026 (lastnik); potrjeno besedilo: `Vaultwarden needs an organization for the shared passwords.` in `Open Vaultwarden. On the left, under My vault, choose New organization and name it as your company.`; koda po obnovi |
 | 36 | Pri ponudniku, ki pošilja samo na potrjene naslove (Cloudflare), `mlsk mail on` reče, da gre pošta vsem na seznamu, preizkusi pa samo enega. Vabila drugim bi bila zavrnjena | najdeno 30. 12. 2026 ob F3; rešitev še ni predlagana |
+| 37 | `mlsk people confirm` vpraša za vsako osebo posebej, pri več zaposlenih je to zamudno | najdeno 30. 12. 2026 (lastnik); predlog spodaj, še ni potrjen; koda po obnovi |
+| 38 | Obvestilo `Mail could not be sent` pove samo `it refused the message`, ne pa komu in zakaj | najdeno 30. 12. 2026 (lastnik); vzrok tega primera še ni znan, čaka na dnevnik Mailpit |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
@@ -299,4 +301,26 @@ Opozorilo je tam samo, dokler se seznam in računi razlikujejo. Pred imenom nove
 ```
   A group is a team, for example Sales. Its people share a folder in Nextcloud,
   documents in Paperless and passwords in Vaultwarden.
+```
+
+### Predlog za `mlsk people confirm` (najdeno 37)
+
+```
+  These people accepted the invitation:
+
+  [1] Ana
+  [2] Matej
+  [3] All of them
+  [4] Not now
+
+  Who gets the shared passwords? You can enter more numbers, for example 1 2.
+
+  Choice: 3
+
+  ✓ Ana, Matej: the shared passwords are open to them
+
+  Not accepted yet: Gregor, Nana. An invitation is valid for five days.
+
+  [1] Send all of them again
+  [2] Not now
 ```
