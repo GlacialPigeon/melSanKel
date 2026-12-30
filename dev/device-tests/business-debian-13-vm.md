@@ -172,6 +172,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 15 | Korak 6 napove približno 3 minute. Z Nextcloud, Paperless in UrBackup je trajal skoraj 5 minut (2 jedri, 3,8 GiB) | izpis 30. 12. 2026; besedilo še ni predlagano, koda po obnovi |
 | 16 | Korak 8: opozorila o prijavi v dveh korakih so nepregledna, druga vrstica pri Paperless in Nextcloud nima zamika | najdeno 30. 12. 2026 (lastnik); predlagana ena preglednica, besedilo je spodaj; koda po obnovi |
 | 17 | Korak 8: `Create a second token in Cloudflare. It is used now and is not saved.` ne pove, zakaj je potreben drugi žeton; koraki za žeton veljajo za staro stran | najdeno 30. 12. 2026 (lastnik); predlog celotnega besedila za terminal je spodaj; koda po obnovi |
+| 18 | Korak 9: mapa na sveže formatiranem disku ni sprejeta, `[Errno 13] Permission denied`. Koren novega diska `ext4` je last `root`, program pa mapo ustvari kot navaden uporabnik in ne pove, kaj narediti. Zadene vsakogar z novim diskom | najdeno 30. 12. 2026 (lastnik); med testom rešeno s `sudo chown`. Predlog: program svojo mapo ustvari s `sudo` in jo da uporabniku, brez spreminjanja lastnika diska; preveri tudi obnovo na praznem disku; koda po obnovi |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
