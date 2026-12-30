@@ -124,6 +124,7 @@ for part in ('Your DuckDNS and Tailscale accounts', 'the settings of your router
 cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '2', '', '2', '2', 'Slovenian, english', '2'])
 assert cfg['extras'] == {'services': 'paperless', 'paperless_languages': 'slv,eng'} and 'Extras Paperless' in text
 assert 'Do you want any extras? You can enter more numbers, for example 1 2. You can add them later with: mlsk extra' in text and 'In which language are most of your documents? One language is best.' in text
+assert 'PAPERLESS In which language are most of your documents?' in text, 'the question names its service'
 assert cfg['network']['stable_ip'] == 'installer' and cfg['notifications']['channel'] == 'telegram' and cfg['images']['mode'] == 'latest'
 ready_list = text.split('HAVE READY')[1]
 assert 'The Telegram app' in ready_list and 'settings of your router' not in ready_list and 'ntfy' not in ready_list
@@ -131,6 +132,7 @@ assert 'Server address 192.0.2.20, set on this server' in text
 # Several extras, however the person separates the numbers.
 for typed in ('1 3', '1,3', '1, 3', '3,1 ,'):
     cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1', typed, '1', '1'])
+    assert 'URBACKUP Where should the backups of the computers go?' in text
     assert cfg['extras']['services'] == 'nextcloud,urbackup' and 'Extras Nextcloud, UrBackup' in text, typed
 # An interrupted setup shows every answer again that it does not ask for any more, the extras too.
 with tempfile.TemporaryDirectory() as temp:
