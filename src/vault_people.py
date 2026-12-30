@@ -99,6 +99,7 @@ class Vault:
                 if folder and item.get('folderId') == folder and not item.get('organizationId') and REPOSITORY in (item.get('notes') or '')]
         if mine:
             where = cli(['encode'], self.env, input_text=json.dumps([self.collection(SERVER, 'Server')])).stdout.strip()
+            cli(['sync'], self.env)  # the CLI moves an entry only to a collection that it knows
             for item in mine:
                 cli(['move', item['id'], self.organization], self.env, input_text=where + '\n')
             cli(['sync'], self.env)
