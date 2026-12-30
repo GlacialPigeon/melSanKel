@@ -173,6 +173,7 @@ the uninstall summary and the `--source` choices follow the files. The shared rc
 | `forget(root)` | function | Removes what the destination keeps besides the rclone section |
 | `refresh(root)` | function, optional | Called before every backup, for example to follow a computer that got another address |
 | `removal_notes()` | function | Lines shown after the destination was removed |
+| `works_note(root)` | function, optional | A sentence shown after the test of the destination succeeded; empty when there is nothing to say |
 | `uninstall_action(location)` | function | Own line for the uninstall summary, or `None` for the generic line |
 | `ORDER` | number, optional | Position in lists (default 100) |
 

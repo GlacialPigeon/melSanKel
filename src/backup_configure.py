@@ -127,6 +127,10 @@ def connect(name, key, *, installing=False, reconnect=False):
                 manager.test_remote(name, secret)
                 progress.clear()
             status('', f'The {rules.spoken(name)} works', 'success')
+            note = getattr(manager.target(name), 'works_note', lambda _root: '')(manager.root())
+            if note:
+                blank_line()
+                print('  ' + note)
             return
         except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
             status('', _problem(name, error), 'error')

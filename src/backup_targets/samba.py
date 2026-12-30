@@ -59,6 +59,18 @@ def location(folder):
         return "melSanKel_backups"
 
 
+def works_note(root):
+    """Which computer the name led to, so that a wrong one is seen."""
+    try:
+        name = json.loads(_targets(root).read_text()).get("samba_name")
+    except (OSError, ValueError):
+        return ""
+    config = configparser.ConfigParser(interpolation=None)
+    config.read(rclone_config.config_path(root))
+    address = config.get(REMOTE_NAME, "host", fallback="")
+    return f"{name} is at {address}. If the address changes, the server finds the computer by its name." if name and address else ""
+
+
 def refresh(root):
     """Before a backup: when the share was given by the name of its computer, use the address that computer has now."""
     try:

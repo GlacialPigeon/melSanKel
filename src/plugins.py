@@ -204,6 +204,7 @@ INTERFACES: dict[str, dict] = {
             "REASONS": tuple,          # ((words of rclone, sentence), ...), looked at before the general ones
             "SPACE_CAN_BE_UNKNOWN": bool,  # a device that does not tell its free space is no error
             "refresh": callable,       # (root) -> None; before every backup
+            "works_note": callable,    # (root) -> a sentence after the test succeeded, or an empty text
             "RESTORE_CHOICE": str,     # a restore on a new server can fetch the backup from here: the name in its question
             "RESTORE_PLACE": str,      # "no complete backup was found ..."
             "open_for_restore": callable,  # (typed before, private folder) -> (rclone section, folder, host, reasons); ValueError says what is wrong

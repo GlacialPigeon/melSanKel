@@ -117,6 +117,16 @@ class Share(unittest.TestCase):
         self.assertNotIn('not found', text)
         self.assertTrue(samba.location(self.root).startswith('//OFFICEPC/Backup/melSanKel_backups/'))
 
+    def test_the_address_that_was_found_is_shown(self):
+        import backup_configure
+        manager = backup_configure.manager
+        for share, note in (('//OFFICEPC/Backup', '\n\n  OFFICEPC is at 192.168.1.50. If the address changes, the server finds the\n  computer by its name.\n'), ('//192.168.1.50/Backup', '\n')):
+            self.configure(share, '192.168.1.50')
+            out = io.StringIO()
+            with patch.object(manager, 'root', lambda: self.root), patch.object(manager, 'test_remote', lambda *_: None), patch.dict(os.environ, {'COLUMNS': '80', 'NO_COLOR': '1', 'LC_ALL': 'C.UTF-8'}), redirect_stdout(out):
+                backup_configure.connect('samba', lambda: 'key')
+            self.assertTrue(out.getvalue().endswith('The Samba share works' + note), out.getvalue())
+
     def test_the_folder_of_the_backups_is_not_made_twice(self):
         places = set()
         for share in ('//192.168.1.9/Backup', '//192.168.1.9/Backup\\melSanKel_backups', '//192.168.1.9/Backup/melSanKel_backups/',
