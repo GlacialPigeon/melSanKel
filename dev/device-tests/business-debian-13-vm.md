@@ -34,7 +34,7 @@ V zapis in v pogovor ne sodijo gesla, žetoni, obnovitveni ključ, prava domena 
 | A2 | Novo brezplačno ime v DuckDNS, samo za ta VM | ime, ki ga ne uporablja nobena druga naprava | |
 | A3 | Nov Telegram bot, samo za ta VM | enega bota lahko posluša samo en strežnik | |
 | A4 | Mapa v skupni rabi (Samba) zunaj VM, vsaj 20 GB prostora | računalnik z njo je med testom prižgan | |
-| A5 | Drugi disk (`/mnt/backup`) in tretji (`/mnt/server-backup`): ext4, zapis v `/etc/fstab` | `findmnt` pokaže oba | |
+| A5 | Drugi disk (`/mnt/backup`) in tretji (`/mnt/server-backup`): ext4, zapis v `/etc/fstab` | `findmnt` pokaže oba | PASS, 30. 12. 2026 |
 | A6 | `bash install.sh snapshot` | posnetek je shranjen | |
 | A7 | Checkpoint v Hyper-V z imenom `pred namestitvijo` | vrnitev na čist sistem brez nove namestitve | |
 
