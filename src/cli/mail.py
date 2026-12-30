@@ -1,7 +1,7 @@
 """mlsk mail: where the mail of the services goes (src/mail_relay.py), and mail from printers, cameras and other devices to Mailpit."""
 import contextlib, smtplib, subprocess, sys
 from terminal_format import Progress, blank_line, columns, heading as _heading, status as _status
-from terminal_format import output as print, command_block as _commands
+from terminal_format import output as print, command_block as _commands, web_address
 from catalogue import read_env
 import backup_manager
 import catalogue
@@ -14,6 +14,7 @@ import cli.base as base
 
 ON,OFF='sudo mlsk mail on','sudo mlsk mail off'
 DEVICES_ON,DEVICES_OFF='sudo mlsk mail devices on','sudo mlsk mail devices off'
+GMAIL,APP_PASSWORDS='smtp.gmail.com','https://myaccount.google.com/apppasswords'
 ONLY_HERE='127.0.0.1::1025'  # any free port, see services/mailpit.py
 
 # --- devices in the network that send to Mailpit
@@ -101,18 +102,39 @@ def _port(value):
 def _server(value):
     return None if not any(sign in value for sign in ' /:@') else 'enter only the name, such as smtp.example.com.'
 
+def _gmail(known):
+    """Only the address and a password: the rest is always the same. Returns the password."""
+    if known.get('server')!=GMAIL:known.update(server=GMAIL,port='587',username=None)
+    known['username']=known['sender']=interaction.ask('Gmail address',default=known['username'],check=people.email_problem)
+    blank_line()
+    print('  Your usual password does not work here. Create an app password:')
+    web_address(APP_PASSWORDS)
+    print('  Google offers it only when 2-Step Verification is on.')
+    blank_line()
+    return ''.join(interaction.ask('App password',secret=True).split())  # Google shows it with spaces
+
+def _provider(known):
+    """Any other mailbox. Returns the password."""
+    print('  Look in the help of your provider for "SMTP" or "outgoing mail".')
+    blank_line()
+    known['server']=interaction.ask('Server for outgoing mail'+('' if known.get('server') else ', for example smtp.example.com'),default=known.get('server'),check=_server,called='Server')
+    known['port']=interaction.ask('Port, usually 587 or 465',default=known['port'],check=_port,called='Port')
+    known['username']=interaction.ask('Username, often the whole email address',default=known.get('username'))
+    password=interaction.ask('Password',secret=True,strip=False)
+    known['sender']=interaction.ask('Sender address, your provider must allow it',default=known['sender'],check=people.email_problem)
+    return password
+
 def turn_on():
     listed=_people()
     known={'port':'587','sender':catalogue.EMAIL,**mail_relay.saved(base.ROOT)}
     _heading('MAIL')
-    print('  Mail goes only to the people on your list. Everything else stays in Mailpit. You need the data of your mail provider for sending (SMTP).')
+    print('  Mail goes only to the people on your list. Everything else stays in Mailpit.')
+    print('  The server sends it through a mailbox that you already have.')
     blank_line()
+    print('  Where is this mailbox?')
+    ask=_gmail if _choose('Gmail','Another provider, also with your own domain')==1 else _provider
     while True:
-        known['server']=interaction.ask('Server',default=known.get('server'),check=_server)
-        known['port']=interaction.ask('Port',default=known['port'],check=_port)
-        known['username']=interaction.ask('Username',default=known.get('username'))
-        password=interaction.ask('Password',secret=True,strip=False)
-        known['sender']=interaction.ask('Sender address, your provider must allow it',default=known['sender'],check=people.email_problem)
+        password=ask(known)
         recipient=_recipient(listed)
         blank_line()
         try:

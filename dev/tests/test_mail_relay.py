@@ -136,12 +136,14 @@ class Command(unittest.TestCase):
         self.assertNotIn('SECRET', text)
         return text
 
-    ON = ('smtp.example.net', '', 'user@example.net', '')
+    ON = ('2', 'smtp.example.net', '', 'user@example.net', '')
 
     def test_on_and_off(self):
         people.save(self.root, LISTED)
         text = self.go('on', [*self.ON, '1', '1'], ['SECRET$1'])
-        self.assertIn('MAIL\n────\n\n  Mail goes only to the people on your list. Everything else stays in Mailpit.', text)
+        self.assertIn('MAIL\n────\n\n  Mail goes only to the people on your list. Everything else stays in Mailpit.\n  The server sends it through a mailbox that you already have.\n\n  Where is this mailbox?\n\n'
+                      '  [1] Gmail\n  [2] Another provider, also with your own domain\n\n', text)
+        self.assertIn('  Look in the help of your provider for "SMTP" or "outgoing mail".\n', text)
         self.assertIn('  Who gets the test message?\n\n  [1] Ana Example, ana@example.com\n  [2] Bor Example, Bor+x@example.com\n', text)
         self.assertIn('  ✓ The test message was sent to ana@example.com\n\n  Did it arrive? Look in the spam folder too.\n\n  [1] Yes, turn it on\n  [2] No, change the settings\n  [3] Not now\n', text)
         self.assertIn('  ✓ Mail goes to the 2 people on your list\n', text)
@@ -155,9 +157,17 @@ class Command(unittest.TestCase):
         self.assertEqual(mail_relay.saved(self.root), {})
         self.assertEqual({self.env('mailpit')[name] for name in mail_relay.OFF}, {''}, 'the password is gone too')
 
+    def test_gmail_needs_only_the_address_and_an_app_password(self):
+        people.save(self.root, LISTED)
+        text = self.go('on', ['1', 'me@gmail.com', '1', '1'], ['abcd efgh  ijkl mnop'])
+        self.assertIn('  Your usual password does not work here. Create an app password:\n\n    https://myaccount.google.com/apppasswords\n', text)
+        env = self.env('mailpit')
+        self.assertEqual([env['MP_SMTP_RELAY_' + name] for name in ('HOST', 'PORT', 'USERNAME', 'PASSWORD')], ['smtp.gmail.com', '587', 'me@gmail.com', 'abcdefghijklmnop'])
+        self.assertEqual(env['MAIL_SENDER'], 'me@gmail.com')
+
     def test_another_sender_reaches_every_service_that_sends(self):
         people.save(self.root, LISTED)
-        self.go('on', [*self.ON[:3], 'office@example.net', '1', '1'], ['SECRET'])
+        self.go('on', [*self.ON[:4], 'office@example.net', '1', '1'], ['SECRET'])
         self.assertEqual((self.env('vaultwarden')['SMTP_FROM'], self.starts), ('office@example.net', ['mailpit', 'vaultwarden']))
         self.go('off')
         self.assertEqual(self.env('vaultwarden')['SMTP_FROM'], self.sender)
