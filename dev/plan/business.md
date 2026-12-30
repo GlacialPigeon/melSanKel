@@ -409,7 +409,7 @@ Odloženo, vprašanje lastnika 30. 12. 2026: **NAS za kopije računalnikov (UrBa
 
 Odloženo, vprašanje lastnika 30. 12. 2026: **pošta brez gesla za aplikacije**. Google OAuth za javni program zahteva preverjanje pri Googlu, neobjavljen projekt pa novo prijavo vsakih 7 dni, zato ni primeren. Boljša pot je ključ, ki sme samo pošiljati: Cloudflare Email Sending (`smtp.mx.cloudflare.net`, vrata 465, uporabnik `api_token`, žeton z `Email Sending: Edit`) ali druga storitev za pošiljanje. Dela že z izbiro drugega ponudnika, brez nove kode; preizkusi ob F3, če ima lastnik ustrezen paket.
 
-Odloženo, ideja lastnika 30. 12. 2026: **koledar, roki in projekti**, orodje za več namenov (projekti, stranke, inventar, objave), ne samo za objave (zato ne TryPost). Najprej preveri, kaj pokrije Nextcloud z dodatki Calendar, Deck in Tables, ker uporabi iste račune, skupine in kopijo. Če ne zadošča, je prvi kandidat Baserow (jedro MIT); vloge, pravice in pogled koledarja so lahko v plačanih paketih, zato preveri ob izvedbi. NocoDB ima od 9. 1. 2026 Sustainable Use License, ki omejuje komercialno razširjanje, zato preveri pravno. Plane (AGPL) je samo za projekte in potrebuje najmanj 4 GB pomnilnika. Izvedba po 1.0 ali po odločitvi lastnika.
+Odločeno 30. 12. 2026: **koledar, roki in naloge** pokrije Nextcloud z dodatki Calendar, Contacts in Deck (najdba 54). Baserow, NocoDB, Plane in TryPost ne pridejo v izbor; kdor jih želi, jih doda s čarovnikom za aplikacije. **Odloženo:** morda še ena izbrana storitev, ki dobro pokrije dovolj panog, ne samo napol. Izbere se, ko bo vse drugo urejeno in preizkušeno.
 
 ## 9a. Več strežnikov (ločen projekt, odloženo)
 

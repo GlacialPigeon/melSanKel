@@ -81,6 +81,9 @@ assert files('ana', 'Računovodstvo/račun.txt', 'PUT', b'first')[0] == 201 and 
 assert files('bor', 'Računovodstvo/račun.txt')[0] == 404 and files('bor', 'Company/all.txt')[1] == b'for all'
 assert files('ana', 'Management', 'PROPFIND')[0] == 404 and files(env['NEXTCLOUD_ADMIN_USER'], 'Management', 'PROPFIND', password=env['NEXTCLOUD_ADMIN_PASSWORD'])[0] == 207
 assert b'bor' not in module.occ('group:list').split('- admin (group)')[0].split('- admin:')[1].split('- ')[0].encode()
+added = {name for name, _ in module.APPS}
+assert added <= set(module._json('app:list', '--enabled')['enabled']), module._json('app:list')
+print('OK    with', ', '.join(sorted(added)))
 print('OK    Company for everybody, Management only for owners, the folder of a group only for the group; a group called admin manages nothing')
 module.people_changed(STACKS)
 assert len(module._json('groupfolders:list')) == 4
@@ -121,6 +124,8 @@ for host, version in ((Broken(), old), (command.Host(), old + 1)):
     assert files('ana', 'Računovodstvo/račun.txt')[1] == b'second' and files('ana', 'private.bin')[1] == private and files('bor', 'Računovodstvo/račun.txt')[0] == 404
     assert files('ana', f'Company/after{version}.txt', 'PUT', b'new')[0] == 201 and not (STACKS / '_lab/nextcloud-before-upgrade').exists()
     assert (STACKS / 'nextcloud').stat().st_ino == identity
+    print('INFO  apps that are on:', sorted(added & set(module._json('app:list', '--enabled')['enabled'])))
+    assert added <= set(module._json('app:list', '--enabled')['enabled'])
     print(f'OK    {"back on" if version == old else "upgraded to"} {version}, files and rights are the same, {time.monotonic() - begin:.0f} s')
 text = (STACKS / 'nextcloud/compose.yaml').read_text()
 print('INFO  Compose:', [line.strip() for line in text.splitlines() if 'image: nextcloud' in line or 'wud.tag.include' in line])

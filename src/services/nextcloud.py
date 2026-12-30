@@ -1,4 +1,4 @@
-"""Extra service: Nextcloud, files, calendars and contacts for everybody. One file describes the Compose project of this service."""
+"""Extra service: Nextcloud, files, calendars, contacts and task boards for everybody. One file describes the Compose project of this service."""
 import json
 import os
 import re
@@ -11,7 +11,7 @@ ID = 'nextcloud'
 LABEL = 'Nextcloud'
 ORDER = 140
 CHANGELOG = 'https://nextcloud.com/changelog/'
-EXTRA = 'Files, calendars and contacts for everybody, on computers and phones.\nIt needs about 500 MB of memory, 3 GB of disk space and room for the files.'
+EXTRA = 'Files, calendars, contacts and task boards for everybody, on computers and phones.\nIt needs about 500 MB of memory, 3 GB of disk space and room for the files.'
 EXTRA_ORDER = 1  # the first in the question of the extras
 HOMEPAGE = ('Files & documents', 'nextcloud', 'Files and calendars', 19)
 CREDENTIALS = ('NEXTCLOUD_ADMIN_USER', 'NEXTCLOUD_ADMIN_PASSWORD', None)
@@ -24,6 +24,7 @@ CHANGES_ONLY = True  # its files go into the backup as changes only (backup_chan
 KEEPS = 'files'
 WEB = 33  # www-data inside the image
 FOLDERS_APP = 'groupfolders'
+APPS = (('calendar', 'Calendar'), ('contacts', 'Contacts'), ('deck', 'Deck'))  # useful, but the server works without them
 EVERYBODY, OWNERS = 'everybody', 'owners'
 SHARED = ((EVERYBODY, 'Everybody', 'Company', 'for everybody'), (OWNERS, 'Owners', 'Management', 'only for owners'))
 RIGHTS = ('write', 'share', 'delete')
@@ -223,12 +224,18 @@ def after_start() -> None:
     env = c.read_env(folder / '.env')
     if env.get(READY):
         return
+    missing = []
     with base.one_line('Preparing the shared folders of Nextcloud', 'The shared folders of Nextcloud are ready'):
         occ('background:cron')
         # Cloudflare lets through at most 100 MB at once, so the browser sends big files in parts of 50 MB.
         occ('config:app:set', 'files', 'max_chunk_size', '--value=52428800')
         occ('app:install', FOLDERS_APP, allow='already installed')
         occ('app:enable', FOLDERS_APP)
+        for app, label in APPS:
+            try:
+                occ('app:install', app, allow='already installed')
+            except RuntimeError:  # for example not ready yet for a new version of Nextcloud
+                missing.append(label)
         base.env_update(ID, {READY: '1'})
         try:
             people_changed(base.ROOT)
@@ -239,6 +246,9 @@ def after_start() -> None:
         except BaseException:
             base.env_update(ID, {READY: ''})
             raise
+    if missing:
+        from terminal_format import status
+        status('', f"Nextcloud could not add {', '.join(missing)}. Add it later in Nextcloud, under Apps", 'warning')
 
 
 def installed_note(root) -> list[tuple[str, str]]:

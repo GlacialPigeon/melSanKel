@@ -85,6 +85,20 @@ class Generated(unittest.TestCase):
         with patch.object(module, 'occ', side_effect=AssertionError('once is enough')):
             module.after_start()
 
+    def test_an_app_that_is_not_there_yet_does_not_stop_the_setup(self):
+        said, screen = [], io.StringIO()
+
+        def occ(*args, allow=''):
+            said.append(args)
+            if args == ('app:install', 'contacts'):
+                raise RuntimeError('not compatible')
+            return ''
+        with patch.object(module, 'occ', occ), patch.object(module, 'people_changed'), contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):
+            module.after_start()
+        self.assertEqual([args[1] for args in said if args[0] == 'app:install'], ['groupfolders', 'calendar', 'contacts', 'deck'])
+        self.assertIn('Nextcloud could not add Contacts. Add it later in Nextcloud, under Apps', ' '.join(screen.getvalue().split()))
+        self.assertEqual(catalogue.read_env(self.folder / '.env')[module.READY], '1')
+
     # --- the upgrade ---
 
     def fill(self):
