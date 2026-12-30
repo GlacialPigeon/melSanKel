@@ -265,7 +265,7 @@ class Mail(test_mail_relay.Command):
             if slug == 'vaultwarden' or len(self.starts) > 2 and slug == 'mailpit':
                 raise RuntimeError(slug + ' is not healthy')
         with patch.object(mail.base, 'compose', compose), self.assertRaises(RuntimeError) as caught:
-            self.go('on', [*self.ON[:3], 'office@example.net', '1', '1'], ['SECRET'])
+            self.go('on', [*self.ON[:4], 'office@example.net', '1', '1'], ['SECRET'])
         self.assertEqual({slug: self.env(slug) for slug in before}, before)
         self.assertEqual((self.starts, str(caught.exception)), (['mailpit', 'vaultwarden'] * 2, 'vaultwarden is not healthy'))
 

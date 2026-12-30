@@ -121,6 +121,8 @@ def _provider(known):
     known['port']=interaction.ask('Port, usually 587 or 465',default=known['port'],check=_port,called='Port')
     known['username']=interaction.ask('Username, often the whole email address',default=known.get('username'))
     password=interaction.ask('Password',secret=True,strip=False)
+    # Most providers accept only the address of the mailbox itself, so that is offered first.
+    if known['sender']==catalogue.EMAIL and not people.email_problem(known['username']):known['sender']=known['username']
     known['sender']=interaction.ask('Sender address, your provider must allow it',default=known['sender'],check=people.email_problem)
     return password
 

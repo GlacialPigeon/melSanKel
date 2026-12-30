@@ -136,7 +136,7 @@ class Command(unittest.TestCase):
         self.assertNotIn('SECRET', text)
         return text
 
-    ON = ('2', 'smtp.example.net', '', 'user@example.net', '')
+    ON = ('2', 'smtp.example.net', '', 'user@example.net', 'noreply@test-lab.duckdns.org')
 
     def test_on_and_off(self):
         people.save(self.root, LISTED)
@@ -156,6 +156,11 @@ class Command(unittest.TestCase):
         self.assertIn('All mail stays on this server', self.go('off'))
         self.assertEqual(mail_relay.saved(self.root), {})
         self.assertEqual({self.env('mailpit')[name] for name in mail_relay.OFF}, {''}, 'the password is gone too')
+
+    def test_the_address_of_the_mailbox_is_offered_as_the_sender(self):
+        people.save(self.root, LISTED)
+        self.go('on', [*self.ON[:4], '', '1', '1'], ['SECRET'])
+        self.assertEqual(self.env('mailpit')['MAIL_SENDER'], 'user@example.net')
 
     def test_gmail_needs_only_the_address_and_an_app_password(self):
         people.save(self.root, LISTED)
