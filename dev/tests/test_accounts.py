@@ -232,11 +232,26 @@ class Leaving(Case):
         self.vault.people['bor@example.com']['status'] = 1
         self.vault.people['ana@example.com']['status'] = 2
         text = self.run_it('confirm', '1')
-        self.assertIn('  Bor Žagar accepted the invitation.\n\n  [1] Confirm, Bor gets the shared passwords\n  [2] Not now\n', text)
+        self.assertIn('  These people accepted the invitation:\n\n  [1] Bor Žagar\n  [2] Not now\n\n  Who gets the shared passwords?\n', text)
+        self.assertIn('  ✓ Bor Žagar has the shared passwords\n', text)
         self.assertEqual(self.vault.people['bor@example.com']['status'], 2)
         self.vault.people['bor@example.com']['status'] = 0
         self.run_it('confirm', '1')
         self.assertIn(('again', 'bor@example.com'), self.vault.log)
+
+    def test_confirming_more_people_at_once(self):
+        for typed, statuses in (('3', (2, 2)), ('1 2', (2, 2)), ('2', (1, 2)), ('4', (1, 1))):
+            for address in ('ana@example.com', 'bor@example.com'):
+                self.vault.people[address]['status'] = 1
+            text = self.run_it('confirm', typed)
+            self.assertIn('  [1] Ana Example\n  [2] Bor Žagar\n  [3] All of them\n  [4] Not now\n\n  Who gets the shared passwords? You can enter more numbers, for example 1 2.\n', text)
+            self.assertEqual(tuple(self.vault.people[address]['status'] for address in ('ana@example.com', 'bor@example.com')), statuses, typed)
+            self.assertEqual('Ana Example, Bor Žagar: the shared passwords are open to them' in text, statuses == (2, 2))
+        for address in ('ana@example.com', 'bor@example.com'):
+            self.vault.people[address]['status'] = 0
+        text = self.run_it('confirm', '1')
+        self.assertIn('  Not accepted yet: Ana Example, Bor Žagar. An invitation is valid for five\n  days.\n\n  [1] Send all of them again\n  [2] Not now\n', text)
+        self.assertEqual([entry for entry in self.vault.log if entry[0] == 'again'], [('again', 'ana@example.com'), ('again', 'bor@example.com')])
 
     def test_remove_and_give_away(self):
         self.vault.people['bor@example.com']['status'] = 2

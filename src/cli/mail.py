@@ -1,6 +1,6 @@
 """mlsk mail: where the mail of the services goes (src/mail_relay.py), and mail from printers, cameras and other devices to Mailpit."""
-import contextlib, smtplib, subprocess, sys
-from terminal_format import Progress, blank_line, columns, heading as _heading, status as _status
+import contextlib, smtplib, subprocess, sys, time
+from terminal_format import Progress, blank_line, columns, display_width, heading as _heading, status as _status
 from terminal_format import output as print, command_block as _commands, web_address
 from catalogue import read_env
 import backup_manager
@@ -91,10 +91,22 @@ def _choose(*labels):
     blank_line()
     return answer
 
-def _recipient(listed):
-    if len(listed)==1:return listed[0]['email']
+def _recipients(listed):
+    """Who gets the test message: one person, or everybody."""
+    if len(listed)==1:return listed
     blank_line();print('  Who gets the test message?')
-    return listed[_choose(*(f"{person['name']}, {person['email']}" for person in listed))-1]['email']
+    number=_choose(*(f"{person['name']}, {person['email']}" for person in listed),'Everybody')
+    return listed if number>len(listed) else [listed[number-1]]
+
+NOT_CONFIRMED='the mail provider sends only to confirmed addresses, and this one is not confirmed yet'
+
+def _told(chosen,refused):
+    """One line for every person. `refused`: {address: why}."""
+    if len(chosen)==1 and not refused:_status('',f"The test message was sent to {chosen[0]['email']}",'success');return
+    width=max(display_width(person['name']) for person in chosen)
+    for person in chosen:
+        why=refused.get(person['email'])
+        _status('',person['name']+' '*(width-display_width(person['name'])+2)+(why or 'sent'),'error' if why else 'success')
 
 def _port(value):
     return None if value.isdigit() and 0<int(value)<65536 else 'enter a number, usually 587 or 465.'
@@ -137,17 +149,23 @@ def turn_on():
     ask=_gmail if _choose('Gmail','Another provider, also with your own domain')==1 else _provider
     while True:
         password=ask(known)
-        recipient=_recipient(listed)
+        chosen,refused,kind=_recipients(listed),{},''
         blank_line()
         try:
             with Progress('Sending the test message') as progress:
-                try:kind=mail_relay.try_out(known['server'],int(known['port']),known['username'],password,known['sender'],recipient)
+                try:
+                    for person in chosen:
+                        try:kind=mail_relay.try_out(known['server'],int(known['port']),known['username'],password,known['sender'],person['email'])
+                        except mail_relay.Unconfirmed:
+                            refused[person['email']]=NOT_CONFIRMED
+                            if len(chosen)==1:raise
                 finally:progress.clear()
-        except mail_relay.Refused as refused:
-            _status('',str(refused),'error')
+            if not kind:raise mail_relay.Refused('Your mail provider sends only to confirmed addresses, and none of these is confirmed yet')
+        except mail_relay.Refused as problem:
+            _status('',str(problem),'error')
             if _choose('Change the settings','Not now')==1:continue
             return
-        _status('',f'The test message was sent to {recipient}','success')
+        _told(chosen,refused)
         blank_line();print('  Did it arrive? Look in the spam folder too.')
         answer=_choose('Yes, turn it on','No, change the settings','Not now')
         if answer==2:continue
@@ -180,16 +198,20 @@ def refresh():
 def test():
     """Through Mailpit, the way of every service, so the whole path is tried."""
     if not mail_relay.saved(base.ROOT):base.abort('Mail does not leave this server yet. Turn it on:',ON)
-    sender,recipient=mail_relay.saved(base.ROOT)['sender'],_recipient(_people())
+    sender,chosen,refused=mail_relay.saved(base.ROOT)['sender'],_recipients(_people()),{}
     port=subprocess.run(['docker','port','mlsk-mailpit','1025/tcp'],capture_output=True,text=True).stdout.split()
-    try:
-        host,_,number=port[0].rpartition(':')
-        with smtplib.SMTP(host,int(number),timeout=mail_relay.TIMEOUT*2) as connection:connection.send_message(mail_relay.message(sender,recipient))
-    except (IndexError,ValueError,OSError,smtplib.SMTPException):base.abort('Mailpit does not take mail. Look at its log:','mlsk logs mailpit')
-    log=subprocess.run(['docker','logs','--since','5s','mlsk-mailpit'],capture_output=True,text=True)
-    why=mail_relay.last_error(log.stdout+log.stderr)
-    if why:base.abort(f'The mail server did not take the message, {why}. Change the settings:',ON)
-    _status('',f'The test message was sent to {recipient}','success')
+    for person in chosen:
+        started=time.time()
+        try:
+            host,_,number=port[0].rpartition(':')
+            with smtplib.SMTP(host,int(number),timeout=mail_relay.TIMEOUT*2) as connection:connection.send_message(mail_relay.message(sender,person['email']))
+        except (IndexError,ValueError,OSError,smtplib.SMTPException):base.abort('Mailpit does not take mail. Look at its log:','mlsk logs mailpit')
+        # Only what was written since this message: the answer to the one before is not that of this person.
+        log=subprocess.run(['docker','logs','--since',f'{started:.3f}','mlsk-mailpit'],capture_output=True,text=True)
+        why=mail_relay.last_error(log.stdout+log.stderr)
+        if why==mail_relay.UNCONFIRMED:refused[person['email']]=NOT_CONFIRMED
+        elif why:base.abort(f'The mail server did not take the message, {why}. Change the settings:',ON)
+    _told(chosen,refused)
 
 def show():
     known=mail_relay.saved(base.ROOT)
@@ -208,7 +230,7 @@ def _setup(q):
 @registry.command('mail',setup=_setup,docker=True,rows=[('MAIL',700,'mlsk mail','Shows where mail goes'),
                                                          ('MAIL',701,ON,'Sends mail to the people on your list'),
                                                          ('MAIL',702,OFF,'Keeps all mail on this server'),
-                                                         ('MAIL',703,'sudo mlsk mail test','Sends a test message to one person'),
+                                                         ('MAIL',703,'sudo mlsk mail test','Sends a test message to one person or everybody'),
                                                          ('MAIL',704,DEVICES_ON,'A printer or a camera can send mail to this server'),
                                                          ('MAIL',705,DEVICES_OFF,'Turn that off')])
 def _run(a):

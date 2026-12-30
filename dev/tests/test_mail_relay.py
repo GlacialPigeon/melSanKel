@@ -128,7 +128,7 @@ class Command(unittest.TestCase):
 
         def answer(*_arguments):
             if refuse and (problem := refuse.pop(0)):
-                raise mail_relay.Refused(problem)
+                raise problem if isinstance(problem, Exception) else mail_relay.Refused(problem)
             return 'plain'
         with patch('builtins.input', lambda _p='': typed.pop(0)), patch('getpass.getpass', lambda _p: passwords.pop(0)), patch.object(mail_relay, 'try_out', answer):
             text = shown(mail._run, types.SimpleNamespace(action=action, value=None))
@@ -144,7 +144,7 @@ class Command(unittest.TestCase):
         self.assertIn('MAIL\n────\n\n  Mail goes only to the people on your list. Everything else stays in Mailpit.\n  The server sends it through a mailbox that you already have.\n\n  Where is this mailbox?\n\n'
                       '  [1] Gmail\n  [2] Another provider, also with your own domain\n\n', text)
         self.assertIn('  Look in the help of your provider for "SMTP" or "outgoing mail".\n', text)
-        self.assertIn('  Who gets the test message?\n\n  [1] Ana Example, ana@example.com\n  [2] Bor Example, Bor+x@example.com\n', text)
+        self.assertIn('  Who gets the test message?\n\n  [1] Ana Example, ana@example.com\n  [2] Bor Example, Bor+x@example.com\n  [3] Everybody\n', text)
         self.assertIn('  ✓ The test message was sent to ana@example.com\n\n  Did it arrive? Look in the spam folder too.\n\n  [1] Yes, turn it on\n  [2] No, change the settings\n  [3] Not now\n', text)
         self.assertIn('  ✓ Mail goes to the 2 people on your list\n', text)
         env = self.env('mailpit')
@@ -169,6 +169,22 @@ class Command(unittest.TestCase):
         env = self.env('mailpit')
         self.assertEqual([env['MP_SMTP_RELAY_' + name] for name in ('HOST', 'PORT', 'USERNAME', 'PASSWORD')], ['smtp.gmail.com', '587', 'me@gmail.com', 'abcdefghijklmnop'])
         self.assertEqual(env['MAIL_SENDER'], 'me@gmail.com')
+
+    def test_everybody_and_who_has_not_confirmed_the_address(self):
+        people.save(self.root, LISTED)
+        not_yet = mail_relay.Unconfirmed('Your mail provider sends only to confirmed addresses, and x is not confirmed yet')
+        text = self.go('on', [*self.ON, '3', '1'], ['SECRET'], ['', not_yet])
+        self.assertIn('  ✓ Ana Example  sent\n  ✗ Bor Example  the mail provider sends only to confirmed addresses, and this\n    one is not confirmed yet\n', text)
+        self.assertTrue(mail_relay.saved(self.root), 'one that is not confirmed does not stop the others')
+        self.assertIn('none of these is confirmed yet', ' '.join(self.go('on', [*self.ON, '3', '2'], ['SECRET'], [not_yet, not_yet]).split()))
+        logs = ['', '[relay] error: 554 "5.7.1 destination address is not a verified address"']
+
+        def run(argv, **_options):
+            return types.SimpleNamespace(stdout='127.0.0.1:1025\n' if argv[1] == 'port' else logs.pop(0), stderr='')
+        with patch.object(mail.subprocess, 'run', run), patch.object(mail.smtplib, 'SMTP') as smtp:
+            text = self.go('test', ['3'])
+        self.assertEqual(smtp.return_value.__enter__.return_value.send_message.call_count, 2)
+        self.assertIn('  ✓ Ana Example  sent\n  ✗ Bor Example  the mail provider', text)
 
     def test_another_sender_reaches_every_service_that_sends(self):
         people.save(self.root, LISTED)
@@ -221,6 +237,10 @@ class Command(unittest.TestCase):
             log.append(f'msg="{line}"')
             reading = watch.check_mail(ctx)[0]
             self.assertEqual((reading.state, reading.detail), ('warning', f'The mail server did not take a message, {why}. The message is still in Mailpit.'))
+        log.append('msg="[relay] error: error response to DATA command: 554 \\"5.7.1 destination address is not a verified address; sending only to verified addresses\\""')
+        reading = watch.check_mail(ctx)[0]
+        self.assertIn('one of the people has not confirmed theirs yet', reading.detail)
+        self.assertEqual(reading.advice, 'See who it is: sudo mlsk mail test, then Everybody')
         self.assertIn('mail', watch.TEXT)
 
 

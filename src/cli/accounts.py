@@ -48,7 +48,7 @@ def _organization(vault):
             print('  Which organization is for the people on the list?')
             return vault.use(found[_choose(*(item['name'] for item in found))-1])
         print('  Vaultwarden needs an organization for the shared passwords.')
-        print('  Create it in the browser: New organization, name it as your company.')
+        print('  Open Vaultwarden. On the left, under My vault, choose New organization and name it as your company.')
         web_address(vault.server)
         print('  [1] Done, check it');print('  [2] Cancel');blank_line()
         answer=interaction.choice(('1','2'));blank_line()
@@ -253,6 +253,23 @@ def delete(name=None):
     else:_note('files.deleted',person)
     _status('',f"{to['name']} has the files and documents of {person['name']}" if to else f"The files and documents of {person['name']} are deleted",'success')
 
+def _confirm(vault,accepted):
+    """`accepted`: [(person, membership)]. One question for all of them."""
+    print('  These people accepted the invitation:');blank_line()
+    labels=[*(person['name'] for person,_ in accepted),*(['All of them'] if len(accepted)>1 else []),'Not now']
+    for number,label in enumerate(labels,1):print(f'  [{number}] {label}')
+    blank_line()
+    print('  Who gets the shared passwords?'+(' You can enter more numbers, for example 1 2.' if len(accepted)>1 else ''));blank_line()
+    numbers=[str(number) for number in range(1,len(labels)+1)]
+    picked=interaction.choices(numbers,alone=tuple(numbers[len(accepted):]))
+    blank_line()
+    if numbers[-1] in picked:return
+    chosen=accepted if len(accepted)>1 and numbers[-2] in picked else [accepted[int(number)-1] for number in picked]
+    with base.no_line('Confirming'):
+        for person,member in chosen:vault.confirm(member);_note('account.confirmed',person)
+    _status('',f"{', '.join(person['name'] for person,_ in chosen)}: the shared passwords are open to them" if len(chosen)>1 else f"{chosen[0][0]['name']} has the shared passwords",'success')
+    blank_line()
+
 def confirm():
     data,state=people.load(base.ROOT),accounts.load(base.ROOT);_modules()
     with _opened() as (env,server):
@@ -260,18 +277,13 @@ def confirm():
         with base.no_line('Looking at the invitations'):found=[(person,vault.member(*accounts.membership(state.get(person['id'],{})),person['email'])) for person in data['people']]
         waiting=[item for item in found if item[1]]
         accepted=[item for item in waiting if item[1]['status']==vault_people.ACCEPTED];silent=[item for item in waiting if item[1]['status']==vault_people.INVITED]
-        for person,member in accepted:
-            print(f"  {person['name']} accepted the invitation.")
-            if _choose(f"Confirm, {_first(person['name'])} gets the shared passwords",'Not now')==1:
-                with base.no_line('Confirming'):vault.confirm(member)
-                _note('account.confirmed',person)
-                _status('',f"{person['name']} has the shared passwords",'success');blank_line()
-        for person,member in silent:
-            print(f"  {person['name']} has not accepted the invitation yet. It is valid for five days.")
-            if _choose('Send it again','Not now')==1:
-                with base.no_line('Sending'):vault.invite_again(member)
-                _note('account.invited',person)
-                _status('','The invitation is sent again','success');blank_line()
+        if accepted:_confirm(vault,accepted)
+        if silent:
+            print(f"  Not accepted yet: {', '.join(person['name'] for person,_ in silent)}. An invitation is valid for five days.")
+            if _choose('Send all of them again' if len(silent)>1 else 'Send it again','Not now')==1:
+                with base.no_line('Sending'):
+                    for person,member in silent:vault.invite_again(member);_note('account.invited',person)
+                _status('','The invitations are sent again' if len(silent)>1 else 'The invitation is sent again','success')
         if not accepted and not silent:_status('','Everybody is confirmed','success')
 
 ACTIONS={'apply':lambda name:apply(),'confirm':lambda name:confirm(),'remove':remove,'delete':delete}

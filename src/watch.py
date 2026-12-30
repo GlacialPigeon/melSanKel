@@ -984,6 +984,9 @@ def check_mail(ctx):
     if code:
         return [Reading('mail', 'mail', 'Mail', 'skipped', 'Mailpit is not running')]
     why = mail_relay.last_error(log)
+    if why == mail_relay.UNCONFIRMED:
+        return [Reading('mail', 'mail', 'Mail', 'warning', 'Your mail provider sends only to confirmed addresses, and one of the people has not confirmed theirs yet. '
+                        'The message is still in Mailpit.', advice='See who it is: sudo mlsk mail test, then Everybody')]
     if why:
         return [Reading('mail', 'mail', 'Mail', 'warning', f'The mail server did not take a message, {why}. The message is still in Mailpit.', advice='Try it: sudo mlsk mail test')]
     return [Reading('mail', 'mail', 'Mail', 'ok', 'no mail was refused in the last hour', lines=('no mail was refused',))]

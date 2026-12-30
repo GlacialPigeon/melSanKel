@@ -74,6 +74,14 @@ def _session(server: str, port: int, username: str, password: str):
             connection.quit()
 
 
+class Unconfirmed(Refused):
+    """The settings are right, only this person cannot get mail yet."""
+
+
+UNCONFIRMED = 'it sends only to confirmed addresses'  # an answer of `last_error`
+_UNCONFIRMED = re.compile(r'destination address is not a verified address|only to verified addresses', re.IGNORECASE)  # Cloudflare, free plan
+
+
 def message(sender: str, recipient: str) -> EmailMessage:
     mail = EmailMessage()
     mail['From'], mail['To'], mail['Subject'] = f'melSanKel <{sender}>', recipient, 'Test message from melSanKel'
@@ -94,6 +102,8 @@ def try_out(server: str, port: int, username: str, password: str, sender: str, r
                           else f'The mail server does not accept mail for {recipient}') from None
         except smtplib.SMTPResponseException as error:
             said = error.smtp_error.decode(errors='replace') if isinstance(error.smtp_error, bytes) else str(error.smtp_error)
+            if _UNCONFIRMED.search(said):
+                raise Unconfirmed(f'Your mail provider sends only to confirmed addresses, and {recipient} is not confirmed yet') from None
             raise Refused(f'The mail server refused the message: {" ".join(said.split())[:200]}') from None
     return kind
 
@@ -124,6 +134,8 @@ def last_error(log: str) -> str:
         if _ERROR.search(lines[number]):
             before = lines[number - 1] if number else ''
             near = (('' if _ERROR.search(before) else before) + lines[number]).lower()
+            if _UNCONFIRMED.search(near):
+                return UNCONFIRMED
             if 'auth' in near:
                 return 'it does not accept the username or the password'
             if 'sender' in near:
