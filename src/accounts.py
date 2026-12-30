@@ -120,6 +120,13 @@ class Plan:
         return bool(self.missing or self.changes or self.leaving)
 
 
+def waiting(data, state, installed) -> bool:
+    """Whether `mlsk people apply` has something to do, as far as it is known without asking the services."""
+    modules = with_accounts(installed)
+    known = {module.ID: {entry['services'][module.ID]['user']: {'active': True} for entry in state.values() if module.ID in entry['services']} for module in modules}
+    return bool(Plan(data, state, modules, known))
+
+
 def record(state, person, service, **values) -> None:
     entry = state.setdefault(person['id'], {'services': {}})
     before = entry['services'].get(service, {})

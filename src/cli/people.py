@@ -43,8 +43,7 @@ def _save(data,done):
             _status('',found+('. Make somebody else the owner first' if found=='The list needs an owner' else ''),'error')
         return False
     _refresh_mail();_refresh_services()
-    _status('',done,'success')
-    print('  The accounts follow with: mlsk people apply')
+    _status('',done,'success')  # what to do next stands above the menu, which follows at once
     return True
 
 def _roles():
@@ -137,6 +136,8 @@ def _change_group(data):
     _save(data,f'The rights of {names[selected]} are changed')
 
 def _add_group(data):
+    print('  A group is a team, for example Sales. Its people share a folder in Nextcloud, documents in Paperless and passwords in Vaultwarden.')
+    blank_line()
     taken={name.casefold() for name in data['groups']}
     name=' '.join(interaction.ask('Name of the group',check=lambda v:people.group_problem(' '.join(v.split())) or (v+' is on the list already' if v.casefold() in taken else None)).split())
     blank_line()
@@ -174,15 +175,27 @@ def _list(listed):
     def padded(texts):
         width=max(map(display_width,texts))
         return [text+' '*(width-display_width(text)) for text in texts]
-    names,roles,addresses=(padded(column) for column in zip(*((p['name'],', '.join(p['roles']),p['email']) for p in listed)))
-    columns([(f'{name}  {role}',f"{address}  {', '.join(person['groups'])}".rstrip()) for name,role,address,person in zip(names,roles,addresses,listed)])
+    rows=[('Name','Role','Email','Groups' if any(p['groups'] for p in listed) else ''),*((p['name'],', '.join(p['roles']),p['email'],', '.join(p['groups'])) for p in listed)]
+    names,roles,addresses,groups=zip(*rows)
+    columns([(f'{name}  {role}',f'{address}  {group}'.rstrip()) for name,role,address,group in zip(padded(names),padded(roles),padded(addresses),groups)])
+
+def _accounts_line(data):
+    """Above the menu, as long as the accounts are not what the list says."""
+    import accounts
+    state=accounts.load(base.ROOT)
+    try:installed={app['slug'] for app in base.apps()}
+    except OSError:installed=set()
+    if not accounts.waiting(data,state,installed):return
+    blank_line()
+    _status('',('The accounts do not match this list yet.' if any(entry['services'] for entry in state.values()) else 'Accounts are not made yet.')
+            +' When the list is ready, run: mlsk people apply','warning')
 
 def show():
     while True:
         data=_load()
         _heading('PEOPLE')
         if data['people']:
-            _list(data['people'])
+            _list(data['people']);_accounts_line(data)
             actions=(('Add a person',_add),('Change a person',_change),('Remove a person',_remove),('Groups',_group_menu),('Go back',None))
         else:
             print('  Nobody is on the list yet. The list is optional. Mail and the accounts in Nextcloud, Paperless and Vaultwarden need it.')

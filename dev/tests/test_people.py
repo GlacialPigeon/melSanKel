@@ -59,11 +59,27 @@ class Menu(Case):
         self.assertIn('✗ The first person on the list must be an owner', text)
         self.assertIn('  Which groups? Enter the numbers, or nothing.\n\n  [1] accounting\n', text)
         self.assertIn('  ✓ Ana Example is on the list\n', text)
-        self.assertIn('  Ana Example  it, owner  ana@example.com  accounting\n\n  [1] Add a person\n  [2] Change a person\n  [3] Remove a person\n  [4] Groups\n  [5] Go back\n', text)
+        self.assertIn('  Name         Role       Email            Groups\n  Ana Example  it, owner  ana@example.com  accounting\n\n'
+                      '  ! Accounts are not made yet. When the list is ready, run: mlsk people apply\n\n  [1] Add a person\n  [2] Change a person\n  [3] Remove a person\n  [4] Groups\n  [5] Go back\n', text)
         saved = people.load(self.root)['people'][0]
         self.assertEqual((saved['roles'], saved['groups']), (['it', 'owner'], ['accounting']))
         self.assertRegex(saved['id'], r'^p-[0-9a-f]{8}$')
         self.assertEqual(stat.S_IMODE(people.path(self.root).stat().st_mode), 0o600)
+
+    def test_the_line_above_the_menu_goes_when_the_accounts_are_right(self):
+        import accounts
+        people.save(self.root, {'groups': {}, 'people': [ANA]})
+        data, state = people.load(self.root), {}
+        person = data['people'][0]
+        accounts.record(state, person, 'vaultwarden', user=person['email'], spec=accounts.vault_spec(data, person))
+        accounts.save(self.root, state)
+        with patch.object(base, 'apps', lambda: []):
+            text = self.menu('5')
+            self.assertNotIn('people apply', text)
+            self.assertNotIn('Groups\n\n', text.split('[1]')[0])
+            text = self.menu('4', 'Sales', '2', '1', '4', '1', '5')
+        self.assertIn('A group is a team, for example Sales.', text)
+        self.assertIn('! The accounts do not match this list yet. When the list is ready, run: mlsk people apply', ' '.join(text.split()))
 
     def test_an_address_is_there_only_once(self):
         people.save(self.root, BOTH)
