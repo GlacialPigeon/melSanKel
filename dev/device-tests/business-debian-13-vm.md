@@ -120,7 +120,7 @@ Dve poskusni osebi s pravima e-naslovoma, ena skupina.
 | H3 | Oseba sprejme vabilo od zunaj, nato `mlsk people confirm` | v Vaultwardnu vidi svoja gesla in gesla skupine | PASS, lastnik, 30. 12. 2026: uporabnik je sprejel vabilo, po `confirm` ima svoji gesli in ne vidi gesel skrbnika; skupno geslo skupine preveri še po obnovi |
 | H4 | Oseba se prijavi v Nextcloud in Paperless | vidi mapo in dokumente svoje skupine, drugih ne | PASS, lastnik, 30. 12. 2026: v Nextcloud ima vsak svoje datoteke in mape skupin, v Paperless ne vidi dokumenta skrbnika; deljenje znotraj skupine preveri še po obnovi |
 | H5 | `mlsk people remove IME` | oseba ne pride nikamor več | PASS, lastnik, 30. 12. 2026: Nextcloud pove `This account is disabled`, izpis `Matej has no access any more`; Paperless in Vaultwarden nista posebej potrjena |
-| H6 | `mlsk people delete IME` | datoteke dobi druga oseba | ukaz uspel, izpis lastnika, 30. 12. 2026: datoteke in dokumente dobi lastnik; mapa v Nextcloud in izbrisana zbirka v Vaultwarden še nista potrjeni |
+| H6 | `mlsk people delete IME` | datoteke dobi druga oseba | PASS, lastnik, 30. 12. 2026: datoteke in dokumente dobi lastnik, zbirka v Vaultwarden je izbrisana |
 
 ### Dokumenti in računalniki
 
