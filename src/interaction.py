@@ -29,13 +29,18 @@ def reject(what, reason):
 
 def _read(prompt, secret=False):
     """One answer. Ctrl+C and Ctrl+D leave the cursor behind the question, so the line is ended before anything else is said."""
-    count_rows(prompt)
-    try:
-        value = getpass.getpass(prompt) if secret else input(prompt)
-    except (KeyboardInterrupt, EOFError):
-        sys.stdout.write('\n')
-        after_input()
-        raise
+    while True:
+        count_rows(prompt)
+        try:
+            value = getpass.getpass(prompt) if secret else input(prompt)
+            break
+        except (KeyboardInterrupt, EOFError):
+            sys.stdout.write('\n')
+            after_input()
+            raise
+        except UnicodeDecodeError:  # Backspace in some terminals takes only half of a letter such as č
+            after_input()
+            status('  ', 'That was not readable. Type it again.', 'error')
     after_input()
     return value
 
