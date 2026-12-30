@@ -132,4 +132,20 @@ with patch.object(host_storage,'describe',return_value=system), \
     else:raise AssertionError('Cancel should return to the initial setup wizard.')
     assert 'Cancel and return to initial setup' in output.getvalue()
     assert 'No disk changes or configuration were made.' in output.getvalue()
+
+# A disk may stand in fstab under any name that mount knows (found on the Debian VM: LABEL= was not recognised).
+import tempfile
+whole={'type':'disk','path':'/dev/sdb','fstype':'ext4','uuid':'aa-11','label':'backup','mountpoints':['/mnt/backup']}
+part={'type':'part','path':'/dev/sdc1','fstype':'ext4','uuid':'bb-22','label':'my disk','partuuid':'cc-33','partlabel':'copies','mountpoints':['/mnt/other']}
+drives=[whole,{'type':'disk','path':'/dev/sdc','children':[part]}]
+def lasting(name,item,options='defaults,nofail',drives=drives):
+    with tempfile.TemporaryDirectory() as temp, patch.object(host_storage,'block_devices',return_value=drives):
+        table=Path(temp)/'fstab';target=item['mountpoints'][0]
+        table.write_text(f'{name} {target} ext4 {options} 0 2\n')
+        return host_storage.persistent_mount({'target':target,'fstype':'ext4','uuid':item['uuid'],'source':item['path']},table)
+for name in ('LABEL=backup','LABEL="backup"','UUID=aa-11','UUID=AA-11','/dev/sdb'):assert lasting(name,whole),name
+for name in ('LABEL=my\\040disk','PARTUUID=CC-33','PARTLABEL=copies','UUID=bb-22'):assert lasting(name,part),name
+for name in ('LABEL=other','LABEL=','LABEL=Backup','PARTLABEL=copies','UUID=bb-22','backup'):assert not lasting(name,whole),name
+assert not lasting('LABEL=backup',whole,'defaults,noauto')
+assert not lasting('LABEL=backup',whole,drives=[*drives,{**whole,'path':'/dev/sdd','uuid':'dd'}]),'two disks with the same name'
 print('HOST STORAGE TEST OK: disk selection, explicit format confirmation, pending ext4 plan, and no-disk default')

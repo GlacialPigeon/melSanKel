@@ -36,7 +36,7 @@ def mount_info(path):
 
 
 def block_devices():
-    output=command('lsblk','--json','--bytes','--output','NAME,PATH,TYPE,TRAN,ROTA,SIZE,FSTYPE,UUID,LABEL,MOUNTPOINTS,MODEL,RO')
+    output=command('lsblk','--json','--bytes','--output','NAME,PATH,TYPE,TRAN,ROTA,SIZE,FSTYPE,UUID,LABEL,PARTUUID,PARTLABEL,MOUNTPOINTS,MODEL,RO')
     return json.loads(output or '{"blockdevices":[]}').get('blockdevices',[])
 
 
@@ -94,6 +94,16 @@ def describe(path):
             'size':int(capacity) if capacity else 0,'source':source}
 
 
+def _named_device(source):
+    """The path of the one device that a name in fstab stands for (`LABEL=backup`), or ''. A name that two disks share stands for none."""
+    kind,_,value=source.partition('=')
+    if kind not in ('LABEL','UUID','PARTLABEL','PARTUUID'):return ''
+    plain=str.lower if kind.endswith('UUID') else str
+    wanted=plain(value.strip('"'))
+    found={item.get('path') for item in flat_devices() if wanted and plain(item.get(kind.lower()) or '')==wanted}
+    return (found.pop() or '') if len(found)==1 else ''
+
+
 def persistent_mount(info,fstab=Path('/etc/fstab')):
     target=info.get('target')
     if target=='/':return True
@@ -110,6 +120,7 @@ def persistent_mount(info,fstab=Path('/etc/fstab')):
         match=source==actual or (source.startswith('UUID=') and source[5:]==info.get('uuid'))
         if not match and source.startswith('/dev/') and actual.startswith('/dev/'):
             match=Path(source).resolve()==Path(actual).resolve()
+        if not match and actual:match=_named_device(source)==actual
         if match:return True
     return False
 
