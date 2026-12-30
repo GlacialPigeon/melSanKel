@@ -103,7 +103,7 @@ Telefon brez WiFi, samo mobilni podatki, brez Tailscale.
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
 | G1 | V Nextcloud daj datoteko, v Paperless PDF, nato `sudo mlsk backup now` | obe kopiji sta preverjeni | PASS, lastnik, 30. 12. 2026: krajevna mapa in Samba `backup verified` |
-| G2 | Checkpoint `pred namestitvijo`, nato `bash install.sh restore` s Sambe | na koncu piše `RESTORE COMPLETE` in `0 failed` | |
+| G2 | Checkpoint `pred namestitvijo`, nato `bash install.sh restore` s Sambe | na koncu piše `RESTORE COMPLETE` in `0 failed` | PASS, izpis lastnika, 30. 12. 2026: `RESTORE COMPLETE`, `38 passed, 0 failed`; 29 min 33 s od zagona do konca s prvo novo kopijo (vprašanja 4 min 16 s, od tega 1 min 40 s do `RESTORE`) |
 | G3 | Datoteka, PDF in gesla | vse je kot prej | |
 | G4 | Telefon brez WiFi in brez Tailscale | izbrane storitve se odprejo kot prej | |
 
@@ -200,6 +200,9 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 42 | Obnova, del 3: pod naslovom piše, da izbereš storitve in v Cloudflare ustvariš drugi žeton, in za Tailscale še drugi čas. Pri obnovi je za Cloudflare vse že v kopiji (`scripts/access-cloudflare.sh` konča takoj), vpraša samo Tailscale, in to le, če je v kopiji | najdeno 30. 12. 2026 (izpis lastnika, koda); besedilo za obnovo samo iz načinov, ki kaj zahtevajo; potrjeno 30. 12. 2026, koda po obnovi |
 | 43 | Med prijavo v Tailscale se izpiše tuja vrstica `Some peers are advertising routes but --accept-routes is false`, ki uporabniku nič ne pove | najdeno 30. 12. 2026 (izpis lastnika); vrstice ne pokaži; potrjeno 30. 12. 2026, koda po obnovi |
 | 44 | Seznam kopij pri obnovi pokaže samo velikost arhiva (89 MiB), datoteke velikih storitev so posebej v mapi `restic`, zato je videti, kot da videa (860 MB) ni v kopiji | najdeno 30. 12. 2026 (vprašanje lastnika, koda); predlog: vrstica pod seznamom; še ni potrjeno |
+| 45 | Šumnik, vtipkan pri `Choice`, izpiše `'utf-8' codec can't decode byte 0xc5 in position 1`, ker izbris v terminalu pusti pol znaka. Obnova je vprašanje ponovila, drugje lahko ista napaka program ustavi | najdeno 30. 12. 2026 (izpis lastnika, koda `src/interaction.py`); predlog: povsod isto vprašanje znova z razumljivim sporočilom; še ni potrjeno |
+| 46 | Pri obnovi vprašanje o naslovu kaže na korak 4 (`melSanKel does this in step 4`), obnova pa to naredi v delu 3 | najdeno 30. 12. 2026 (izpis lastnika, koda `src/setup_config.py`); predlog: pri obnovi `in part 3`; še ni potrjeno |
+| 47 | Pred kopijo piše `Nextcloud: 1 MiB`, čeprav so njene datoteke večje od 860 MB, isti vzrok kot 44 | najdeno 30. 12. 2026 (izpis lastnika); predlog: velikost pri velikih storitvah izpusti; še ni potrjeno |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
