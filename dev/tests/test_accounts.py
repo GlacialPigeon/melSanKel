@@ -460,6 +460,12 @@ class Rights(Case):
         self.assertIn('  What can accounting do with its shared files?\n\n  [1] Only look\n  [2] Look and change\n  [3] Look, change and share\n', screen.getvalue())
         self.assertEqual(people.load(self.root)['groups']['accounting'], {'files': 'view', 'documents': 'edit', 'passwords': 'manage'})
 
+    def test_a_new_group_says_who_looks_in(self):
+        screen, typed = io.StringIO(), iter(['4', '1', 'Sales', '2', '2', '1', '5'])
+        with patch('builtins.input', lambda _='': next(typed)), contextlib.redirect_stdout(screen):
+            people_command.show()
+        self.assertIn('  ✓ The group Sales is on the list\n  Owners can look into the folder of every group.\n', screen.getvalue())
+
     def test_user_names(self):
         self.assertEqual([accounts.user_name(*item, taken) for *item, taken in (('Žiga Čuček', 'z@x.si', ()), ('Ana Example', 'a@x.si', {'ana.example'}), ('李', 'li.wei@x.si', ()))], ['ziga.cucek', 'ana.example2', 'li.wei'])
 

@@ -157,7 +157,7 @@ def _add_group(data):
     name=' '.join(interaction.ask('Name of the group',check=lambda v:people.group_problem(' '.join(v.split())) or (v+' is on the list already' if v.casefold() in taken else None)).split())
     blank_line()
     data['groups'][name]=_rights(name)
-    _save(data,f'The group {name} is on the list')
+    if _save(data,f'The group {name} is on the list') and 'files' in data['groups'][name]:print('  Owners can look into the folder of every group.')
 
 def _remove_group(data):
     names=list(data['groups'])

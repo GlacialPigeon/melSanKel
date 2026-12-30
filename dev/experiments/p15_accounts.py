@@ -226,6 +226,7 @@ assert files('bor.example', f'{GROUP}/new.txt', 'PUT', b'x')[0] == 201 and paper
 people.save(STACKS, {**listed, 'groups': {}, 'people': [{**person, 'groups': []} for person in listed['people']]})
 mlsk('apply', '1')
 assert files('bor.example', f'{GROUP}/račun.txt')[0] == 404 and papers('bor.example') == ['own']
+assert files('ana.example', f'{GROUP}/račun.txt')[0] == 200 and files('ana.example', f'{GROUP}/owner.txt', 'PUT', b'x')[0] == 403, 'an owner looks into the folder of every group'
 for person in listed['people']:
     person['email'] = {bor.email: 'boris@example.com', 'dan@example.com': 'daniel@example.com'}.get(person['email'], person['email'])
 people.save(STACKS, listed)

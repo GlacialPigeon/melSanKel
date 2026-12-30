@@ -51,13 +51,14 @@ Potrjene 26. 12. 2026:
 | B37 | Pošta ima tri enakovredne poti: predal podjetja na njegovi glavni domeni (`Another provider`), pošiljanje z domene strežnika in Gmail za dom ali majhno ekipo. Strežnik ima lahko svojo domeno (`domena1.si`), pošta pa ostane na glavni (`domena.si`); urejenih predalov podjetja se program ne dotika. Lastnik, 30. 12. 2026. |
 | B38 | Prijave strežnika vidi samo `owner`, v zbirki `Server`. Oseba `it` vidi samo svoje prijave in tisto, kar `owner` namenoma deli, in ne more delovati v imenu druge osebe: v Nextcloud je navaden uporabnik, v Paperless ureja samo polja in poti shranjevanja. Orodja za upravljanje za zdaj nimajo osebnih računov. Spremeni stolpec `it` v razdelku 2, koda sledi po obnovi na Debian VM. Lastnik, 30. 12. 2026. |
 | B39 | Strežnik je za podjetje, zato po odhodu osebi ne ostane niti osebni trezor. `mlsk people remove` račun zaklene, `mlsk people delete` ga trajno izbriše. Lastnik, 30. 12. 2026. |
+| B40 | `owner` v Nextcloud vidi mape vseh skupin, a jih ne spreminja; za delo v mapi ga dodaš v skupino. Osebnih datotek ne vidi. `mlsk people` to pove ob novi skupini. Lastnik, 30. 12. 2026. |
 
 ## 2. Vloge in pravice
 
 | Storitev | `owner` | `it` | `user` |
 |---|---|---|---|
 | Vaultwarden | lastnik organizacije, zbirka `Server` | svoj trezor, skupne zbirke, zbirke skupin, zbirka IT | svoj trezor, skupne zbirke, zbirke skupin |
-| Nextcloud | vse skupne mape | svoje datoteke, mape skupin | svoje datoteke, mape skupin |
+| Nextcloud | `Company`, `Management`, mape skupin samo za ogled | svoje datoteke, mape skupin | svoje datoteke, mape skupin |
 | Paperless | vsi dokumenti | svoji dokumenti, dokumenti skupin, polja in poti shranjevanja | svoji dokumenti, dokumenti skupin |
 | UrBackup | da | ne | obnova svojega računalnika prek odjemalca, brez spletnega računa |
 | Pi-hole, NPM, Kuma, WUD, Beszel, Mailpit | da | ne | ne |

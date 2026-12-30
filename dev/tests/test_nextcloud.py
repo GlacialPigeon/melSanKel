@@ -71,6 +71,7 @@ class Generated(unittest.TestCase):
             module.people_changed(self.root)
         self.assertEqual([args[1:] for args in said if args[0] == 'groupfolders:create'], [('Management',), ('accounting',), ('Admin',)])
         self.assertIn(('groupfolders:group', '7', 'owners', 'write', 'share', 'delete'), said)
+        self.assertIn(('groupfolders:group', '7', 'owners'), said, 'an owner only looks into the folder of a group')
         self.assertNotIn('everybody', [args[-1] for args in said if args[0] == 'group:add'])
         self.assertFalse([args for args in said if 'delete' in args[0]])
 

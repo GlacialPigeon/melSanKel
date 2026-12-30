@@ -161,6 +161,8 @@ def people_changed(root) -> None:
         entry, group, level = folders.get(name), _own_group(name), accounts.level(data, name, 'files')
         if not entry or (group, name) in {(item[0], item[2]) for item in SHARED}:
             continue
+        if OWNERS not in (entry.get('groups') or {}):  # they look into every folder; to change something there, they join the group (B40)
+            occ('groupfolders:group', str(entry['id']), OWNERS)
         now = (entry.get('groups') or {}).get(group)
         now = now.get('permissions') if isinstance(now, dict) else now
         if level == 'none' and now is not None:
