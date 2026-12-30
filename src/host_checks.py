@@ -62,6 +62,14 @@ def dynamic_memory(exists=os.path.exists) -> bool:
     return any(exists(path) for path in BALLOON_DRIVERS)
 
 
+def virtual_machine(run=subprocess.run) -> bool:
+    """True inside a virtual machine; a container is none."""
+    try:
+        return run(['systemd-detect-virt', '--vm', '--quiet'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def memory_verdict(total: int, dynamic: bool = False) -> tuple[str, str]:
     """('ok'|'warning'|'block', message). Below 2 GiB works but is not recommended, below 1 GiB is blocked.
 

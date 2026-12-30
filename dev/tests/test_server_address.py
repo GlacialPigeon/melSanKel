@@ -269,6 +269,29 @@ class Settings(unittest.TestCase):
         self.assertIn('Access to the settings of your router', setup_config.prepare_list(config))
         self.assertIn("network.get('reserve') is True", Path(uninstall.__file__).read_text())
 
+    def test_a_virtual_machine_is_told_what_works(self):
+        """Found on the Debian VM: its host uses Wi-Fi, so the router never saw the MAC address of the reservation."""
+        import host_checks
+        line = '      It does not work if the computer that runs this virtual machine uses Wi-Fi.\n'
+        for virtual in (True, False):
+            for other in (True, False):
+                screen = io.StringIO()
+                with patch.dict(os.environ, {'COLUMNS': '100'}), patch.object(static_ip, 'detect_system', lambda _i: 'ifupdown'), patch.object(dhcp_probe, 'present', lambda _i: True), \
+                     patch.object(host_checks, 'virtual_machine', lambda: virtual), patch('builtins.input', lambda _p='': '1'), contextlib.redirect_stdout(screen):
+                    self.assertEqual(setup_config._server_address_choice(None, 'eth0', OLD, other_address=other), 'router')
+                self.assertEqual(line in screen.getvalue(), virtual)
+                self.assertEqual('  [2] Set it on this server (recommended)\n' in screen.getvalue(), virtual)
+
+    def test_what_a_virtual_machine_is(self):
+        import host_checks
+        import subprocess
+        for code, expected in ((0, True), (1, False)):
+            self.assertEqual(host_checks.virtual_machine(lambda *_a, **_o: subprocess.CompletedProcess([], code)), expected)
+
+        def missing(*_a, **_o):
+            raise FileNotFoundError
+        self.assertFalse(host_checks.virtual_machine(missing))
+
     def test_a_restore_offers_no_other_address(self):
         for other, expected in ((True, 'You can keep the current address'), (False, 'in step 4')):
             screen = io.StringIO()

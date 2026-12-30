@@ -579,9 +579,16 @@ def _server_address_choice(progress, interface: str, host_ip: str, *, other_addr
     notes = ("You do this yourself in the router. Step 4 shows what to enter.",
              "melSanKel does this. You can keep the current address or enter another one." if other_address else
              "melSanKel does this in step 4. If the connection is lost, the change undoes itself.")
+    # Over Wi-Fi the router sees the computer that runs the virtual machine, never the machine itself, so a reservation has no
+    # effect. The machine cannot find that out: from the inside its network always looks like a cable.
+    import host_checks
+    virtual = host_checks.virtual_machine()
+    if virtual:
+        notes = (notes[0] + "\nIt does not work if the computer that runs this virtual machine uses Wi-Fi.", notes[1])
+    recommended = 2 if virtual else 0
     print(changes)
     question = "How do you want to keep it?"
-    selected = progress.menu("stable_ip", labels, question, notes, values=STABLE_IP_CHOICES) if progress else _menu(labels, question, notes)
+    selected = progress.menu("stable_ip", labels, question, notes, values=STABLE_IP_CHOICES, recommended=recommended) if progress else _menu(labels, question, notes, recommended)
     return STABLE_IP_CHOICES[int(selected) - 1]
 
 
