@@ -52,6 +52,7 @@ class Session:
         known = app_registry.names(self.root_dir)
         for group in self.groups:
             group['names'] = [known.get(slug, slug) for slug in group['slugs']]
+            group['apart'] = any(slug in self.inventory.get('changes', []) for slug in group['slugs'])  # its files are not in this archive
         self.size = sum(group['size'] for group in self.groups)
         required = int(self.size * 1.03) + 256 * 1024 ** 2
         if shutil.disk_usage(self.directory).free < required:

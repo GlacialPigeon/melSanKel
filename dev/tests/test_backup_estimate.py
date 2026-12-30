@@ -83,6 +83,11 @@ class Warning(unittest.TestCase):
         text = '\n'.join(est.preview_lines(est.estimate(groups(core=300 * MIB, blog=3 * GIB), {}), 15))
         self.assertIn('blog: 3.00 GiB', text)
 
+    def test_no_size_when_the_files_are_copied_apart(self):
+        found = groups(core=MIB, cloud=MIB)
+        found[1]['apart'] = True
+        self.assertIn('    cloud: about 1 min', est.preview_lines(est.estimate(found, {}), 15))
+
     def test_the_time_in_a_sentence(self):
         self.assertEqual([est.spoken(s) for s in (5, 60, 170, 3600)], ['about 1 minute', 'about 1 minute', 'about 3 minutes', est.rounded(3600)])
 

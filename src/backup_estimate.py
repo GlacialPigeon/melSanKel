@@ -43,7 +43,7 @@ def estimate(groups: list[dict], previous: dict) -> dict:
     """{'groups': [{name, slugs, size, seconds}], 'speed': B/s, 'measured': bool, 'small': bool}. `groups` come from backup_groups."""
     rate, measured = speed(previous)
     items = [{'name': group['name'], 'slugs': list(group['slugs']), 'names': list(group.get('names') or group['slugs']), 'size': group['size'],
-              'seconds': round(overhead(group, previous) + group['size'] / rate)} for group in groups]
+              'apart': bool(group.get('apart')), 'seconds': round(overhead(group, previous) + group['size'] / rate)} for group in groups]
     return {'groups': items, 'speed': rate, 'measured': measured, 'small': not measured and bool(_measured_groups(previous))}
 
 
@@ -92,7 +92,7 @@ def preview_lines(result: dict, limit_minutes: int) -> list[str]:
         lines.append(f"  {'The core' if apps else 'All'} services stop for {spoken(core['seconds'])}, Pi-hole included.")
     if apps:
         lines.append('  Your apps stop one at a time, only while they are copied:')
-        lines += [f"    {label(item)}: {size_text(item['size'])}, " + ('does not run, only copied' if item.get('idle') else rounded(item['seconds'])) for item in apps]
+        lines += [f"    {label(item)}: " + ('' if item.get('apart') else size_text(item['size']) + ', ') + ('does not run, only copied' if item.get('idle') else rounded(item['seconds'])) for item in apps]
     for item in slow(result, limit_minutes):
         name = 'The core' if item is core else label(item)
         lines.append(f"  ! {name} would be stopped {rounded(item['seconds'])}, more than {limit_minutes} min. "
