@@ -191,9 +191,9 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 33 | `mlsk people`: nikjer ne piše, kaj je skupina; seznam nima naslovov stolpcev, zato ni jasno, da je zadnja beseda skupina | najdeno 30. 12. 2026 (lastnik); besedilo spodaj potrjeno 30. 12. 2026; v kodi od `0697ec9`, na napravi še ni preizkušeno |
 | 34 | `mlsk mail on`: `Server:` ne pove, kaj vpisati, če kdo SMTP ne pozna | najdeno 30. 12. 2026 (lastnik), besedilo potrjeno; v kodi od `0697ec9`: najprej izbira Gmail ali drug ponudnik, pri Gmailu samo naslov in geslo za aplikacije; na napravi še ni preizkušeno |
 | 35 | `mlsk people apply`: `Create it in the browser: New organization` ne pove, kje je; v Vaultwarden je pod `Vaults`, v seznamu `FILTERS`, pod `My vault` | najdeno 30. 12. 2026 (lastnik); potrjeno besedilo: `Vaultwarden needs an organization for the shared passwords.` in `Open Vaultwarden. On the left, under My vault, choose New organization and name it as your company.`; koda po obnovi |
-| 36 | Pri ponudniku, ki pošilja samo na potrjene naslove (Cloudflare), `mlsk mail on` reče, da gre pošta vsem na seznamu, preizkusi pa samo enega. Vabila drugim bi bila zavrnjena | najdeno 30. 12. 2026 ob F3; rešitev še ni predlagana |
+| 36 | Pri ponudniku, ki pošilja samo na potrjene naslove (Cloudflare), `mlsk mail on` reče, da gre pošta vsem na seznamu, preizkusi pa samo enega. Vabila drugim bi bila zavrnjena | najdeno 30. 12. 2026 ob F3; predlog: pri testnem sporočilu izbira `Everybody`, izpis pove, kdo je zavrnjen; še ni potrjen |
 | 37 | `mlsk people confirm` vpraša za vsako osebo posebej, pri več zaposlenih je to zamudno | najdeno 30. 12. 2026 (lastnik); predlog spodaj, še ni potrjen; koda po obnovi |
-| 38 | Obvestilo `Mail could not be sent` pove samo `it refused the message`, ne pa komu in zakaj | najdeno 30. 12. 2026 (lastnik); vzrok tega primera še ni znan, čaka na dnevnik Mailpit |
+| 38 | Obvestilo `Mail could not be sent` pove samo `it refused the message`, ne pa komu in zakaj | najdeno 30. 12. 2026 (lastnik); vzrok iz dnevnika: `554 5.7.1 destination address is not a verified address`, eden od prejemnikov pri Cloudflare še ni bil potrjen; predlog spodaj, še ni potrjen |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
@@ -323,4 +323,28 @@ Opozorilo je tam samo, dokler se seznam in računi razlikujejo. Pred imenom nove
 
   [1] Send all of them again
   [2] Not now
+```
+
+### Predlog za pošto (najdeno 36 in 38)
+
+```
+  Who gets the test message?
+
+  [1] Ana, ana@example.com
+  [2] Matej, matej@example.com
+  [3] Everybody
+
+  Choice: 3
+
+  ✓ Ana    sent
+  ✗ Matej  the mail provider sends only to confirmed addresses, and this one is not confirmed yet
+```
+
+Obvestilo:
+
+```
+Mail could not be sent
+Your mail provider sends only to confirmed addresses, and one of the people has not confirmed theirs yet.
+The message is still in Mailpit.
+See who it is: sudo mlsk mail test, then Everybody
 ```
