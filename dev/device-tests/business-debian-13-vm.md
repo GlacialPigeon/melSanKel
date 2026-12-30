@@ -102,7 +102,7 @@ Telefon brez WiFi, samo mobilni podatki, brez Tailscale.
 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
-| G1 | V Nextcloud daj datoteko, v Paperless PDF, nato `sudo mlsk backup now` | obe kopiji sta preverjeni | |
+| G1 | V Nextcloud daj datoteko, v Paperless PDF, nato `sudo mlsk backup now` | obe kopiji sta preverjeni | PASS, lastnik, 30. 12. 2026: krajevna mapa in Samba `backup verified` |
 | G2 | Checkpoint `pred namestitvijo`, nato `bash install.sh restore` s Sambe | na koncu piše `RESTORE COMPLETE` in `0 failed` | |
 | G3 | Datoteka, PDF in gesla | vse je kot prej | |
 | G4 | Telefon brez WiFi in brez Tailscale | izbrane storitve se odprejo kot prej | |
@@ -197,6 +197,8 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 39 | Vaultwarden: prijave strežnika so v osebnem trezorju lastnika, pomešane z zbirkami oseb. Zbirka `IT` obstaja, a je prazna, zato vloga `it` gesel za upravljanje ne dobi (načrt, razdelek 2) | najdeno 30. 12. 2026 (lastnik in koda); odločitev lastnika 30. 12. 2026: prijave strežnika vidi samo `owner`, vsaka oseba `it` vidi samo svoje prijave, tudi zato, da dnevniki povedo, kdo je kaj naredil; predlog: ločena zbirka `Server` samo za `owner`, `IT` ostane za tisto, kar `owner` namenoma deli; zbirka `Server` in orodja za zdaj brez osebnih računov: potrjeno 30. 12. 2026; koda in razdelek 2 načrta po obnovi |
 | 40 | Po ustvarjanju organizacije Vaultwarden odpre Admin Console, kjer prijav ni; preklop v Password Manager ni očiten | najdeno 30. 12. 2026 (lastnik); besedilo predlagano, še ni potrjeno; koda po obnovi |
 | 41 | Vloga `it` je v Nextcloud v skupini `admin`, zato lahko oseba `it` drugi osebi zamenja geslo in se prijavi v njenem imenu. V Paperless ureja `workflow`, s katerim si lahko dodeli pravice do novih dokumentov | najdeno 30. 12. 2026 (vprašanje lastnika, koda, dokumentacija Nextcloud; na napravi ni preizkušeno); zahteva lastnika: `it` ne sme delovati v imenu druge osebe in ne dobi dostopov drugih, to ima samo `owner`; predlog: `it` v Nextcloud navaden uporabnik, v Paperless ureja samo polja in poti shranjevanja, opis vloge `Helps with the services. Cannot manage the server or other people's accounts.`; potrjeno 30. 12. 2026 (B38), koda po obnovi |
+| 42 | Obnova, del 3: pod naslovom piše, da izbereš storitve in v Cloudflare ustvariš drugi žeton, in za Tailscale še drugi čas. Pri obnovi je za Cloudflare vse že v kopiji (`scripts/access-cloudflare.sh` konča takoj), vpraša samo Tailscale, in to le, če je v kopiji | najdeno 30. 12. 2026 (izpis lastnika, koda); predlog: besedilo za obnovo samo iz načinov, ki kaj zahtevajo; še ni potrjeno |
+| 43 | Med prijavo v Tailscale se izpiše tuja vrstica `Some peers are advertising routes but --accept-routes is false`, ki uporabniku nič ne pove | najdeno 30. 12. 2026 (izpis lastnika); predlog: vrstice ne pokaži; še ni potrjeno |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
