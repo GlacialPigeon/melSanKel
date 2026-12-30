@@ -104,8 +104,8 @@ Telefon brez WiFi, samo mobilni podatki, brez Tailscale.
 |---|---|---|---|
 | G1 | V Nextcloud daj datoteko, v Paperless PDF, nato `sudo mlsk backup now` | obe kopiji sta preverjeni | PASS, lastnik, 30. 12. 2026: krajevna mapa in Samba `backup verified` |
 | G2 | Checkpoint `pred namestitvijo`, nato `bash install.sh restore` s Sambe | na koncu piše `RESTORE COMPLETE` in `0 failed` | PASS, izpis lastnika, 30. 12. 2026: `RESTORE COMPLETE`, `38 passed, 0 failed`; 29 min 33 s od zagona do konca s prvo novo kopijo (vprašanja 4 min 16 s, od tega 1 min 40 s do `RESTORE`) |
-| G3 | Datoteka, PDF in gesla | vse je kot prej | |
-| G4 | Telefon brez WiFi in brez Tailscale | izbrane storitve se odprejo kot prej | |
+| G3 | Datoteka, PDF in gesla | vse je kot prej | PASS, lastnik, 30. 12. 2026: video se predvaja do konca, PDF se odpre, prijavi lastnika in Mateja v Vaultwarden delata |
+| G4 | Telefon brez WiFi in brez Tailscale | izbrane storitve se odprejo kot prej | PASS, lastnik, 30. 12. 2026: Vaultwarden, ntfy in Nextcloud se odprejo, Paperless je od zunaj zaprt |
 
 ## 3. del: vse drugo, na obnovljenem strežniku iz 2. kroga
 
@@ -203,6 +203,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 45 | Šumnik, vtipkan pri `Choice`, izpiše `'utf-8' codec can't decode byte 0xc5 in position 1`, ker izbris v terminalu pusti pol znaka. Obnova je vprašanje ponovila, drugje lahko ista napaka program ustavi | najdeno 30. 12. 2026 (izpis lastnika, koda `src/interaction.py`); predlog: povsod isto vprašanje znova z razumljivim sporočilom; še ni potrjeno |
 | 46 | Pri obnovi vprašanje o naslovu kaže na korak 4 (`melSanKel does this in step 4`), obnova pa to naredi v delu 3 | najdeno 30. 12. 2026 (izpis lastnika, koda `src/setup_config.py`); predlog: pri obnovi `in part 3`; še ni potrjeno |
 | 47 | Pred kopijo piše `Nextcloud: 1 MiB`, čeprav so njene datoteke večje od 860 MB, isti vzrok kot 44 | najdeno 30. 12. 2026 (izpis lastnika); predlog: velikost pri velikih storitvah izpusti; še ni potrjeno |
+| 48 | `mlsk people` vpraša samo `Name`, zato lastnik vpiše le ime in dve osebi z istim imenom dobita `gregor` in `gregor2`. Z imenom in priimkom program že naredi `ime.priimek` | najdeno 30. 12. 2026 (lastnik, koda `src/accounts.py`); predlog: vprašanje `First and last name`, z zgledom, in po vnosu pokaži uporabniško ime; oblika `ime.priimek` ostane; še ni potrjeno |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
