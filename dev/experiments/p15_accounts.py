@@ -172,6 +172,60 @@ print('INFO  what Bor starts with:', samples)
 assert not any(word in name for name in samples for word in ('Photos', 'Templates', 'Manual', 'intro', 'Readme')), samples
 print('OK    Nextcloud: the group shares its folder, only the owner sees Management')
 
+import datetime
+
+
+def share(user, path, **values):
+    data = urllib.parse.urlencode({'path': path, **values}).encode()
+    status, body = request('nextcloud', '/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', user, passwords[user, 'nextcloud'], 'POST', data, 'application/x-www-form-urlencoded')
+    return status, json.loads(body)['ocs']
+
+
+def move(user, name, to):
+    address = json.loads(sh('docker', 'inspect', 'mlsk-nextcloud'))[0]['NetworkSettings']['Networks']['mlsk_lab']['IPAddress']
+    head = {'Host': 'nextcloud.' + catalogue.DOMAIN, 'X-Forwarded-Proto': 'https', 'Authorization': 'Basic ' + base64.b64encode(f"{user}:{passwords[user, 'nextcloud']}".encode()).decode(),
+            'Destination': f'https://nextcloud.{catalogue.DOMAIN}/remote.php/dav/files/' + urllib.parse.quote(f'{user}/{to}')}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f'http://{address}/remote.php/dav/files/' + urllib.parse.quote(f'{user}/{name}'), method='MOVE', headers=head), timeout=60) as answer:
+            return answer.status
+    except urllib.error.HTTPError as error:
+        return error.code
+
+
+# Everybody works in the folder Company, only an owner deletes there.
+said = {'new': files('bor.example', 'Company/plan.txt', 'PUT', b'1')[0], 'folder': files('bor.example', 'Company/Trips', 'MKCOL')[0], 'change': files('cene.example', 'Company/plan.txt', 'PUT', b'2')[0],
+        'rename': move('bor.example', 'Company/plan.txt', 'Company/plan2.txt'), 'rename back': move('bor.example', 'Company/plan2.txt', 'Company/plan.txt'),
+        'rename a folder': move('bor.example', 'Company/Trips', 'Company/Travel'), 'into a folder': move('bor.example', 'Company/plan.txt', 'Company/Travel/plan.txt'),
+        'out of it': move('bor.example', 'Company/Travel', 'Travel'), 'delete': files('bor.example', 'Company/plan.txt', 'DELETE')[0], 'delete a folder': files('bor.example', 'Company/Travel', 'DELETE')[0]}
+print('INFO  the folder Company:', said, files('ana.example', 'Company', 'PROPFIND')[1].decode().count('<d:response>'), flush=True)
+
+# A project: somebody shares a folder, also with people of other groups, and leaves later.
+nextcloud = plugins.get('services', 'nextcloud')
+passwords['eva', 'nextcloud'] = accounts.new_password()
+nextcloud.Accounts().create('eva', {'name': 'Eva', 'email': 'eva@example.com'}, passwords['eva', 'nextcloud'])
+nextcloud.occ('group:adduser', nextcloud._own_group(GROUP), 'eva')
+listed = people.load(STACKS)
+del listed['groups'][GROUP]['files']
+people.save(STACKS, listed)
+nextcloud.people_changed(STACKS)
+for folder in ('Project X', f'{GROUP}/Project Y'):
+    assert files('eva', folder, 'MKCOL')[0] == 201 and files('eva', folder + '/work.txt', 'PUT', b'work')[0] == 201
+    print('INFO  shared:', folder, share('eva', '/' + folder, shareType=0, shareWith='dan.example', permissions=15)[0], flush=True)
+
+
+def projects():
+    return {name: files('dan.example', name + '/work.txt')[0] for name in ('Project X', 'Project Y', GROUP)}
+
+
+print('INFO  Dan sees:', projects())
+print('INFO  a link without a password:', share('eva', '/Project X', shareType=3)[1]['meta'])
+status, answer = share('eva', '/Project X', shareType=3, password=accounts.new_password())
+print('INFO  a link:', status, answer['meta'], (answer['data'] or {}).get('expiration'), datetime.date.today(), flush=True)
+nextcloud.Accounts().close('eva')
+print('INFO  Eva has no access, Dan sees:', projects())
+nextcloud.Accounts().delete('eva', 'ana.example')
+print('INFO  Eva is deleted, Dan sees:', projects(), flush=True)
+
 os.chdir('/tmp')
 
 

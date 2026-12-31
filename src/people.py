@@ -22,7 +22,7 @@ HEADER = """\
 # The people of this server. Change this list with: mlsk people edit
 #
 #   groups:
-#     sales: {}              the usual rights: files edit, documents edit, passwords view
+#     sales: {}              the usual rights: files manage, documents edit, passwords view
 #     accounting: {files: edit, documents: edit, passwords: none}
 #                            files: Nextcloud, documents: Paperless, passwords: Vaultwarden
 #                            none, view, edit or manage (edit and share)

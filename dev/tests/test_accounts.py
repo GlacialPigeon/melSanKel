@@ -553,7 +553,8 @@ class Rights(Case):
         screen, typed = io.StringIO(), iter(['4', '2', '1', '1', '2', '3', '5'])
         with patch('builtins.input', lambda _='': next(typed)), contextlib.redirect_stdout(screen):
             people_command.show()
-        self.assertIn('  What can accounting do with its shared files?\n\n  [1] Only look\n  [2] Look and change\n  [3] Look, change and share\n', screen.getvalue())
+        self.assertIn('  What can accounting do with its shared files?\n\n  [1] Only look\n  [2] Look and change\n  [3] Look, change and share (recommended)\n      Its people can invite others to a folder, also from other groups.\n  [4]', screen.getvalue())
+        self.assertEqual(screen.getvalue().count('(recommended)'), 1, 'only for the files')
         self.assertEqual(people.load(self.root)['groups']['accounting'], {'files': 'view', 'documents': 'edit', 'passwords': 'manage'})
 
     def test_a_new_group_says_who_looks_in(self):

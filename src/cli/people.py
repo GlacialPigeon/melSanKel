@@ -127,6 +127,7 @@ def _remove(data):
     _save(data,person['name']+' is no longer on the list')
 
 LEVELS=(('Only look','view'),('Look and change','edit'),('Look, change and share','manage'),('Nothing, this group does not need it','none'))
+SHARE_TEXT=' (recommended)\n      Its people can invite others to a folder, also from other groups.'  # so a project needs no administrator (B47)
 AREA_OF={'files':'nextcloud','documents':'paperless','passwords':'vaultwarden'}
 
 def _rights(name):
@@ -137,7 +138,8 @@ def _rights(name):
     for area,service in AREA_OF.items():
         if service not in installed:continue
         print(f'  What can {name} do with its shared {area}?')
-        rights[area]=LEVELS[_menu(*(label for label,_ in LEVELS))][1]
+        labels=[label+(SHARE_TEXT if (area,level)==('files','manage') else '') for label,level in LEVELS]
+        rights[area]=LEVELS[_menu(*labels)][1]
         blank_line()
     return rights
 

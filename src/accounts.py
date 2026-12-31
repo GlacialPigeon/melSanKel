@@ -21,7 +21,7 @@ FILE = '_lab/accounts.json'
 VAULT = 'vaultwarden'
 AREA = {'nextcloud': 'files', 'paperless': 'documents', VAULT: 'passwords'}
 RULES = 2  # higher when a role means something else in a service, so the accounts that are there already follow. 2: `it` administers nothing (B38)
-DEFAULT_LEVEL = {'files': 'edit', 'documents': 'edit', 'passwords': 'view'}
+DEFAULT_LEVEL = {'files': 'manage', 'documents': 'edit', 'passwords': 'view'}
 
 
 def load(root) -> dict:

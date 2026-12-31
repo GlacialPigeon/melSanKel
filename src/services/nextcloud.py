@@ -31,6 +31,9 @@ APPS = (('calendar', 'Calendar'), ('contacts', 'Contacts'), ('deck', 'Deck'))  #
 EVERYBODY, OWNERS = 'everybody', 'owners'
 SHARED = ((EVERYBODY, 'Everybody', 'Company', 'for everybody'), (OWNERS, 'Owners', 'Management', 'only for owners'))
 RIGHTS = ('write', 'share', 'delete')
+COMPANY_RIGHTS = {EVERYBODY: ('write', 'share'), OWNERS: RIGHTS}  # what everybody shares, only an owner deletes (B48)
+# A link for somebody outside needs a password and ends after a while; the person can choose another day (B44).
+LINKS = {'shareapi_enforce_links_password': 'yes', 'shareapi_default_expire_date': 'yes', 'shareapi_expire_after_n_days': '30'}
 HSTS = True
 READY = 'MLSK_SET_UP'  # in the .env file: the first setup is finished
 
@@ -174,14 +177,16 @@ def people_changed(root) -> None:
         return
     groups = set(_json('group:list', '--limit=5000'))
     folders = {item.get('mount_point') or item.get('mountPoint'): item for item in _json('groupfolders:list')}
-    for group, label, folder, _ in shared_folders(root):
+    for group, label, _, _ in shared_folders(root):
         if group not in groups:
             occ('group:add', '--display-name', label, group, allow='exists')
+    for group, _, folder, _ in shared_folders(root):
         if folder not in folders:
             number = re.search(r'\d+', occ('groupfolders:create', folder))[0]
             folders[folder] = {'id': number, 'groups': {}}
             if (group, folder) in {(item[0], item[2]) for item in SHARED}:
-                occ('groupfolders:group', number, group, *RIGHTS)
+                for who, rights in (COMPANY_RIGHTS if group == EVERYBODY else {group: RIGHTS}).items():
+                    occ('groupfolders:group', number, who, *rights)
     data = people.load(root)
     for name in data['groups']:
         entry, group, level = folders.get(name), _own_group(name), accounts.level(data, name, 'files')
@@ -254,6 +259,8 @@ def after_start() -> None:
         occ('background:cron')
         # Cloudflare lets through at most 100 MB at once, so the browser sends big files in parts of 50 MB.
         occ('config:app:set', 'files', 'max_chunk_size', '--value=52428800')
+        for name, value in LINKS.items():
+            occ('config:app:set', 'core', name, f'--value={value}')
         _install(FOLDERS_APP)
         occ('app:enable', FOLDERS_APP)
         for app, label in APPS:
