@@ -35,6 +35,7 @@ from terminal_format import output as print
 STAGE = Path('/var/lib/melsankel-restore')
 CONFIG = 'melsankel/config.toml'
 SHOWN = 9
+DEPTH = 5  # how deep the folders are searched for backups
 
 
 def marker() -> Path:
@@ -64,14 +65,16 @@ def _root(*args, **options):
 # --- where the backup is --------------------------------------------------------------------------------------------------------
 
 def from_path(text: str) -> Path:
-    """The archive itself, or the newest one in a folder. Raises ValueError with what was checked."""
+    """The archive itself, or the one the person chooses in a folder. Raises ValueError with what was checked."""
     import backup_manager
     path = Path(text).expanduser().absolute()
     if path.is_dir():
-        found = backup_manager.valid_local_archives(path)
+        with Progress('Looking for backups') as progress:
+            found = listing(in_folder(path))
+            progress.clear()
         if not found:
             raise ValueError('no complete backup is in this folder. A backup is a file melsankel-...-full.tar.gz.age with its .sha256 next to it.')
-        return found[0]
+        path = path / which(found)['Path']
     if not path.is_file():
         raise ValueError('this file does not exist.')
     if not backup_manager.ARCHIVE_RE.fullmatch(path.name):
@@ -81,6 +84,38 @@ def from_path(text: str) -> Path:
     except RuntimeError as error:
         raise ValueError(f'{error} The file {path.name}.sha256 must be next to it.') from None
     return path
+
+
+def in_folder(folder: Path) -> list[dict]:
+    """The files as `rclone lsjson -R` lists them on a share: the folders below too, without the documents of the big services."""
+    entries = []
+    for place, folders, files in os.walk(folder):  # a folder that cannot be read is left out
+        below = Path(place).relative_to(folder)
+        folders[:] = [name for name in folders if name != 'restic'] if len(below.parts) < DEPTH - 1 else []
+        for name in files:
+            if name.startswith('melsankel-') and (Path(place) / name).is_file():
+                entries.append({'Path': str(below / name), 'Name': name, 'Size': (Path(place) / name).stat().st_size})
+    return entries
+
+
+def which(found: list[dict], older: str = 'For one of them, enter the path of the file.') -> dict:
+    """The person chooses, the newest one is the first. A single one is only named."""
+    if len({str(Path(entry['Path']).parent) for entry in found}) == 1:  # the folder says something only when there are more
+        lines = [label({**entry, 'Path': entry['Name']}) for entry in found]
+    else:
+        lines = [label(entry) for entry in found]
+    blank_line()
+    if len(found) == 1:
+        print('  Backup: ' + ' '.join(lines[0].split()[:2]))
+        return found[0]
+    print('  Which backup do you want to restore?\n')
+    for number, line in enumerate(lines[:SHOWN], 1):
+        print(f'  [{number}] {line}')
+    if len(found) > SHOWN:
+        print(f'\n  {len(found) - SHOWN} older ones are not shown. {older}')
+    print('\n  The files of large services, such as Nextcloud, are not counted here. They are restored too.')
+    print()
+    return found[int(choice([str(n) for n in range(1, min(len(found), SHOWN) + 1)])) - 1]
 
 
 def listing(entries: list[dict]) -> list[dict]:
@@ -117,19 +152,11 @@ def from_target(target, home: Path, last: dict) -> Path:
 
         limits = ('--contimeout', '15s', '--timeout', '2m', '--retries', '2')
         with Progress('Looking for backups') as progress:
-            found = listing(json.loads(rclone('lsjson', '-R', '--files-only', '--max-depth', '5', '--exclude', 'restic/**', base, *limits) or '[]'))
+            found = listing(json.loads(rclone('lsjson', '-R', '--files-only', '--max-depth', str(DEPTH), '--exclude', 'restic/**', base, *limits) or '[]'))
             progress.clear()
         if not found:
             raise ValueError(f'no complete backup was found {target.RESTORE_PLACE}.')
-        blank_line()
-        print('  Which backup do you want to restore?\n')
-        for number, entry in enumerate(found[:SHOWN], 1):
-            print(f'  [{number}] {label(entry)}')
-        if len(found) > SHOWN:
-            print(f'\n  {len(found) - SHOWN} older ones are not shown. For one of them, copy the file to this server.')
-        print('\n  The files of large services, such as Nextcloud, are not counted here. They are restored too.')
-        print()
-        entry = found[int(choice([str(n) for n in range(1, min(len(found), SHOWN) + 1)])) - 1]
+        entry = which(found, 'For one of them, copy the file to this server.')
         target = home / 'melSanKel_restore'
         target.mkdir(mode=0o700, exist_ok=True)
         with Progress('Downloading the backup') as progress:

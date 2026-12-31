@@ -55,11 +55,34 @@ class Source(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.folder = Path(temp.name).resolve()
 
-    def test_a_file_or_the_newest_in_a_folder(self):
+    def test_a_file_or_the_choice_in_a_folder(self):
         old = archive(self.folder, 'melsankel-20261101T030000Z-full.tar.gz.age')
         new = archive(self.folder)
         self.assertEqual(r.from_path(str(old)), old)
-        self.assertEqual(r.from_path(str(self.folder)), new)
+        asked, screen = [], io.StringIO()
+        with patch.object(r, 'choice', lambda numbers: asked.append(list(numbers)) or '2'), contextlib.redirect_stdout(screen):
+            self.assertEqual(r.from_path(str(self.folder)), old)
+            self.assertEqual(asked, [['1', '2']])
+            self.assertIn('The files of large services, such as Nextcloud, are not counted here.', ' '.join(screen.getvalue().split()))
+            self.assertIn('[1] 2026-12-24', screen.getvalue(), 'the newest one is the first')
+            old.unlink()
+            self.assertEqual(r.from_path(str(self.folder)), new)
+        self.assertEqual(len(asked), 1, 'a single one is not asked')
+        self.assertRegex(screen.getvalue(), r'  Backup: 2026-12-24 \d\d:\d\d\n')
+
+    def test_the_folders_below_are_searched_too(self):
+        one, two = self.folder / 'debian_1', self.folder / 'office_2'
+        for place in (one, one / 'restic', two):
+            place.mkdir()
+        archive(one / 'restic')
+        found, screen = archive(one), io.StringIO()
+        with patch.object(r, 'choice', lambda _: '1'), contextlib.redirect_stdout(screen):
+            self.assertEqual(r.from_path(str(self.folder)), found)
+            self.assertNotIn('debian_1', screen.getvalue())
+            archive(two, NAME.replace('24T', '23T'))
+            self.assertEqual(r.from_path(str(self.folder)), found)
+        self.assertIn('debian_1', screen.getvalue())
+        self.assertIn('office_2', screen.getvalue())
 
     def test_what_is_refused_says_why(self):
         path = archive(self.folder)
@@ -71,6 +94,9 @@ class Source(unittest.TestCase):
         path.write_bytes(b'damaged')
         with self.assertRaisesRegex(ValueError, 'checksum'):
             r.from_path(str(path))
+        with self.assertRaisesRegex(ValueError, 'checksum'), contextlib.redirect_stdout(io.StringIO()):
+            r.from_path(str(self.folder))
+        Path(str(path) + '.sha256').unlink()
         with self.assertRaisesRegex(ValueError, 'no complete backup'):
             r.from_path(str(self.folder))
 
@@ -111,7 +137,7 @@ class Source(unittest.TestCase):
         with patch.object(samba, 'ask', lambda *_, **__: next(typed)), patch.object(r, 'choice', lambda _: '1'), \
                 patch.object(r.subprocess, 'run', run), contextlib.redirect_stdout(screen):
             path = r.from_target(samba, self.folder, last)
-        self.assertIn('The files of large services, such as Nextcloud, are not counted here.', screen.getvalue())
+        self.assertIn('  Backup: 2026-12-24', screen.getvalue())
         self.assertEqual(path, self.folder / 'melSanKel_restore' / NAME)
         self.assertEqual(last, {'share': '//192.0.2.9/backup', 'user': 'OFFICE\\me'}, 'offered again after a mistake, the password is not')
         self.assertFalse(any('secret' in ' '.join(args) for args, _ in calls), 'the password is never on a command line')
