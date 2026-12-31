@@ -15,12 +15,12 @@ EXACT = 'traefik/whoami@sha256:' + 'a' * 64
 
 
 class Fetch(unittest.TestCase):
-    def fetch(self, image, digest, offered, here=()):
+    def fetch(self, image, digest, offered, here=(), said=''):
         calls = []
 
         def run(args):
             calls.append(args[1:2] + args[-1:] if args[1] == 'pull' else args[1:])
-            return types.SimpleNamespace(returncode=0 if args[1] == 'tag' or args[-1] in offered else 1)
+            return types.SimpleNamespace(returncode=0 if args[1] == 'tag' or args[-1] in offered else 1, stderr=said)
         out = io.StringIO()
         with patch.object(images, 'present', lambda name, wanted: name in here), redirect_stdout(out), redirect_stderr(out):
             images.fetch(image, digest, 'linux/arm64', run)
@@ -43,6 +43,13 @@ class Fetch(unittest.TestCase):
         self.assertEqual(self.fetch('a:1', '', set(), here=('a:1',))[0], [])
         with self.assertRaisesRegex(RuntimeError, 'cannot be downloaded: a:1'):
             self.fetch('a:1', '', set())
+        with self.assertRaisesRegex(RuntimeError, r'cannot be downloaded: a:1\. Docker said: manifest unknown\. Check the internet connection, then try again\.$'):
+            self.fetch('a:1', '', set(), said='Error\nmanifest unknown\n')
+
+    def test_the_limit_of_docker_hub_is_named(self):
+        for said in ('toomanyrequests: You have reached your unauthenticated pull rate limit.', 'HTTP 429 Too Many Requests'):
+            with self.assertRaisesRegex(RuntimeError, r'cannot be downloaded: a:1\. Docker Hub allows no more downloads right now\. Try again in a few hours\.$'):
+                self.fetch('a:1', 'a@sha256:' + 'b' * 64, {'a:1'}, said=said)
 
     def test_only_a_core_service_stops_the_restore(self):
         def fetch(image, *_):

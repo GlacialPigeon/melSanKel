@@ -5,6 +5,7 @@ from terminal_format import Progress, after_input, blank_line, grid, status as _
 from terminal_format import output as print, command_block as _commands
 import catalogue
 import compose_files
+import pull_problem
 from catalogue import read_env, write_env
 from setup_config import load as load_setup
 
@@ -82,6 +83,7 @@ def task(args,doing,done=None):
     with os.fdopen(fd,'w') as stream:stream.write(result.stdout+result.stderr)
     if result.returncode:
         detail='\n'.join((result.stdout+result.stderr).splitlines()[-20:])
+        if pull_problem.limited(detail):detail=pull_problem.LIMIT
         raise RuntimeError(doing+' failed.\n'+detail)
     return result
 

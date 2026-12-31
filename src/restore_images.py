@@ -11,6 +11,7 @@ import subprocess
 from pathlib import Path
 
 import compose_files
+import pull_problem
 from terminal_format import Progress, done_text
 
 
@@ -46,18 +47,25 @@ def fetch(image: str, digest: str, platform: str, run=_run) -> None:
     if present(image, digest):
         return
     label = 'Downloading ' + image.split('@')[0]
+    said = ''
+
+    def pull(name):
+        nonlocal said
+        result = run(['docker', 'pull', '--quiet', '--platform', platform, name])
+        said = '' if result.returncode == 0 else result.stderr or ''
+        return result.returncode == 0
     with Progress(label) as progress:
         exact = digest if '@' in digest else ''
-        done = bool(exact) and run(['docker', 'pull', '--quiet', '--platform', platform, exact]).returncode == 0
+        done = bool(exact) and pull(exact)
         if done and '@' not in image:
             done = run(['docker', 'tag', exact, image]).returncode == 0
         note = ''
-        if not done:
-            done = run(['docker', 'pull', '--quiet', '--platform', platform, image]).returncode == 0
+        if not done and not pull_problem.limited(said):  # a limit does not mean that the version is gone
+            done = pull(image)
             note = ' (the version of the backup is no longer offered, this is the current one)' if exact and done else ''
         progress.done(done, (done_text(label) if done else label + ' failed') + note)
     if not done:
-        raise RuntimeError('its image cannot be downloaded: ' + image.split('@')[0])
+        raise RuntimeError(f"its image cannot be downloaded: {image.split('@')[0]}. {pull_problem.sentence(said)}")
 
 
 def fetch_all(content: Path, slugs, recorded: dict, platform: str, core=(), notice=None) -> dict[str, str]:
@@ -76,6 +84,6 @@ def fetch_all(content: Path, slugs, recorded: dict, platform: str, core=(), noti
                 fetch(image, digest, platform)
         except (OSError, ValueError, RuntimeError) as error:
             if slug in core:
-                raise RuntimeError(f'{slug}: {error}. Check the internet connection, then try again.') from None
+                raise RuntimeError(f'{slug}: {error}') from None
             failed[slug] = str(error)
     return failed

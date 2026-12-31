@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 import events
+import pull_problem
 from redact import redact_secrets
 from terminal_format import Progress, color, format_duration, note, output
 
@@ -84,6 +85,8 @@ def execute(root, phase, label, command, *, done=None, hidden=False, indent='  '
     if code != 0:
         for line in tail:
             output('    ' + redact_secrets(line), file=sys.stderr)
+        if pull_problem.limited('\n'.join(tail)):
+            output('  ' + pull_problem.LIMIT, file=sys.stderr)
         _details_pointer(root, step_id, sys.stderr)
     return code
 
