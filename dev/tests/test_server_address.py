@@ -253,6 +253,21 @@ class Settings(unittest.TestCase):
             self.assertIn(expected, screen.getvalue())
             self.assertEqual('How do you want' in screen.getvalue(), present is not False)
 
+    def test_a_reservation_that_does_not_work_is_noticed(self):
+        """Found on the Debian VM: the router restarted the network, the server got another address and the step went on."""
+        import interaction
+        for now, stops in ((OLD, False), (NEW, True), ('', True)):
+            screen = io.StringIO()
+            with patch.object(static_ip, '_address_now', lambda _i: now), patch('builtins.input', side_effect=['1']), contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):
+                if stops:
+                    with self.assertRaises(interaction.Paused):
+                        static_ip._reserve(OLD, 'eth0', True)
+                else:
+                    static_ip._reserve(OLD, 'eth0', True)
+            text = ' '.join(screen.getvalue().split())
+            self.assertIn('If your SSH session stops, wait a minute, connect again and run: bash install.sh continue', text)
+            self.assertEqual(f'The address of this server is now {now or "missing"}, not {OLD}.' in text, stops)
+
     def test_step_5_says_only_what_is_still_needed(self):
         for reserve, inside, outside in ((True, 'MAC address', 'start its DHCP range'), (None, 'start its DHCP range', 'MAC address'), (False, 'set in', 'outer')):
             screen = io.StringIO()

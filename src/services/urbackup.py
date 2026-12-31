@@ -67,7 +67,8 @@ def choose_place():
     return SERVER
 
 
-OPTION = {'key': 'urbackup_place', 'read': read_place, 'choose': choose_place}
+OPTION = {'key': 'urbackup_place', 'read': read_place, 'choose': choose_place,
+          'summary': lambda place: 'keeps the backups of the computers on ' + ('the disk of this server' if place == SERVER else place)}
 
 
 def folder_of(place, root):

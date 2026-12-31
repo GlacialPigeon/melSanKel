@@ -65,6 +65,7 @@ class Step(unittest.TestCase):
         with patch.dict(os.environ, {'MLSK_CONFIG': str(self.config), 'COLUMNS': '80', 'LC_ALL': 'C.UTF-8', 'SUDO_USER': 'owner'}), \
              patch.object(static_ip, '_make_permanent', attempt), patch.object(static_ip, 'detect_system', lambda _i: system), \
              patch.object(static_ip, '_finished_before', lambda _a: finished), \
+             patch.object(static_ip, '_address_now', lambda _i: ADDRESS), \
              patch.object(phase_state, 'STATUS', self.status), patch.object(phase_state, '_root_owned', lambda _d: True), \
              patch('os.geteuid', lambda: 0), patch('builtins.input', answer), \
              contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):

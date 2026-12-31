@@ -124,6 +124,12 @@ def open_names():
     return [names.get(host, host) for host in opened()]
 
 
+def reach(names, everywhere=''):
+    """From where the services open. Found on the Debian VM: every address opens at home, so all of them seemed to be on the internet."""
+    from terminal_format import columns
+    columns([('From the internet', ', '.join(names) or 'none'), ('Only in your network', 'all other services, also when they have the same domain' + everywhere)])
+
+
 def choose_services(services, choose):
     """One or more. `choose` shows the numbered answers."""
     print_text('  Which services do you want to open from outside?')
@@ -306,6 +312,8 @@ def step():
     if unsafe:
         status('', 'An address with http:// does not lead to https:// here: ' + ', '.join(unsafe) + '\n'
                'In Cloudflare choose your domain, SSL/TLS, Edge Certificates, and turn on Always Use HTTPS.', 'warning')
+    blank_line()
+    reach([name for name, _, _ in chosen])
     if not now:
         blank_line()
         print_text('  Cloudflare may advise you to turn on Bot Fight Mode.')

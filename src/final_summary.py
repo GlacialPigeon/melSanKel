@@ -161,6 +161,10 @@ def next_steps(cfg,start_page,bot,report=None):
     print('  Everybody in your network can open Homepage, there is no login.')
     print('  Keep guests on a Wi-Fi of their own.')
     blank_line()
+    if access.uses(cfg,'cloudflare'):
+        way=plugins.get('access_ways','cloudflare')
+        way.reach(way.open_names(),'. With Tailscale they open everywhere' if access.uses(cfg,'tailscale') else '')
+        blank_line()
     print('  Your logins are in Vaultwarden, in the folder melSanKel.')
     print('  Turn on two-step login there: Settings > Security > Two-step login')
     _heading('PHONES')

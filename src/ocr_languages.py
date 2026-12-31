@@ -24,6 +24,13 @@ def _load():
     return tuple({alias: code for code, name in data[part].items() for alias in _names(code, name)} for part in ('languages', 'missing')), data
 
 
+def spoken(codes):
+    """`slv,eng` in a sentence: Slovenian and English."""
+    languages = _load()[1]['languages']
+    names = [re.split(r' *[;(]|, Modern', languages.get(code, code))[0] for code in codes.split(',')]
+    return names[0] if len(names) == 1 else ', '.join(names[:-1]) + ' and ' + names[-1]
+
+
 def read(text):
     """(codes with commas between them, what is wrong or None)"""
     (known, missing), data = _load()

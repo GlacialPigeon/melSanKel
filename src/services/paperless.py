@@ -15,7 +15,8 @@ EXTRA = 'Keeps your documents and finds text in them, also in scans.\nIt needs a
 OPTION = {'key': 'paperless_languages', 'question': 'In which language are most of your documents?',
           'note': 'One language is best. With more, letters such as č or ß can get lost in scans.',
           'link_text': 'All languages are listed here:', 'link': ocr_languages.PAGE,
-          'ask': 'Languages, for example Slovenian', 'called': 'Languages', 'read': ocr_languages.read}
+          'ask': 'Languages, for example Slovenian', 'called': 'Languages', 'read': ocr_languages.read,
+          'summary': lambda codes: 'reads documents in ' + ocr_languages.spoken(codes)}
 HOMEPAGE = ('Files & documents', 'paperless-ngx', 'Documents', 20)
 CREDENTIALS = ('PAPERLESS_ADMIN_USER', 'PAPERLESS_ADMIN_PASSWORD', None)
 MAIL_SENDER = 'PAPERLESS_EMAIL_FROM'

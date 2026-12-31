@@ -681,6 +681,9 @@ def _summary(config: dict) -> None:
     _field("Server address", _address_text(config["network"]))
     _field("Notifications", NOTIFICATION_LABELS[NOTIFICATION_VALUES.index(config["notifications"]["channel"])])
     _field("Extras", _extras_text(config))
+    for module in extras.modules():
+        if module.ID in extras.chosen(config) and hasattr(module, "OPTION"):
+            _field(module.LABEL, module.OPTION["summary"](extras.saved(config)[module.OPTION["key"]]))
     _field("Versions", IMAGE_LABELS[IMAGE_VALUES.index(config["images"]["mode"])])
     _field("Data folder", config["paths"]["stacks_dir"])
     storage = config.get("storage")

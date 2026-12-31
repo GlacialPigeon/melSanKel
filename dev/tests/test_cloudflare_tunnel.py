@@ -110,6 +110,7 @@ class Tunnel(unittest.TestCase):
 ''', text)
         self.assertIn('  5. At Token expiration choose 7 days. Leave everything else as it is.\n', text)
         self.assertIn('  Cloudflare may advise you to turn on Bot Fight Mode.\n  Leave it off: it can block the apps on your phone and computer.\n', text)
+        self.assertIn('  From the internet     Vaultwarden, ntfy\n  Only in your network  all other services, also when they have the same domain\n', text)
         self.assertNotIn('Always Use HTTPS', text)
         self.assertIn('  ✓ The tunnel to Cloudflare is connected\n  ✓ vault.example.com opens from outside\n  ✓ ntfy.example.com opens from outside\n', text)
         self.assertEqual((env, started), ({'cloudflared': {'TUNNEL_TOKEN': 'TUNNEL-SECRET', 'OPEN_FROM_OUTSIDE': f'{VAULT},{NTFY}'}}, ['cloudflared']))

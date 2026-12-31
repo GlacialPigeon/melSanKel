@@ -327,12 +327,28 @@ def show_reservation(address: str, interface: str) -> None:
     output('  Routers call this DHCP reservation, address reservation or static lease.')
 
 
+def _address_now(interface: str) -> str:
+    import setup_config
+    return setup_config._interface_ipv4(interface)
+
+
 def _reserve(address: str, interface: str, ask: bool) -> None:
     """What to enter in the router, and a stop until it is done: the next step would push it off the screen."""
-    from interaction import confirm
+    from interaction import Paused, confirm
+    from terminal_format import blank_line, command_block, output, status
     show_reservation(address, interface)
-    if ask:
-        confirm('Is the address reserved in your router?', 'Yes, continue')
+    if not ask:
+        return
+    blank_line()
+    output('  Your router may restart the network when you save this. If your SSH session stops, wait a minute, connect again and run:')
+    command_block('bash install.sh continue')
+    confirm('Is the address reserved in your router?', 'Yes, continue')
+    now = _address_now(interface)
+    if now == address:
+        return
+    status('', f'The address of this server is now {now or "missing"}, not {address}. The reservation does not work yet.', 'error')
+    output(f'  Compare the address and the MAC address in your router, restart this server and look that it has {address} again.')
+    raise Paused()
 
 
 def _reserve_instead(config: dict, ask: bool) -> None:
