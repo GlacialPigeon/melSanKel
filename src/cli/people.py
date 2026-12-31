@@ -126,7 +126,7 @@ def _remove(data):
     data['people'].remove(person)
     _save(data,person['name']+' is no longer on the list')
 
-LEVELS=(('Only look','view'),('Look and change','edit'),('Look, change and share','manage'))
+LEVELS=(('Only look','view'),('Look and change','edit'),('Look, change and share','manage'),('Nothing, this group does not need it','none'))
 AREA_OF={'files':'nextcloud','documents':'paperless','passwords':'vaultwarden'}
 
 def _rights(name):
@@ -157,7 +157,7 @@ def _add_group(data):
     name=' '.join(interaction.ask('Name of the group',check=lambda v:people.group_problem(' '.join(v.split())) or (v+' is on the list already' if v.casefold() in taken else None)).split())
     blank_line()
     data['groups'][name]=_rights(name)
-    if _save(data,f'The group {name} is on the list') and 'files' in data['groups'][name]:print('  Owners can look into the folder of every group.')
+    if _save(data,f'The group {name} is on the list') and data['groups'][name].get('files','none')!='none':print('  Owners can look into the folder of every group.')
 
 def _remove_group(data):
     names=list(data['groups'])

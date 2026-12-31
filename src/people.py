@@ -22,7 +22,10 @@ HEADER = """\
 # The people of this server. Change this list with: mlsk people edit
 #
 #   groups:
-#     accounting: {}
+#     sales: {}              the usual rights: files edit, documents edit, passwords view
+#     accounting: {files: edit, documents: edit, passwords: none}
+#                            files: Nextcloud, documents: Paperless, passwords: Vaultwarden
+#                            none, view, edit or manage (edit and share)
 #   people:
 #     - name: Ana Example
 #       email: ana@example.com
@@ -132,10 +135,65 @@ def checked(data) -> dict:
     return {'version': 1, 'groups': groups, 'people': people}
 
 
+def _together(text: str):
+    """The data of the file. YAML keeps only the last of two parts with the same name, so somebody who puts a whole list below
+    the old one would lose the people above without a word: here such parts are put together, and any other double line is named."""
+    import yaml
+    loader, found = yaml.SafeLoader(text), []
+    try:
+        root = loader.get_single_node()
+        if not isinstance(root, yaml.MappingNode):
+            return loader.construct_document(root) if root is not None else None
+
+        def join(node, into):
+            """The entries of a mapping, the same key only once; `into(key, first, second)` says what two values become."""
+            kept = {}
+            for key, value in node.value:
+                name = getattr(key, 'value', None) if isinstance(key, yaml.ScalarNode) else id(key)
+                kept[name] = (key, value if name not in kept else into(key, kept[name][1], value))
+            node.value = list(kept.values())
+            return node
+
+        def twice(key, first, second):
+            if getattr(first, 'value', None) != getattr(second, 'value', None):
+                found.append(f'Line {key.start_mark.line + 1}: {key.value} is there twice')
+            return first
+
+        def rights(key, first, second):
+            both = [node for node in (first, second) if isinstance(node, yaml.MappingNode)]
+            if len(both) < 2:
+                return both[0] if both else first
+            first.value = first.value + second.value
+            return first
+
+        def part(key, first, second):
+            if type(first) is type(second) and isinstance(first, yaml.CollectionNode):
+                first.value = first.value + second.value
+                return first
+            empty = [node for node in (first, second) if not node.value or getattr(node, 'tag', '').endswith(':null')]
+            return (second if empty[0] is first else first) if empty else twice(key, first, second)
+
+        join(root, part)
+        for key, value in root.value:
+            if key.value == 'groups' and isinstance(value, yaml.MappingNode):
+                for _, group in join(value, rights).value:
+                    if isinstance(group, yaml.MappingNode):
+                        join(group, twice)
+            if key.value == 'people' and isinstance(value, yaml.SequenceNode):
+                for person in value.value:
+                    if isinstance(person, yaml.MappingNode):
+                        join(person, twice)
+        if found:
+            raise Problems(*found)
+        return loader.construct_document(root)
+    finally:
+        loader.dispose()
+
+
 def parse(text: str) -> dict:
     import yaml  # installed in step 2, the commands are loaded before it
     try:
-        return checked(yaml.safe_load(text))
+        return checked(_together(text))
     except yaml.YAMLError as error:
         tab = next((number for number, line in enumerate(text.splitlines(), 1) if '\t' in line[:len(line) - len(line.lstrip())]), None)
         if tab:

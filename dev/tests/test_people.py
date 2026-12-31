@@ -81,6 +81,14 @@ class Menu(Case):
         self.assertIn('A group is a team, for example Sales.', text)
         self.assertIn('! The accounts do not match this list yet. When the list is ready, run: mlsk people apply', ' '.join(text.split()))
 
+    def test_a_group_that_needs_no_passwords(self):
+        people.save(self.root, BOTH)
+        with patch.object(base, 'apps', lambda: [{'slug': 'vaultwarden'}]):
+            text = self.menu('4', '1', 'Sales', '4', '5')
+        self.assertIn('  [4] Nothing, this group does not need it\n', text)
+        self.assertNotIn('Owners can look into', text)
+        self.assertEqual(people.load(self.root)['groups']['Sales'], {'passwords': 'none'})
+
     def test_the_user_name_is_shown(self):
         people.save(self.root, BOTH)
         with patch.object(base, 'apps', lambda: [{'slug': 'nextcloud'}, {'slug': 'paperless'}]):
@@ -178,6 +186,31 @@ class TheFile(unittest.TestCase):
         with self.assertRaises(people.Problems) as raised:
             people.parse(more.replace('    roles: [user]', '\troles: [user]'))
         self.assertRegex(raised.exception.found[0], r'^Line \d+ starts with a tab\. Use spaces$')
+
+
+    def test_a_whole_list_below_the_old_one(self):
+        first = 'version: 1\ngroups:\n  Sales: {files: view}\n  Empty: {}\npeople:\n- name: Ana\n  email: ana@example.com\n  roles: [owner]\n'
+        second = 'version: 1\ngroups:\n  Sales: {}\n  Accounting: {passwords: none}\npeople:\n  - name: Bo\n    email: bo@example.com\n    groups: [Sales]\n'
+        data = people.parse(first + second)
+        self.assertEqual([person['name'] for person in data['people']], ['Ana', 'Bo'], 'nobody is lost')
+        self.assertEqual(data['groups'], {'Sales': {'files': 'view'}, 'Empty': {}, 'Accounting': {'passwords': 'none'}})
+        self.assertEqual(len(people.parse('groups: {}\npeople: []\n' + first)['people']), 1, 'an empty part does not count')
+        for text, wanted in ((first + second.replace('bo@', 'ana@'), 'ana@example.com is on the list already'),
+                             (first + second.replace('Sales: {}', 'Sales: {files: edit}'), 'Line 11: files is there twice'),
+                             (first + '  name: Bo\n', 'Line 9: name is there twice')):
+            with self.assertRaises(people.Problems) as raised:
+                people.parse(text)
+            self.assertEqual(list(raised.exception.found), [wanted])
+        self.assertEqual(people.parse(''), people.empty())
+        self.assertEqual(people.parse(people.HEADER), people.empty())
+
+    def test_the_example_at_the_top_is_right(self):
+        lines = [line[1:] for line in people.HEADER.splitlines()]
+        start = next(number for number, line in enumerate(lines) if line.strip() == 'groups:')
+        text = '\n'.join(line for line in lines[start:-1] if ': ' in line and not line.startswith(' ' * 20) or line.rstrip().endswith(':'))
+        text = '\n'.join(__import__('re').sub(r'( \{\}|\]) {3,}.*', r'\1', line) for line in text.splitlines() if 'melSanKel' not in line)
+        data = people.checked({**__import__('yaml').safe_load(text.replace('[user]', '[owner]'))})
+        self.assertEqual(data['groups']['accounting'], {'files': 'edit', 'documents': 'edit', 'passwords': 'none'})
 
 
 class Numbers(Case):
