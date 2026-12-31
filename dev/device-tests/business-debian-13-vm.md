@@ -84,7 +84,7 @@ Telefon brez WiFi, samo mobilni podatki, brez Tailscale.
 |---|---|---|---|
 | E1 | Izbrane storitve v brskalniku telefona | odprejo se | PASS, lastnik, 30. 12. 2026 |
 | E2 | Naslov storitve, ki ni izbrana, na primer Pi-hole | se ne odpre (javni DNS vrne zasebni naslov; stran 404 bi pokazal samo predor) | PASS, lastnik, 30. 12. 2026: Homepage in druge neizbrane se prek mobilnih podatkov ne odprejo |
-| E3 | Aplikacije Bitwarden, Nextcloud in ntfy na telefonu | prijava uspe, obvestilo pride | deloma, lastnik, 30. 12. 2026 (mobilni podatki, iPhone): ntfy z računom `reader` in Nextcloud delata; Vaultwarden samo v brskalniku, aplikacija Bitwarden še čaka |
+| E3 | Aplikacije Bitwarden, Nextcloud in ntfy na telefonu | prijava uspe, obvestilo pride | deloma, lastnik, 30. 12. 2026 (mobilni podatki, iPhone): ntfy z računom `reader` in Nextcloud delata; Vaultwarden samo v brskalniku, aplikacija Bitwarden še čaka; Bitwarden na iPhone prek mobilnih podatkov dela, posnetek 31. 12. 2026: PASS |
 | E4 | Datoteka nad 100 MB z aplikacijo Nextcloud | se prenese v celoti | PASS, lastnik, 30. 12. 2026: video 860 MB z iPhona prek mobilnih podatkov, prenesen nazaj na računalnik in predvajan do konca |
 | E5 | `mlsk logs vaultwarden` po prijavi s telefona | naslov telefona, ne naslov strežnika | PASS, izpis 30. 12. 2026: javni naslovi |
 | E6 | `mlsk access`: ena storitev manj | ta od zunaj ni več dosegljiva, doma dela naprej | PASS, lastnik, 30. 12. 2026: Paperless se prek mobilnih podatkov ne odpre, doma na telefonu in računalniku se; najdeno 26 in 28 |
