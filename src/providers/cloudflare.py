@@ -12,6 +12,7 @@ ID = "cloudflare"
 LABEL = "Cloudflare"
 NOTE = "Your own domain. Needed if you want to reach services from outside without a VPN."
 DOMAIN_EXAMPLE = "example.com"
+CAN_BE_IN_USE = True  # every name can have a record of its own
 RENEWED = True  # a domain that is paid for ends one day
 TOKEN_LABEL = "Cloudflare API token"
 SITE = "https://dash.cloudflare.com/profile/api-tokens"
@@ -37,7 +38,7 @@ def domain_ok(name: str) -> bool:
 
 def domain_help() -> list[str]:
     return [f"  Enter the domain that Cloudflare shows as Active, for example {DOMAIN_EXAMPLE}.",
-            "  Use a domain that has no website or mail yet. This server answers for all of its names."]
+            "  Best is a domain that has no website or mail. One that is in use works too, the next question asks for it."]
 
 
 def domain_prompt() -> str:
@@ -128,15 +129,15 @@ OURS = "melSanKel"  # the comment of our records: no other record is ever change
 ADDRESS_TYPES = ("A", "AAAA", "CNAME")
 
 
-def set_address(domain: str, address: str, token: str, opener=urllib.request.urlopen) -> str:
-    """The domain and every name below it that has no record of its own lead to this address. Not through the proxy of Cloudflare:
+def set_address(domain: str, address: str, token: str, opener=urllib.request.urlopen, names=None) -> str:
+    """The domain and every name below it that has no record of its own lead to this address, or only `names`. Not through the proxy of Cloudflare:
     the address is one of the own network."""
     try:
         zone = _zone(domain, token, opener)
         if zone is None:
             return SILENT
         plan = []
-        for name in (domain, "*." + domain):  # look at everything first, then change
+        for name in names or (domain, "*." + domain):  # look at everything first, then change
             status, answer = ask(f"/zones/{zone}/dns_records?" + urllib.parse.urlencode({"name": name, "per_page": 100}), token, opener)
             if status in (401, 403):
                 return wrong_domain(domain)
@@ -163,8 +164,43 @@ def set_address(domain: str, address: str, token: str, opener=urllib.request.url
         return SILENT
 
 
-def removal(domain: str) -> str:
-    return f"delete the records {domain} and *.{domain}"
+def follow_names(domain: str, address: str, token: str, hosts, gone, opened=(), opener=urllib.request.urlopen) -> tuple[list[str], str]:
+    """In a domain that is in use: a record for every host, none for those that are gone. `opened` lead to the tunnel and stay.
+    Returns (hosts that belong to somebody else, what went wrong or '')."""
+    foreign = []
+    try:
+        zone = _zone(domain, token, opener)
+        if zone is None:
+            return [], SILENT
+        for name in (*hosts, *gone):
+            status, answer = ask(f"/zones/{zone}/dns_records?" + urllib.parse.urlencode({"name": name, "per_page": 100}), token, opener)
+            if status != 200:
+                return foreign, wrong_domain(domain) if status in (401, 403) else SILENT
+            records = [record for record in answer.get("result") or [] if record.get("type") in ADDRESS_TYPES]
+            right = len(records) == 1 and records[0]["type"] == "A" and records[0].get("content") == address and not records[0].get("proxied")
+            if any(record.get("comment") != OURS for record in records) and not right:
+                foreign += [name] if name in hosts else []
+                continue
+            if right and name in hosts or name in opened and records:
+                continue
+            path, body = f"/zones/{zone}/dns_records", {"type": "A", "name": name, "content": address, "ttl": 1, "proxied": False, "comment": OURS}
+            if name in hosts:
+                status, _ = ask(f"{path}/{records[0]['id']}" if records else path, token, opener, "PUT" if records else "POST", body)
+                records = records[1:]
+            for record in records if status == 200 else ():
+                if record.get("comment") == OURS:
+                    status, _ = ask(f"{path}/{record['id']}", token, opener, "DELETE")
+            if status != 200:
+                return foreign, wrong_domain(domain) if status in (401, 403) else f"Cloudflare did not save the record for {name}."
+        return foreign, ""
+    except Problem as problem:
+        return foreign, str(problem)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return foreign, SILENT
+
+
+def removal(domain: str, in_use: bool = False) -> str:
+    return f'delete the records with the comment "{OURS}", and no others' if in_use else f"delete the records {domain} and *.{domain}"
 
 
 def npm_certificate_meta(token: str) -> dict:

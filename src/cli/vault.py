@@ -132,7 +132,7 @@ def vault_signups_open(minutes_text=None):
     blank_line();print('  The new person opens this address and chooses Create account:')
     web_address('https://vault.'+domain)
     print('  If Vaultwarden wants to check the email address, the message is here:')
-    web_address('https://mail.'+domain)
+    web_address('https://mailpit.'+domain)
     print('  Registration closes by itself'+('' if scheduled else ' within five minutes after that time')+'. To close it now:')
     blank_line();_commands('mlsk vault signups close')
 

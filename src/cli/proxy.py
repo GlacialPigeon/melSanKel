@@ -11,6 +11,7 @@ import default_site
 import devices
 import interaction
 import plugins
+import shared_domain
 from interaction import ask
 import cli.registry as registry
 import cli.base as base
@@ -204,6 +205,28 @@ def app_registry_project(slug):
     import app_registry
     return app_registry.project_name(slug)
 
+def _domain_token(certificate_id):
+    """The token of the domain provider, where Nginx Proxy Manager keeps it for the next certificate. It is never shown or saved."""
+    found=base.run(['docker','exec','mlsk-nginx-proxy-manager','cat',f'/etc/letsencrypt/credentials/credentials-{int(certificate_id)}'],capture_output=True,text=True,check=False)
+    return found.stdout.partition('=')[2].strip() if not found.returncode else ''
+
+def follow_names(certificate_id=None,force=False):
+    """In a domain that is in use, every service, application and device has a record of its own, and Pi-hole answers only for them."""
+    if not catalogue.IN_USE:return
+    def token():
+        number=certificate_id
+        if number is None:
+            client=Npm();client.authenticate();found=existing_wildcard(client);number=found and found['id']
+        return _domain_token(number) if number else ''
+    way=plugins.get('access_ways','cloudflare');tunnel=base.ROOT/way.SERVICE/'.env'
+    hosts=[host for host in shared_domain.names(base.apps(),[devices.hostname(d,base.DOMAIN) for d in devices.read(base.ROOT)]) if host.endswith('.'+base.DOMAIN)]
+    good,note=shared_domain.follow(base.ROOT,hosts,token,plugins.get('providers',catalogue.PROVIDER),base.DOMAIN,base.HOST,way.opened() if tunnel.is_file() else (),force)
+    wanted=shared_domain.line(good,base.HOST)
+    if base.read_env(base.ROOT/'pihole/.env').get(shared_domain.SETTING)!=wanted:
+        base.env_update('pihole',{shared_domain.SETTING:wanted})
+        base.task(base.compose_command('pihole','up','-d','--wait','--wait-timeout','180','--pull','never'),'Telling Pi-hole the names','Pi-hole knows the names of all services')
+    if note:_status('',note+'\nTry it again with: mlsk repair proxy','warning')
+
 def proxy_sync(announce=False):
     """Create the missing HTTPS proxy hosts. Silent unless `announce` (the explicit commands)."""
     client=Npm();client.authenticate()
@@ -271,6 +294,7 @@ def proxy_sync(announce=False):
             if result.get('meta',{}).get('nginx_online') is False:failures.append(host)
         except RuntimeError:failures.append(host)
     if failures:base.abort('Check NPM proxies: '+', '.join(failures),'mlsk repair proxy')
+    follow_names(cid,announce)
     unknown_addresses(client,cid)
     _nginx('-t')
     _nginx('-s','reload')

@@ -53,6 +53,8 @@ INTERFACES: dict[str, dict] = {
             "HOME": str,               # page for the link on the Homepage, default is SITE
             "token_steps": callable,   # () -> list of text lines below SITE: how to make the token
             "token_problem": callable,  # (token, domain) -> why it cannot be used, asked before the certificate, or ''
+            "CAN_BE_IN_USE": bool,     # the domain can have a website or mail already; needs `follow_names`, and `names` in `set_address`
+            "follow_names": callable,  # (domain, address, token, hosts, gone, opened) -> (hosts of somebody else, problem or '') (src/shared_domain.py)
             "set_address": callable,   # (domain, address, token) -> '' or why the domain does not lead to this server
             "removal": callable,       # (domain) -> what a person deletes there after the removal of melSanKel
             "failure_reason": callable,  # (text, domain) -> one sentence when the provider itself refused, or ''

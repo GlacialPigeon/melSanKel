@@ -64,9 +64,15 @@ def ask(server: str, name: str, timeout: float = 3) -> set[str] | None:
     return None
 
 
-def new_name(domain: str) -> str:
-    """Every name below the domain leads to the server. A new one every time, so nobody answers from memory."""
+def random_name(domain: str) -> str:
     return f'check-{secrets.token_hex(4)}.{domain}'
+
+
+def new_name(domain: str) -> str:
+    """Every name below the domain leads to the server. A new one every time, so nobody answers from memory.
+    In a domain that is used for something else too, only the names of the services do: the one that is never open to the internet."""
+    import shared_domain
+    return 'proxy.' + domain if shared_domain.saved() else random_name(domain)
 
 
 def public(domain: str, asker=ask) -> set[str] | None:

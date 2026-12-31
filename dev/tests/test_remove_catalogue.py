@@ -46,7 +46,7 @@ for channel, expected in (('ntfy', CORE), ('telegram', CORE - {'ntfy'})):
         assert top == expected | {'_lab'}, top
         assert not any((root / name).exists() for name in ('_media', '_downloads', 'homarr'))
         hosts = (root / '_lab/pihole-hosts.txt').read_text().split()
-        assert all(h.split('.')[0] in {'vault', 'kuma', 'ntfy', 'wud', 'pihole', 'proxy', 'mail', 'autokuma', 'beszel', 'home'} for h in hosts[1::2]), hosts
+        assert all(h.split('.')[0] in {'vault', 'kuma', 'ntfy', 'wud', 'pihole', 'proxy', 'mailpit', 'autokuma', 'beszel', 'home'} for h in hosts[1::2]), hosts
         monitors = {p.stem for p in (root / 'autokuma/monitors').glob('*.json') if not p.stem.startswith('category-')}
         assert monitors <= expected | {'pihole-dns'}
         assert not (root / 'autokuma/monitors/homarr.json').exists()

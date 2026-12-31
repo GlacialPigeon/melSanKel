@@ -344,7 +344,7 @@ def _provider_removal(config: dict) -> str:
     """What is left at the domain provider, in its own words."""
     domain=config.get('domain',{}).get('name','')
     try:
-        return plugins.get('providers',config.get('domain',{}).get('provider','')).removal(domain)
+        return plugins.get('providers',config.get('domain',{}).get('provider','')).removal(domain,**({'in_use':True} if config['domain'].get('in_use') else {}))
     except (plugins.PluginError,AttributeError):
         return f"delete the domain {domain} in your account"
 

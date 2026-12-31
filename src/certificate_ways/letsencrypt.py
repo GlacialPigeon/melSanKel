@@ -6,6 +6,7 @@ from terminal_format import output as print, Progress, web_address
 import catalogue
 import plugins
 import domain_address
+import shared_domain
 from interaction import ask
 import cli.base as base
 import cli.proxy as proxy
@@ -167,6 +168,14 @@ def _leads_here():
             print()
             return
 
+def _set_address(token):
+    """In a domain that is in use, every service has a record of its own."""
+    if not shared_domain.saved():return _provider().set_address(catalogue.DOMAIN,catalogue.HOST,token)
+    hosts=shared_domain.names(base.apps())
+    problem=_provider().set_address(catalogue.DOMAIN,catalogue.HOST,token,names=hosts)
+    if not problem:shared_domain.remember(base.ROOT,hosts)
+    return problem
+
 def step(client):
     """The token of the domain is entered once: the domain leads to this server, then the certificate is requested.
     The token only lives inside NPM afterwards."""
@@ -183,7 +192,7 @@ def step(client):
         problem=check(token,catalogue.DOMAIN) if check else ''
         try:
             if not problem and not leads:
-                problem=set_address(catalogue.DOMAIN,catalogue.HOST,token)
+                problem=_set_address(token)
                 if not problem:
                     _leads_here();leads=True
             if not problem and (ready or _issue(client,token)):return

@@ -91,6 +91,7 @@ SPECS = {
     'gateway': Spec(check=_ipv4, doc='Default gateway IPv4, when it cannot be detected'),
     'provider': Spec('enum', 'providers', doc='Domain provider'),
     'domain': Spec(doc='Domain name of the provider'),
+    'domain_in_use': Spec('enum', ('no', 'yes'), doc='With an own domain: whether it is used for a website or mail already'),
     'access': Spec('enum', 'access_ways+none', doc='Access from outside your network'),
     'extras': Spec(check=_extras, doc='Extra services with commas between them, or none'),
     'urbackup_place': Spec(check=_urbackup_place, doc='Where the backups of the computers go: server, or the folder of a disk such as /mnt/backup'),
@@ -453,6 +454,7 @@ def record(key, value):
 
 # The questions of the first setup that are always asked, in the order they are asked. Others are asked only
 # when needed: interface, host_ip, gateway (not detected), storage_disk (external disk).
+# domain_in_use is asked only for a domain of your own.
 SETUP_KEYS = {'storage': 'where Docker keeps its data', 'provider': 'which service holds your domain name', 'domain': 'your domain',
               'access': 'how you reach your services from outside', 'stable_ip': 'how the server keeps its address',
               'channel': 'where your messages go', 'images': 'which versions of the services', 'start': 'whether the installation starts at once'}

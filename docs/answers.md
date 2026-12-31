@@ -47,6 +47,7 @@ start: yes
 | `gateway` | text | Default gateway IPv4, when it cannot be detected |
 | `provider` | cloudflare, duckdns, lan | Domain provider |
 | `domain` | text | Domain name of the provider |
+| `domain_in_use` | no, yes | With your own domain: whether it is used for a website or mail already |
 | `access` | cloudflare, tailscale, none | How the services are reached from outside |
 | `stable_ip` | router, installer | Who keeps the server address |
 | `static_ip` | text | The address melSanKel sets, with `stable_ip: installer` (default: the current one) |

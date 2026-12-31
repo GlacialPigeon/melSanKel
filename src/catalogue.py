@@ -16,6 +16,7 @@ CHANNEL = 'ntfy'
 EXTRAS = {'services': extras.NONE}  # the optional services and their answers (extras.py)
 ACCESS = []  # the chosen ways to reach the services from outside (src/access_ways/)
 PROVIDER = 'duckdns'  # the domain provider plugin (src/providers/)
+IN_USE = False  # the domain has a website or mail too (shared_domain.py)
 TLS = 'production'  # 'staging' asks Let's Encrypt for a test certificate (no weekly limit, not trusted by browsers)
 STACKS = '/opt/stacks'
 # ntfy: one topic for what needs attention, one for information (20.3).
@@ -27,7 +28,7 @@ NTFY_TEMPLATE_MIN = (2, 14, 0)
 
 def configure(cfg):
     """Set all runtime values from a validated, locally stored configuration."""
-    global HOST, ROUTER, DOMAIN, EMAIL, ADMIN_EMAIL, TZ, USER, USER_UID, USER_GID, PROXY_CIDR, CONFIGURED, PLATFORM, CHANNEL, ACCESS, EXTRAS, STACKS, PROVIDER, TLS
+    global HOST, ROUTER, DOMAIN, EMAIL, ADMIN_EMAIL, TZ, USER, USER_UID, USER_GID, PROXY_CIDR, CONFIGURED, PLATFORM, CHANNEL, ACCESS, EXTRAS, STACKS, PROVIDER, TLS, IN_USE
     validate(cfg)
     HOST = cfg["network"]["host_ip"]
     ROUTER = cfg["network"]["gateway"]
@@ -44,6 +45,7 @@ def configure(cfg):
     EXTRAS=extras.saved(cfg)
     CHANNEL=cfg.get('notifications',{}).get('channel','ntfy')
     PROVIDER=cfg['domain']['provider']
+    IN_USE=bool(cfg['domain'].get('in_use'))
     TLS=cfg.get('tls',{}).get('mode','production')
     STACKS=cfg['paths']['stacks_dir']
     core_images.set_mode(cfg.get('images',{}).get('mode','verified'))
@@ -130,7 +132,7 @@ def mail_webhook(publisher_password):
     from urllib.parse import quote
     query='&'.join(k+'='+quote(v,safe='') for k,v in (
         ('template','yes'),('title','New mail'),('message','From {{.From.Address}}: {{.Subject}}'),
-        ('priority','2'),('tags','email'),('click','https://mail.__MLSK_DOMAIN__')))
+        ('priority','2'),('tags','email'),('click','https://mailpit.__MLSK_DOMAIN__')))
     return 'http://publisher:'+publisher_password+'@ntfy/lab-info?'+query
 class App:
     def __init__(self,slug,name,group,image=None,port=None,mounts=None,env=None,uid=None,login='Create an account in the web interface on first launch.',path='/',scheme='http',hostnet=False,source='',host=None,use_dns=True):
@@ -220,6 +222,13 @@ def read_env(p):
         out[k.strip()]=v
     return out
 
+def _only_our_names(apps):
+    """The domain has a website or mail too, so Pi-hole answers only for the services (src/shared_domain.py)."""
+    import shared_domain
+    hosts=shared_domain.names([{'always':True,'url':a.url,'hostname':a.hostname,'routes':a.extra_routes} for a in apps])
+    for a in apps:
+        if shared_domain.SETTING in a.env:a.env[shared_domain.SETTING]=shared_domain.line(hosts,HOST)
+
 def selected_apps():
     """Core services of the selected notification channel."""
     result=build()
@@ -239,6 +248,7 @@ def render(root,permissions=True,config=None):
         a.notes=_expand(a.notes)
         a.login=_expand(a.login)
         a.extra_routes=_expand(a.extra_routes)
+    if IN_USE:_only_our_names(apps)
     
     for a in apps:
         d=root/a.slug;d.mkdir(exist_ok=True)

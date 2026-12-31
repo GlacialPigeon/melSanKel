@@ -247,6 +247,8 @@ def validate(config: dict) -> None:
         raise ValueError(str(error)) from None
     if not provider.domain_ok(domain):
         raise ValueError(provider.domain_error())
+    if type(d.get("in_use", False)) is not bool or d.get("in_use") and not getattr(provider, "CAN_BE_IN_USE", False):
+        raise ValueError("This domain can only be used for this server.")
     if n.get("stable_ip") not in STABLE_IP_CHOICES:
         raise ValueError("Choose how the server keeps its address: router reservation or static address.")
     if n.get("move_to"):
@@ -478,7 +480,7 @@ def ensure_tools(required, target):
 
 class _InitialSetupProgress:
     """Persist only completed, non-secret initial choices for this host identity."""
-    KEYS={'storage','interface','host_ip','gateway','domain','provider','access','stable_ip','move_to','reserve','channel','images','extras'}
+    KEYS={'storage','interface','host_ip','gateway','domain','domain_in_use','provider','access','stable_ip','move_to','reserve','channel','images','extras'}
 
     def __init__(self,target,system):
         self.path=target.parent/'setup-progress.json'
@@ -676,7 +678,7 @@ def _address_text(network: dict) -> str:
 def _summary(config: dict) -> None:
     """The choices in the order of the questions. The login of Nginx Proxy Manager is not here: it goes to Vaultwarden."""
     _heading("SUMMARY")
-    _field("Domain", config["domain"]["name"])
+    _field("Domain", config["domain"]["name"] + (", also used for something else" if config["domain"].get("in_use") else ""))
     _field("From outside", _access_text(config))
     _field("Server address", _address_text(config["network"]))
     _field("Notifications", NOTIFICATION_LABELS[NOTIFICATION_VALUES.index(config["notifications"]["channel"])])
@@ -758,7 +760,13 @@ def _setup_once(path: Path | None = None, fresh: bool = False) -> dict:
             print(line)
         # The name is part of every address, of the certificate and of the passkeys in Vaultwarden.
         print("  Choose a name you want to keep. You cannot change it after the installation.\n")
-    domain = progress.answer('domain',provider.domain_prompt(),validator=_domain_checker(provider))
+    while True:
+        domain = progress.answer('domain',provider.domain_prompt(),validator=_domain_checker(provider))
+        in_use = _in_use_choice(progress, provider)
+        if not in_use or _names_are_free(domain):
+            break
+        for key in ('domain', 'domain_in_use'):
+            progress.values.pop(key, None)
     outside = _access_choice(progress, provider)
     network["stable_ip"] = _server_address_choice(progress, network["interface"], network["host_ip"])
     _other_address(progress, network)
@@ -775,7 +783,7 @@ def _setup_once(path: Path | None = None, fresh: bool = False) -> dict:
     tls = answers.lookup('tls') or 'production'
     answers.record('tls', tls)
     config = {"meta": {"format_version": FORMAT_VERSION}, "system": system, "network": network,
-              "domain": {"name": domain, "provider": provider.ID},
+              "domain": {"name": domain, "provider": provider.ID, **({"in_use": True} if in_use else {})},
               "tls": {"mode": tls},
               "paths": {"stacks_dir": stacks_dir},
               "access": {"outside": outside},
@@ -880,6 +888,11 @@ def reconfigure(path: Path | None = None) -> int:
         return 3
     if selected == "1":
         config["domain"]["name"] = _ask(provider.domain_prompt(), config["domain"]["name"], validator=_domain_checker(provider))
+        config["domain"].pop("in_use", None)
+        if _in_use_choice(None, provider):
+            config["domain"]["in_use"] = True
+            if not _names_are_free(config["domain"]["name"]):
+                return 0
     elif selected == "2":
         config["access"] = {"outside": _access_choice(None, provider)}
     elif selected == "3":
@@ -926,6 +939,34 @@ def _choose_provider(progress):
 ACCESS_QUESTION = ("How do you want to reach your services from outside?\n"
                    "At home or in the office they work without this. No router ports are opened.")
 ACCESS_LATER = "Only in this network. You can add it later with: mlsk access"
+
+
+IN_USE_QUESTION = "Is this domain already used for a website or for mail?"
+IN_USE_LABELS = ("No, it is only for this server", "Yes")
+IN_USE_NOTES = ("", "melSanKel adds only the names of its services and leaves everything else as it is.")
+
+
+def _in_use_choice(progress, provider) -> bool:
+    """Whether the website or the mail of a company has this domain too (src/shared_domain.py)."""
+    if not getattr(provider, "CAN_BE_IN_USE", False):
+        return False
+    blank_line()
+    if progress:
+        return progress.menu("domain_in_use", IN_USE_LABELS, IN_USE_QUESTION, IN_USE_NOTES, values=["no", "yes"], recommended=1) == "2"
+    return _menu(IN_USE_LABELS, IN_USE_QUESTION, IN_USE_NOTES, 1) == "2"
+
+
+def _names_are_free(domain: str) -> bool:
+    """A look at the internet before anything is changed. False: the person enters another domain."""
+    import shared_domain
+    services = [module for module in plugins.load("services") if hasattr(module, "HOMEPAGE") or hasattr(module, "HOSTNAME")]
+    taken = shared_domain.in_the_way(domain, [f"{getattr(module, 'HOSTNAME', module.ID)}.{domain}" for module in services])
+    if not taken:
+        return True
+    blank_line()
+    _status("  !", "These names exist in the domain already: " + ", ".join(taken), "warning")
+    print("  melSanKel needs them. If they are not from an earlier melSanKel, use another domain.\n")
+    return _menu(["Continue, melSanKel looks again in step 5 and changes nothing of somebody else", "Enter another domain"]) == "1"
 
 
 def _access_choice(progress, provider) -> str:

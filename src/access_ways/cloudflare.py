@@ -8,6 +8,7 @@ import urllib.parse
 import urllib.request
 
 import plugins
+import shared_domain
 
 ID = 'cloudflare'
 LABEL = 'Cloudflare'
@@ -77,6 +78,7 @@ class Account:
 
     def records(self, tunnel, hosts, closed):
         """An own record for every open service, which wins over the one for all names. `closed`: those that are not open any more."""
+        import catalogue
         refused, target, plan = self.api.wrong_domain(self.domain), tunnel + '.cfargotunnel.com', []
         for host in (*hosts, *closed):  # look at everything first, then change
             records = [record for record in self.call(f'/zones/{self.zone}/dns_records?' + urllib.parse.urlencode({'name': host, 'per_page': 100}), refused) or []
@@ -84,14 +86,17 @@ class Account:
             foreign = any(record.get('comment') != self.api.OURS for record in records)
             if foreign and host in hosts:
                 raise self.Problem(self.api.foreign_record(host))
-            plan.append((host, [] if foreign else records))
+            if not foreign:
+                plan.append((host, records))
         for host, records in plan:
             path = f'/zones/{self.zone}/dns_records'
-            keep = records[:1] if host in hosts else []
+            # In a domain that is in use no record leads every name here, so a closed service gets its own one back.
+            home = {'type': 'A', 'content': catalogue.HOST, 'proxied': False} if shared_domain.saved() and host in closed else None
+            keep = records[:1] if host in hosts or home else []
             for record in records[len(keep):]:
                 self.call(f"{path}/{record['id']}", refused, 'DELETE')
-            if host in hosts:
-                body = {'type': 'CNAME', 'name': host, 'content': target, 'ttl': 1, 'proxied': True, 'comment': self.api.OURS}
+            if host in hosts or home:
+                body = {'name': host, 'ttl': 1, 'comment': self.api.OURS, **(home or {'type': 'CNAME', 'content': target, 'proxied': True})}
                 self.call(f"{path}/{keep[0]['id']}" if keep else path, refused, 'PUT' if keep else 'POST', body)
 
 
@@ -201,6 +206,11 @@ def turn_off():
     import cli.base as base
     base.compose(SERVICE, 'down')
     base.env_update(SERVICE, {'TUNNEL_TOKEN': '', plugins.get('services', SERVICE).OPEN: ''})
+    if shared_domain.saved():  # its services get their records for the own network back at once
+        import cli.proxy as proxy
+        shared_domain.forget(base.ROOT)
+        proxy.follow_names()
+        return ''
     return 'Until then these services open in your network only on devices that use Pi-hole for DNS.'
 
 

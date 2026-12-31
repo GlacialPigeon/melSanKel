@@ -191,7 +191,7 @@ assert text.split('(30 minutes)\n')[1] == '''
 
   If Vaultwarden wants to check the email address, the message is here:
 
-    https://mail.test-lab.duckdns.org
+    https://mailpit.test-lab.duckdns.org
 
   Registration closes by itself. To close it now:
 

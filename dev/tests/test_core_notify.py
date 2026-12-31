@@ -87,7 +87,7 @@ for tag, expected in (('2.13.9', False), ('2.14.0', True), ('2.20.1', True), ('3
         # the title and message are templates over the JSON: the sender and the subject, nothing else
         assert 'From+' not in hook and '%7B%7B.From.Address%7D%7D' in hook and '%7B%7B.Subject%7D%7D' in hook
         assert not re.search(r'Snippet|Text|HTML|Body', hook, re.I), hook
-        assert 'https%3A%2F%2Fmail.test-lab.duckdns.org' in hook
+        assert 'https%3A%2F%2Fmailpit.test-lab.duckdns.org' in hook
 assert 'MP_WEBHOOK_URL' not in catalogue.read_env(rendered('telegram', tag='2.20.1') / 'mailpit/.env')
 
 # --- users, access rules and the token -------------------------------------------------------------------
