@@ -105,12 +105,17 @@ def package(name, previous=False):
             {"kind": "package_change", "package": name, "previously_installed": previous, "status": "applied"}]
 
 
-def undo(events, installed=None, simulate=None, allow_foreign=False, others=False, ssh_on_tailscale=False):
+PURGE = ("apt-get", "-o", "DPkg::Lock::Timeout=300", "-y", "purge")  # it waits when the automatic updates are busy
+
+
+def undo(events, installed=None, simulate=None, allow_foreign=False, others=False, ssh_on_tailscale=False, purge_says=None):
     calls = []
     present = set(installed or ())
 
-    def fake(args):
+    def fake(args, timeout=240):
         calls.append(tuple(args))
+        if purge_says and "purge" in args and "-s" not in args:
+            return False, purge_says
         if args[:1] == ["dpkg-query"]:
             return (args[-1] in present), "installed" if args[-1] in present else ""
         if args[:3] == ["apt-get", "-s", "purge"]:
@@ -131,8 +136,8 @@ def undo(events, installed=None, simulate=None, allow_foreign=False, others=Fals
 events = package("docker-ce") + package("curl", True) + [
     {"kind": "apt_changes", "added": ["docker-ce", "libltdl7", "pigz"], "newly_manual": ["curl", "gone"]}]
 out, calls = undo(events, installed={"docker-ce", "libltdl7", "pigz", "curl"})
-purge = [c for c in calls if c[:3] == ("apt-get", "-y", "purge")]
-assert purge == [("apt-get", "-y", "purge", "docker-ce", "libltdl7", "pigz")], purge
+purge = [c for c in calls if c[:5] == PURGE]
+assert purge == [(*PURGE, "docker-ce", "libltdl7", "pigz")], purge
 assert ("apt-mark", "auto", "curl") in calls, "R16: the mark of a package that was there before goes back"
 assert not any("autoremove" in " ".join(c) for c in calls)
 assert calls.index(("apt-get", "-o", "DPkg::Lock::Timeout=300", "update")) < calls.index(purge[0]), "apt knows the restored sources first"
@@ -141,24 +146,27 @@ assert any(x.get("apt_mark") == ["curl"] and x["status"] == "REVERTED" for x in 
 # If apt would remove something else for the pulled-in packages, only the packages melSanKel installed itself go.
 out, calls = undo(events, installed={"docker-ce", "libltdl7", "pigz"},
                   simulate=lambda wanted: wanted + ["somebody-elses"] if "pigz" in wanted else wanted)
-purge = [c for c in calls if c[:3] == ("apt-get", "-y", "purge")]
-assert purge == [("apt-get", "-y", "purge", "docker-ce")], purge
+purge = [c for c in calls if c[:5] == PURGE]
+assert purge == [(*PURGE, "docker-ce")], purge
 # If even that is not enough, nothing is purged.
 out, calls = undo(events, installed={"docker-ce"}, simulate=lambda wanted: wanted + ["somebody-elses"])
-assert not [c for c in calls if c[:3] == ("apt-get", "-y", "purge")]
-assert any(x.get("status") == "MANUAL_REVIEW" and x.get("reason") == "Unexpected package dependencies" for x in out), out
+assert not [c for c in calls if c[:5] == PURGE]
+assert any(x.get("status") == "MANUAL_REVIEW" and x.get("reason") == "Unexpected package dependencies: somebody-elses" for x in out), out
+# When apt refuses, the person sees what it said.
+out, calls = undo(events, installed={"docker-ce"}, purge_says="Reading\nE: Could not get lock /var/lib/dpkg/lock-frontend\n")
+assert any(x.get("status") == "MANUAL_REVIEW" and x.get("reason", "").endswith("E: Could not get lock /var/lib/dpkg/lock-frontend") for x in out), out
 
 # Foreign containers keep Docker, unless the owner agreed in the preview (U1).
 out, calls = undo(events, installed={"docker-ce"}, others=True)
-assert not [c for c in calls if c[:3] == ("apt-get", "-y", "purge")] and any(x.get("status") == "MANUAL_REVIEW" for x in out)
+assert not [c for c in calls if c[:5] == PURGE] and any(x.get("status") == "MANUAL_REVIEW" for x in out)
 out, calls = undo(events, installed={"docker-ce"}, others=True, allow_foreign=True)
-assert [c for c in calls if c[:3] == ("apt-get", "-y", "purge")], "agreed: Docker goes with everything in it"
+assert [c for c in calls if c[:5] == PURGE], "agreed: Docker goes with everything in it"
 
 # Tailscale: signed out when melSanKel installed it (U4), the two settings back when it was already there.
 ours = package("tailscale") + [{"kind": "tailscale_prefs", "advertise_routes": [], "accept_dns": True}]
 out, calls = undo(ours, installed={"tailscale"})
 assert ("tailscale", "logout") in calls and not any(c[:2] == ("tailscale", "set") for c in calls)
-first_purge = next(i for i, c in enumerate(calls) if c[:3] == ("apt-get", "-y", "purge"))
+first_purge = next(i for i, c in enumerate(calls) if c[:5] == PURGE)
 assert calls.index(("tailscale", "logout")) < first_purge, "signed out before the package goes"
 assert any(x.get("tailscale") == "logout" and x["status"] == "REVERTED" for x in out)
 before = package("tailscale", True) + [{"kind": "tailscale_prefs", "advertise_routes": ["10.1.0.0/24"], "accept_dns": True}]

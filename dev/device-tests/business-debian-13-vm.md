@@ -220,6 +220,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 62 | Po `reset` ostane mapa `~/.config/rclone`, ki jo naredi rclone | najdeno 31. 12. 2026 (`snapshot diff`); `reset` jo odstrani, kadar je prazna; v kodi, na napravi še ni preizkušeno |
 | 63 | Homepage nima povezave `Tailscale Admin`, če je bil Tailscale dodan pozneje z `mlsk access` | najdeno 31. 12. 2026 (lastnik); povezava odslej pride in gre z načinom dostopa; v kodi, na napravi še ni preizkušeno |
 | 64 | Homepage je v omrežju brez prijave, program tega ne pove | odločitev lastnika 31. 12. 2026: ostane brez prijave; povzetek po namestitvi pove, da jo odpre vsak v omrežju in naj bodo gostje na svojem WiFi; z interneta je ni mogoče odpreti (preverjeno v kodi); v kodi, na napravi še ni preizkušeno |
+| 65 | `uninstall` ne odstrani paketov, če sistem ravno takrat sam nalaga posodobitve; seznam paketov se izpiše po eno črko v vrsti in razloga ni | najdeno 31. 12. 2026 (P16 v CI, na napravi ne); odstranitev odslej počaka do 5 minut, pove razlog in izpiše ukaz; vzrok sklepan iz kode in izpisa, sporočila apt v dnevniku ni bilo |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 

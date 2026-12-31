@@ -279,7 +279,7 @@ assert "Services Pi-hole, with all their data Applications blog, only stopped, t
 assert "STILL TO DO" in text and "bash install.sh reset" in text, text
 _, text = captured(uninstall._summary, {"status": "INCOMPLETE_MANUAL_REVIEW", "results": [*results, {"path": "/x", "result": "PRESERVED_USER_CHANGED"},
                                         {"packages": ["docker-ce"], "status": "MANUAL_REVIEW", "reason": "in use"}]})
-assert "This is still there, please look at it: /x it was changed after the installation docker-ce in use Removed" in text, text
+assert "This is still there, please look at it: /x it was changed after the installation Packages docker-ce: in use Removed" in text, text
 _, text = captured(uninstall._summary, {"status": "INCOMPLETE", "results": [{"compose": "/opt/stacks/ntfy", "status": "FAILED", "detail": "busy"}]})
 assert "THE REMOVAL STOPPED" in text and "/opt/stacks/ntfy busy" in text and text.endswith("bash install.sh uninstall") and "reset" not in text, text
 # Every part of the removal has its line while it runs; `--json` writes only the report.

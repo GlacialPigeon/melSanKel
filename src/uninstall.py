@@ -500,8 +500,14 @@ def _summary(result: dict) -> None:
     _heading('THE REMOVAL STOPPED' if stopped else 'melSanKel IS REMOVED')
     if exceptions:
         print('  This could not be removed, so nothing after it was touched:' if stopped else '  This is still there, please look at it:')
-        columns([(_subject(item),item.get('detail') or item.get('reason') or REASONS.get(_state(item),_state(item).lower().replace('_',' '))) for item in exceptions],indent='    ')
+        why=lambda item: item.get('detail') or item.get('reason') or REASONS.get(_state(item),_state(item).lower().replace('_',' '))
+        columns([('Packages',_subject(item)+': '+why(item)) if item.get('packages') else (_subject(item),why(item)) for item in exceptions],indent='    ')
         blank_line()
+        commands=[item['command'] for item in exceptions if item.get('command')]
+        if commands:
+            print('  To remove the packages yourself:')
+            blank_line();command_block(*commands)
+            blank_line()
     if stopped:
         print('  When it is fixed, run it again. It goes on where it stopped:')
         blank_line();command_block(*closing.get('checkout',[]),'bash install.sh uninstall')

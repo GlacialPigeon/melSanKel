@@ -18,7 +18,7 @@ def install(*names) -> list[str]:
 
 
 def purge(*names) -> list[str]:
-    return ['apt-get', '-y', 'purge', *names]
+    return ['apt-get', *_WAIT, '-y', 'purge', *names]
 
 
 def purge_by_hand(*names) -> str:

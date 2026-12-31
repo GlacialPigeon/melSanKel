@@ -37,11 +37,11 @@ def scenario(bridge_present=True, purge_ok=True, packages=("docker-ce",), member
         for name in data:
             Path(name).mkdir()
             (Path(name)/"image").write_text("x")
-    def fake_run(args):
+    def fake_run(args, timeout=240):
         calls.append(tuple(args))
         if args[:3]==["apt-get","-s","purge"]:
             return True,"\n".join("Purg "+name for name in packages)
-        if args[:2]==["apt-get","-y"]:
+        if args[0]=="apt-get" and "purge" in args:
             return purge_ok,""
         if args[:3]==["ip","-o","link"]:
             return bridge_present,"13: docker0: <NO-CARRIER>" if bridge_present else ""

@@ -11,9 +11,9 @@ import packages as package_system
 from change_journal import _events, apt_extras, created_dirs
 
 
-def run(args):
+def run(args,timeout=240):
     try:
-        p=subprocess.run(args,text=True,capture_output=True,timeout=240,check=False)
+        p=subprocess.run(args,text=True,capture_output=True,timeout=timeout,check=False)
         return p.returncode == 0, p.stdout if p.returncode == 0 else p.stderr[-600:]
     except (OSError,subprocess.TimeoutExpired) as exc:
         return False,type(exc).__name__
@@ -286,15 +286,17 @@ def _undo_packages(events,foreign,bitwarden):
                             "reason":"Docker data in use or SSH through Tailscale"})
         else:
             # The repositories are back as they were; apt must know that before it plans anything.
-            run(package_system.UPDATE)
+            run(package_system.UPDATE,900)
             # The packages melSanKel installed and, apart from them, exactly what its apt runs pulled in (U2).
             # apt plans first: it may remove nothing else. No autoremove.
             for wanted in (packages+_installed(extras),packages):
                 ok,preview=run(package_system.purge_plan(*wanted))
                 removes=package_system.removed_by_plan(preview)
                 if ok and removes.issubset(set(wanted)):
-                    done,_=run(package_system.purge(*wanted))
-                    results.append({"packages":wanted,"status":"REVERTED" if done else "MANUAL_REVIEW"})
+                    done,said=run(package_system.purge(*wanted),900)  # another package program may be busy
+                    results.append({"packages":wanted,"status":"REVERTED"} if done else
+                                   {"packages":wanted,"status":"MANUAL_REVIEW","reason":"the package system said: "+(said.strip().splitlines() or ["nothing"])[-1],
+                                    "command":package_system.purge_by_hand(*wanted)})
                     if done and "docker-ce" in packages:
                         results.extend(remove_docker_leftovers())
                     if done:
@@ -306,5 +308,5 @@ def _undo_packages(events,foreign,bitwarden):
                     break
             else:
                 results.append({"packages":packages,"status":"MANUAL_REVIEW",
-                                "reason":"Unexpected package dependencies"})
+                                "reason":"Unexpected package dependencies"+(": "+", ".join(sorted(removes-set(packages))) if ok else "")})
     return results
