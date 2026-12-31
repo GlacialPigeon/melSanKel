@@ -219,6 +219,32 @@ for listed_there in ([number], []):
 assert request('paperless', f'/api/users/{number}/', 'bor.example', passwords['bor.example', 'paperless'], 'PATCH', b'{"first_name": "x"}', 'application/json')[0] == 403
 print('OK    Paperless: a person can share a document and take it back, and changes nobody else', flush=True)
 
+# The tag of a group shares the document with it (B46).
+tag = next(item['id'] for item in paperless('bor.example', '/api/tags/')['results'] if item['name'] == GROUP)
+theirs = next(item['id'] for item in paperless('bor.example', '/api/groups/')['results'] if item['name'] == GROUP)
+before = paperless('bor.example', f'/api/documents/{mine}/?full_perms=true')
+assert theirs not in before['permissions']['view']['groups'], before['permissions']
+paperless('bor.example', f'/api/documents/{mine}/', 'PATCH', tags=[*before['tags'], tag])
+for _ in range(20):
+    after = paperless('bor.example', f'/api/documents/{mine}/?full_perms=true')
+    if theirs in after['permissions']['view']['groups']:
+        break
+    time.sleep(1)
+assert theirs in after['permissions']['view']['groups'] and after['owner'] == before['owner'], after
+paperless('bor.example', f'/api/documents/{mine}/', 'PATCH', tags=before['tags'])
+paperless('bor.example', f'/api/documents/{mine}/', 'PATCH', set_permissions={'view': {'users': [], 'groups': []}, 'change': {'users': [], 'groups': []}})
+assert theirs not in paperless('bor.example', f'/api/documents/{mine}/?full_perms=true')['permissions']['view']['groups']
+print('OK    Paperless: the tag of a group shares a document with it', flush=True)
+
+# Everybody keeps settings of their own, and what a person does not need is not there.
+settings = paperless('bor.example', '/api/ui_settings/')
+paperless('bor.example', '/api/ui_settings/', 'POST', settings={**settings['settings'], 'language': 'sl-si'})
+assert paperless('bor.example', '/api/ui_settings/')['settings']['language'] == 'sl-si'
+assert paperless('ana.example', '/api/ui_settings/')['settings'].get('language') != 'sl-si'
+unwanted = {'view_workflow', 'view_mailaccount', 'change_applicationconfiguration', 'change_user', 'add_user', 'delete_user', 'change_group'} & {*settings['permissions']}
+assert not unwanted, unwanted
+print('OK    Paperless: a person saves the own language and sees no menu for administrators', flush=True)
+
 bor.accept()
 print('INFO  watch:', subprocess.run(['sudo', '/usr/bin/python3', '-c', "import sys; sys.path.insert(0, sys.argv[1]); import plugins, watch, pathlib; print(plugins.get('services', 'vaultwarden').watch(pathlib.Path('/opt/stacks'), 0, watch.Reading))",
                                  str(ROOT / 'src')], capture_output=True, text=True))

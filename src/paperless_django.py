@@ -11,7 +11,7 @@ from rest_framework.authtoken.models import Token
 REQUEST = globals().get('REQUEST') or {}
 EVERYBODY, IT, OWN = 'everybody', 'it', 'melSanKel: '
 WORK = ['document', 'tag', 'correspondent', 'documenttype', 'note', 'savedview']
-SEE = ['storagepath', 'customfield', 'paperlesstask', 'workflow', 'user', 'group']  # the names of the people and groups, to share a document with them
+SEE = ['storagepath', 'customfield', 'paperlesstask', 'user', 'group']  # the names of the people and groups, to share a document with them (B46)
 MANAGE = ['storagepath', 'customfield']  # not the workflows: with one of them a person gets the documents of others (B38)
 
 
@@ -28,30 +28,34 @@ def found_again(changed):
 def rules(groups):
     """The groups, who sees the scans, and the documents that are there already."""
     everybody, _ = Group.objects.get_or_create(name=EVERYBODY)
-    everybody.permissions.set([*permissions(WORK, ['view', 'add', 'change', 'delete']), *permissions(SEE, ['view']), *permissions(['uisettings'], ['view', 'change'])])
+    everybody.permissions.set([*permissions(WORK, ['view', 'add', 'change', 'delete']), *permissions(SEE, ['view']), *permissions(['uisettings'], ['view', 'add', 'change'])])
     it, _ = Group.objects.get_or_create(name=IT)
     it.permissions.set(permissions(MANAGE, ['view', 'add', 'change', 'delete']))
     admin = User.objects.get(username=REQUEST['admin'])
 
-    def workflow(name, order, trigger, action):
+    def workflow(name, order, kinds, trigger, action):
         found, _ = Workflow.objects.get_or_create(name=OWN + name, defaults={'order': order})
-        if not found.triggers.exists():
-            found.triggers.add(WorkflowTrigger.objects.create(**trigger))
+        for kind in kinds:
+            if not found.triggers.filter(type=kind).exists():
+                found.triggers.add(WorkflowTrigger.objects.create(type=kind, **trigger))
         if not found.actions.exists():
             found.actions.add(WorkflowAction.objects.create(type=WorkflowAction.WorkflowActionType.ASSIGNMENT, **action))
-        return found.triggers.first(), found.actions.first()
+        return found.triggers.all(), found.actions.first()
     # A document without an owner is seen by everybody, so a scan belongs to the administrator from the start.
-    workflow('scans', 900, {'type': WorkflowTrigger.WorkflowTriggerType.CONSUMPTION, 'sources': [str(WorkflowTrigger.DocumentSourceChoices.CONSUME_FOLDER.value)]}, {'assign_owner': admin})
+    kinds = WorkflowTrigger.WorkflowTriggerType
+    workflow('scans', 900, [kinds.CONSUMPTION], {'sources': [str(WorkflowTrigger.DocumentSourceChoices.CONSUME_FOLDER.value)]}, {'assign_owner': admin})
     changed = set(Document.objects.filter(owner__isnull=True).values_list('pk', flat=True))
     Document.global_objects.filter(owner__isnull=True).update(owner=admin)
     for name, level in groups.items():
         group, _ = Group.objects.get_or_create(name=name + ' (group)' if name.casefold() in (EVERYBODY, IT) else name)
         tag = Tag.objects.filter(name__iexact=name).first() or Tag.objects.create(name=name)
-        trigger, action = workflow(name, 901, {'type': WorkflowTrigger.WorkflowTriggerType.DOCUMENT_ADDED}, {})
-        trigger.filter_has_tags.set([tag])
+        # The tag of the group shares a document with it, from the scanner or put on later by a person (B46).
+        triggers, action = workflow(name, 901, [kinds.DOCUMENT_ADDED, kinds.DOCUMENT_UPDATED], {}, {})
+        for trigger in triggers:
+            trigger.filter_has_tags.set([tag])
         action.assign_view_groups.set([group] if level != 'none' else [])
         action.assign_change_groups.set([group] if level in ('edit', 'manage') else [])
-        for document in Document.objects.filter(tags=tag, owner=admin):
+        for document in Document.objects.filter(tags=tag):
             has = set(get_perms(group, document))
             for right, wanted in (('view_document', level != 'none'), ('change_document', level in ('edit', 'manage'))):
                 if wanted != (right in has):
