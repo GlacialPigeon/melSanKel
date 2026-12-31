@@ -44,9 +44,13 @@ def saved(root) -> dict:
     return {'server': env[PREFIX + 'HOST'], 'port': env[PREFIX + 'PORT'], 'username': env[PREFIX + 'USERNAME'], 'sender': env.get('MAIL_SENDER', '')} if env.get(PREFIX + 'HOST') else {}
 
 
+def _cloudflare(server) -> bool:
+    return str(server).lower().endswith(('.cloudflare.net', '.cloudflare.com'))
+
+
 def through_cloudflare(root) -> bool:
     """Cloudflare keeps a list of the addresses that may receive mail, which somebody who leaves is still on."""
-    return str(saved(root).get('server', '')).lower().endswith(('.cloudflare.net', '.cloudflare.com'))
+    return _cloudflare(saved(root).get('server', ''))
 
 
 @contextlib.contextmanager
@@ -84,7 +88,10 @@ class Unconfirmed(Refused):
 
 
 UNCONFIRMED = 'it sends only to confirmed addresses'  # an answer of `last_error`
-_UNCONFIRMED = re.compile(r'destination address is not a verified address|only to verified addresses', re.IGNORECASE)  # Cloudflare, free plan
+_UNCONFIRMED = re.compile(r'not a verified|unverified|only to verified', re.IGNORECASE)  # Cloudflare, free plan
+
+
+_NOT_YET = 'Your mail provider sends only to confirmed addresses, and {} is not confirmed yet'
 
 
 def message(sender: str, recipient: str) -> EmailMessage:
@@ -103,12 +110,15 @@ def try_out(server: str, port: int, username: str, password: str, sender: str, r
             raise Refused(f'The mail server does not accept {sender} as the sender') from None
         except smtplib.SMTPRecipientsRefused as error:  # many servers look at the sender only now
             said = b' '.join(text if isinstance(text, bytes) else str(text).encode() for _, text in error.recipients.values()).decode(errors='replace')
+            denied = _cloudflare(server) and any(code == 550 for code, _ in error.recipients.values()) and '5.7.1' in said and 'sender' not in said.lower()
+            if denied or _UNCONFIRMED.search(said):  # Cloudflare says it here or after DATA
+                raise Unconfirmed(_NOT_YET.format(recipient)) from None
             raise Refused(f'The mail server does not accept {sender} as the sender' if 'sender' in said.lower() or sender.lower() in said.lower()
                           else f'The mail server does not accept mail for {recipient}') from None
         except smtplib.SMTPResponseException as error:
             said = error.smtp_error.decode(errors='replace') if isinstance(error.smtp_error, bytes) else str(error.smtp_error)
             if _UNCONFIRMED.search(said):
-                raise Unconfirmed(f'Your mail provider sends only to confirmed addresses, and {recipient} is not confirmed yet') from None
+                raise Unconfirmed(_NOT_YET.format(recipient)) from None
             raise Refused(f'The mail server refused the message: {" ".join(said.split())[:200]}') from None
     return kind
 

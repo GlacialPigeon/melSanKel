@@ -87,6 +87,13 @@ class TryOut(unittest.TestCase):
             self.assertEqual((server.sent[0]['From'], server.sent[0]['To'], server.encrypted), ('melSanKel <noreply@example.com>', 'ana@example.com', True))
         self.assertEqual(self.go(Server()), 'plain')
 
+    def test_an_address_that_is_not_confirmed(self):
+        for server, name in ((Server(send=smtplib.SMTPRecipientsRefused({'a': (550, b'5.7.1 recipient denied')})), 'smtp.mx.cloudflare.net'),
+                             (Server(send=smtplib.SMTPRecipientsRefused({'a': (554, b'5.7.1 destination address is not a verified address')})), 'smtp.example.com'),
+                             (Server(send=smtplib.SMTPDataError(554, b'sending only to verified addresses')), 'smtp.example.com')):
+            with patch.object(smtplib, 'SMTP', server), self.assertRaises(mail_relay.Unconfirmed):
+                mail_relay.try_out(name, 587, 'user', 'SECRET', 'noreply@example.com', 'ana@example.com')
+
     def test_every_refusal_is_one_sentence(self):
         sender = 'The mail server does not accept noreply@example.com as the sender'
         for server, said in ((Server(connect=OSError()), 'The mail server does not answer'), (Server({'auth': 'PLAIN'}), 'The mail server offers no encryption on this port, so the password is not sent'),
@@ -188,9 +195,13 @@ class Command(unittest.TestCase):
         people.save(self.root, LISTED)
         not_yet = mail_relay.Unconfirmed('Your mail provider sends only to confirmed addresses, and x is not confirmed yet')
         text = self.go('on', [*self.ON, '3', '1'], ['SECRET'], ['', not_yet])
-        self.assertIn('  ✓ Ana Example  sent\n  ✗ Bor Example  the mail provider sends only to confirmed addresses, and this\n    one is not confirmed yet\n', text)
+        self.assertIn('  ✓ Ana Example  sent\n  ✗ Bor Example  has not confirmed the address yet, so no mail goes there\n', text)
+        self.assertNotIn('Change the settings', text)
+        self.assertIn('Bor Example gets no mail until the address is confirmed.', ' '.join(text.split()))
         self.assertTrue(mail_relay.saved(self.root), 'one that is not confirmed does not stop the others')
-        self.assertIn('none of these is confirmed yet', ' '.join(self.go('on', [*self.ON, '3', '2'], ['SECRET'], [not_yet, not_yet]).split()))
+        text = self.go('on', [*self.ON, '2', '1', '2', '2'], ['SECRET'], [not_yet, not_yet])
+        self.assertIn('  The settings are right.', text)
+        self.assertIn('  [1] Try again\n  [2] Not now\n', text, 'the password is asked only once')
         logs = ['', '[relay] error: 554 "5.7.1 destination address is not a verified address"']
 
         def run(argv, **_options):
@@ -198,7 +209,7 @@ class Command(unittest.TestCase):
         with patch.object(mail.subprocess, 'run', run), patch.object(mail.smtplib, 'SMTP') as smtp:
             text = self.go('test', ['3'])
         self.assertEqual(smtp.return_value.__enter__.return_value.send_message.call_count, 2)
-        self.assertIn('  ✓ Ana Example  sent\n  ✗ Bor Example  the mail provider', text)
+        self.assertIn('  ✓ Ana Example  sent\n  ✗ Bor Example  has not confirmed', text)
 
     def test_another_sender_reaches_every_service_that_sends(self):
         people.save(self.root, LISTED)

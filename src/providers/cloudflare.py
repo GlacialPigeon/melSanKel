@@ -74,6 +74,8 @@ def domain_error() -> str:
 MAIL = {"server": "smtp.mx.cloudflare.net", "port": "465", "username": "api_token"}
 MAIL_TEXT = "Mail comes from your own domain. On the free plan everybody confirms their address once."
 
+MAIL_CONFIRM = "Look for the email from Cloudflare, or add the address again in Email Routing, Destination addresses."
+
 
 def mail_steps() -> list[str]:
     return ["  1. Open Email Sending. If your domain is not in the list yet, choose Onboard Domain and select it.",

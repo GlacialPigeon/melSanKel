@@ -99,7 +99,8 @@ def _recipients(listed):
     number=_choose(*(f"{person['name']}, {person['email']}" for person in listed),'Everybody')
     return listed if number>len(listed) else [listed[number-1]]
 
-NOT_CONFIRMED='the mail provider sends only to confirmed addresses, and this one is not confirmed yet'
+NOT_CONFIRMED='has not confirmed the address yet, so no mail goes there'
+TRY_ALL='sudo mlsk mail test'
 
 def _told(chosen,refused):
     """One line for every person. `refused`: {address: why}."""
@@ -108,6 +109,17 @@ def _told(chosen,refused):
     for person in chosen:
         why=refused.get(person['email'])
         _status('',person['name']+' '*(width-display_width(person['name'])+2)+(why or 'sent'),'error' if why else 'success')
+
+def _how_to_confirm(server):
+    provider=plugins.get('providers',catalogue.PROVIDER)
+    where=getattr(provider,'MAIL_CONFIRM','') if getattr(provider,'MAIL',{}).get('server')==server else ''
+    return where or 'The address has to be confirmed at your mail provider first.'
+
+def _not_yet(waiting,server):
+    """Mail works, but not for these people yet."""
+    names=[person['name'] for person in waiting]
+    blank_line();print('  '+(names[0]+' gets' if len(names)==1 else ', '.join(names[:-1])+' and '+names[-1]+' get')+' no mail until the address is confirmed. '+_how_to_confirm(server))
+    print('  Then check it with: '+TRY_ALL)
 
 def _port(value):
     return None if value.isdigit() and 0<int(value)<65536 else 'enter a number, usually 587 or 465.'
@@ -168,8 +180,9 @@ def turn_on():
     blank_line()
     print('  Which one do you want to use?')
     ask=_where()
+    password=None
     while True:
-        password=ask(known)
+        if password is None:password=ask(known)
         chosen,refused,kind=_recipients(listed),{},''
         blank_line()
         try:
@@ -179,22 +192,26 @@ def turn_on():
                         try:kind=mail_relay.try_out(known['server'],int(known['port']),known['username'],password,known['sender'],person['email'])
                         except mail_relay.Unconfirmed:
                             refused[person['email']]=NOT_CONFIRMED
-                            if len(chosen)==1:raise
                 finally:progress.clear()
-            if not kind:raise mail_relay.Refused('Your mail provider sends only to confirmed addresses, and none of these is confirmed yet')
         except mail_relay.Refused as problem:
             _status('',str(problem),'error')
+            password=None
             if _choose('Change the settings','Not now')==1:continue
             return
         _told(chosen,refused)
+        if not kind:  # the sign-in worked, so nothing has to be typed again
+            blank_line();print('  The settings are right. '+_how_to_confirm(known['server']))
+            if _choose('Try again','Not now')==1:continue
+            return
         blank_line();print('  Did it arrive? Look in the spam folder too.')
         answer=_choose('Yes, turn it on','No, change the settings','Not now')
-        if answer==2:continue
+        if answer==2:password=None;continue
         if answer==3:return
         break
     _apply(mail_relay.settings(known['server'],int(known['port']),known['username'],password,kind,known['sender'],[person['email'] for person in listed]),known['sender'])
     history.add('mail.on')
     _status('',_to_the_list(len(listed)),'success')
+    if refused:_not_yet([person for person in chosen if person['email'] in refused],known['server'])
 
 def turn_off():
     if not mail_relay.saved(base.ROOT):_status('','It was off already','info');return
@@ -233,6 +250,7 @@ def test():
         if why==mail_relay.UNCONFIRMED:refused[person['email']]=NOT_CONFIRMED
         elif why:base.abort(f'The mail server did not take the message, {why}. Change the settings:',ON)
     _told(chosen,refused)
+    if refused:_not_yet([person for person in chosen if person['email'] in refused],mail_relay.saved(base.ROOT)['server'])
 
 def show():
     known=mail_relay.saved(base.ROOT)

@@ -54,6 +54,7 @@ INTERFACES: dict[str, dict] = {
             "DOMAIN_READY": str,       # the question before it, "Yes" goes on without the steps
             "DOMAIN_DONE": str,        # the choice below the steps
             "MAIL": dict,              # server, port and username when it also sends mail for the domain (`mlsk mail on`); needs the next two
+            "MAIL_CONFIRM": str,       # what to do when a person has not confirmed the address there yet, optional
             "MAIL_TEXT": str,          # one line below the choice
             "mail_steps": callable,    # () -> list of text lines, an address alone on its line is a link: how to get the token for it
             "HOME": str,               # page for the link on the Homepage, default is SITE
