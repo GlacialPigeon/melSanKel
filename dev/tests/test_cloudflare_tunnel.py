@@ -156,6 +156,11 @@ class Tunnel(unittest.TestCase):
         self.assertNotIn('Pause installation', text)
         self.assertIn('Turn it on here:\n\n    Nextcloud  your picture', text)
         self.assertNotIn('Bot Fight Mode', text)
+        self.assertNotIn('5 minutes', text, 'not in the installation')
+        with patch.dict(os.environ, {'MLSK_ACCESS': '1'}):
+            for typed, new in ((['3', '1'], True), (['2', '1'], False)):  # Nextcloud is opened, ntfy is closed
+                said, *_ = self.run_step(Cloudflare(), typed, apps=[*APPS, nextcloud], now=(VAULT, NTFY), opens=(True,) * (3 if new else 1))
+                self.assertEqual('A device that opened one of these addresses shortly before can need up to 5 minutes.' in ' '.join(said.split()), new)
         self.assertEqual(sorted(r['name'] for r in cloud.records), ['nextcloud.example.com', VAULT])
         self.assertEqual(env['cloudflared']['OPEN_FROM_OUTSIDE'], f'{VAULT},nextcloud.example.com')
 

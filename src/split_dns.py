@@ -41,10 +41,10 @@ def wait_for(domain: str, ip: str, *, sleep=time.sleep, attempts: int = WAIT // 
     return state
 
 
-def _choose(first: str, last: str = 'Pause installation') -> None:
+def _choose(first: str, last: str = '') -> None:
     """Return for the first choice, raise Paused for the second."""
     blank_line()
-    output(f'  [1] {first}\n  [2] {last}\n')
+    output(f'  [1] {first}\n  [2] {last or interaction.leave()}\n')
     try:
         value = interaction.choice(('1', '2'))
     except EOFError:
@@ -97,7 +97,7 @@ def guide(domain: str, ip: str, *, sleep=time.sleep) -> None:
         return
 
 
-def _until_right(domain: str, ip: str, state: str | None, sleep, last: str = 'Pause installation') -> None:
+def _until_right(domain: str, ip: str, state: str | None, sleep, last: str = '') -> None:
     """Look until the setting is there, then say so."""
     if state != 'ok':
         while True:

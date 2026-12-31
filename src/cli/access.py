@@ -30,13 +30,12 @@ def _set_up(way,ready=lambda:None):
     if code:raise SystemExit(code)
     ready()
     history.add('access.on',id=way.ID,way=way.LABEL)
-    _status('',f'Your services can be reached from outside with {way.LABEL}','success')
+    blank_line();_status('',f'Your services can be reached from outside with {way.LABEL}','success')
 
 def _change(way):
     """What is open, when the way is set up already: no script has anything to do."""
     if way.step():
         history.add('access.on',id=way.ID,way=way.LABEL)
-        columns([('Open services',', '.join(way.open_names()) or 'none')])
 
 def _add(config,way):
     """A way that needs no service of its own is in the settings only when it works: the checks look for everything that is there."""

@@ -100,7 +100,7 @@ def show(address: str, state) -> None:
 def _choose(first: str) -> None:
     """Return for the first choice, pause for the second."""
     blank_line()
-    output(f'  [1] {first}\n  [2] Pause installation\n')
+    output(f'  [1] {first}\n  [2] {interaction.leave()}\n')
     try:
         value = interaction.choice(('1', '2'))
     except EOFError:

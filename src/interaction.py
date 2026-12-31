@@ -6,6 +6,7 @@
 - `confirm` a manual step: `1`/`y`/`yes` continue, `2`/`n`/`no` pause
 """
 import getpass
+import os
 import sys
 from terminal_format import after_input, blank_line, command_block, count_rows
 from terminal_format import output as print
@@ -137,6 +138,11 @@ def choices(valid, *, optional=False, alone=()):
             print('  Choose listed numbers, for example 1 2.')
 
 
+def leave() -> str:
+    """The last answer: there is an installation to pause, or a command that is only stopped (`mlsk access`)."""
+    return 'Stop' if os.environ.get('MLSK_ACCESS') else 'Pause installation'
+
+
 def confirm(question, answer='Settings are ready, continue'):
     """A manual step: `1`, `y` and `yes` continue; `2`, `n` and `no` pause.
 
@@ -146,7 +152,7 @@ def confirm(question, answer='Settings are ready, continue'):
     blank_line()
     print('  ' + question + '\n')
     print('  [1] ' + answer)
-    print('  [2] Pause installation\n')
+    print(f'  [2] {leave()}\n')
     try:
         value = choice(('1', '2'), yes_no=True)
     except EOFError:

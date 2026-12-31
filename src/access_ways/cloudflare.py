@@ -3,6 +3,7 @@
 `cloudflared` (src/services/cloudflared.py) connects to Cloudflare by itself. Cloudflare sends it only the names from the list below, and
 it passes them to Nginx Proxy Manager over HTTPS. Every other name ends in a 404 at Cloudflare. The token of the person is used here and
 forgotten; the server keeps only the token of the tunnel itself, which can do nothing else."""
+import os
 import time
 import urllib.parse
 import urllib.request
@@ -137,6 +138,8 @@ def reach(names, everywhere=''):
 
 def choose_services(services, choose):
     """One or more. `choose` shows the numbered answers."""
+    from terminal_format import blank_line
+    blank_line()
     print_text('  Which services do you want to open from outside?')
     if len(services) > 1:
         print_text('  You can enter more numbers, for example 1 2.')
@@ -324,6 +327,9 @@ def step():
                'In Cloudflare choose your domain, SSL/TLS, Edge Certificates, and turn on Always Use HTTPS.', 'warning')
     blank_line()
     reach([name for name, _, _ in chosen])
+    if os.environ.get('MLSK_ACCESS') and any(host not in now for host in hosts):  # until now the name led to the address at home, and devices keep that for a while
+        blank_line()
+        print_text('  A device that opened one of these addresses shortly before can need up to 5 minutes.')
     if not now:
         blank_line()
         print_text('  Cloudflare may advise you to turn on Bot Fight Mode.')
