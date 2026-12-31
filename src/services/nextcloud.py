@@ -62,6 +62,7 @@ $CONFIG = array(
   'default_language' => 'en',
   'maintenance_window_start' => 1,
   'serverid' => 1,
+  'skeletondirectory' => '',
   'updatechecker' => false,
   'upgrade.disable-web' => true,
 );

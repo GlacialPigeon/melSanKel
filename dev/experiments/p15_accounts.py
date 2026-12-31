@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -166,6 +167,9 @@ def files(user, name, method='GET', data=None):
 assert files('ana.example', f'{GROUP}/račun.txt', 'PUT', b'first')[0] == 201
 assert files('bor.example', f'{GROUP}/račun.txt')[1] == b'first' and files('bor.example', f'{GROUP}/bor.txt', 'PUT', b'x')[0] == 201 and files('bor.example', 'own.txt', 'PUT', b'own')[0] == 201
 assert files('bor.example', 'Management', 'PROPFIND')[0] == 404 and files('ana.example', 'Management', 'PROPFIND')[0] == 207
+samples = re.findall(r'<d:href>[^<]*/bor\.example/([^<]+)<', files('bor.example', '', 'PROPFIND')[1].decode())
+print('INFO  what Bor starts with:', samples)
+assert not any(word in name for name in samples for word in ('Photos', 'Templates', 'Manual', 'intro', 'Readme')), samples
 print('OK    Nextcloud: the group shares its folder, only the owner sees Management')
 
 os.chdir('/tmp')

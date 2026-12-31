@@ -62,6 +62,7 @@ class Generated(unittest.TestCase):
             said = subprocess.run(['php', '-d', 'display_errors=stderr', '-r', "class OC { static $SERVERROOT = '/x'; } include $argv[1]; echo json_encode($CONFIG);", str(file)],
                                   capture_output=True, text=True, env={**os.environ, 'TZ': zone, 'NEXTCLOUD_DOMAIN': 'n', 'PROXY_NETWORK': 'x', 'MAIL_SENDER': 'a@b.c'})
             found = json.loads(said.stdout)
+            self.assertEqual(found['skeletondirectory'], '', 'a new person starts without sample files')
             self.assertEqual((found.get('default_phone_region'), found['serverid'], found['mail_domain']), (expected, 1, 'b.c'), said.stderr)
 
     def test_groups_with_a_meaning_of_their_own(self):
