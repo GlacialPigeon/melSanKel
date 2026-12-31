@@ -129,8 +129,8 @@ def save_logins():
 
 
 assert 'in the folder melSanKel' in save_logins()
-text = mlsk('apply', '1')
-assert text.count('are ready') == 4 and 'only owners see it' in text
+text = mlsk('apply', '1', '1')
+assert '! New owner: Ana Example, ana@example.com' in text and text.count('are ready') == 4 and 'only owners see it' in text
 assert 'in Vaultwarden already' in save_logins(), 'no second entry after the move'
 assert 'Everybody on the list has their accounts' in mlsk('apply')
 passwords = {}

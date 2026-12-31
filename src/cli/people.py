@@ -9,7 +9,7 @@ import cli.registry as registry
 import cli.base as base
 
 ROLE_TEXT={'user':('User','Uses the services.'),'it':('IT',"Helps with the services. Cannot manage the server or other people's accounts."),
-           'owner':('Owner','Sees everything that is shared and confirms new people in Vaultwarden.')}
+           'owner':('Owner','Runs the company. Sees everything that is shared and gets all logins of this server.')}
 
 def _menu(*labels):
     """The position of the choice, from 0."""

@@ -152,7 +152,7 @@ class Case(unittest.TestCase):
         (self.root / '_lab').mkdir()
         (self.root / '_lab/apps.json').write_text(json.dumps([{'slug': name, 'name': name, 'url': f'https://{name}.example.com'} for name in ('nextcloud', 'paperless', 'vaultwarden', 'mailpit')]))
         self.cloud, self.documents, self.vault = Service('nextcloud', 'Nextcloud'), Service('paperless', 'Paperless'), Vault()
-        self.page = Page()
+        self.page, self.told = Page(), []
         people.save(self.root, BOTH)
 
         @contextlib.contextmanager
@@ -162,12 +162,17 @@ class Case(unittest.TestCase):
                      patch.object(accounts, 'with_accounts', lambda installed: [self.cloud, self.documents]), patch.object(command.services, 'is_running', lambda slug: True),
                      patch.object(vault_sync, 'opened', opened), patch.object(vault_people, 'Vault', lambda env, server: self.vault), patch.object(command.os, 'geteuid', lambda: 1000),
                      patch.object(people_command, '_refresh_mail', lambda: None), patch.object(people_command, '_refresh_services', lambda: None),
+                     patch.object(command.notifications, 'notify', lambda *what, **_: self.told.append(what)), patch.object(command.platform, 'node', lambda: 'office'),
                      patch.object(command.vault_commands, 'admin_page', self.page.opened), patch.object(command.mail_relay, 'saved', lambda root: {'sender': 'office@example.com'})):
             item.start()
             self.addCleanup(item.stop)
 
     def run_it(self, action, *typed, name=None, stops=False):
         screen, typed = io.StringIO(), [*typed]
+        if action == 'apply' and typed and typed[0] != 'owner':
+            state = accounts.load(self.root)  # a new owner is asked about first
+            typed = [*(['1'] if any('owner' in person['roles'] and not accounts.was_owner(state.get(person['id'], {})) for person in people.load(self.root)['people']) else []), *typed]
+        typed = [item for item in typed if item != 'owner']
 
         def answer(_prompt=''):
             if not typed:
@@ -254,6 +259,54 @@ class Create(Case):
     def test_a_stopped_service_stops_the_work(self):
         with patch.object(command.services, 'is_running', lambda slug: slug != 'paperless'):
             self.assertIn('Paperless is not running. Start it first:', self.run_it('apply', stops=True))
+
+
+class Owners(Case):
+    CENE = {'id': 'p-3', 'name': 'Cene Example', 'email': 'cene@example.com', 'roles': ['owner'], 'groups': []}
+
+    def test_the_first_owner(self):
+        text = self.run_it('apply', 'owner', '2')
+        self.assertIn('  ! New owner: Ana Example, ana@example.com\n    An owner sees every shared document and password, and all logins of this\n    server.\n\n'
+                      '  [1] Yes, make this person an owner\n  [2] Cancel\n', text)
+        self.assertNotIn('Owners now', text)
+        self.assertIn('Nothing was changed.', text)
+        self.assertEqual((self.cloud.log, self.told), ([], []))
+
+    def test_a_new_owner_is_said_before_anything_changes_and_on_the_phone(self):
+        self.run_it('apply', '1')
+        self.told.clear()
+        self.save(ANA, {**BOR, 'roles': ['owner']})
+        text = self.run_it('apply', 'owner', '1', '1')
+        self.assertIn('  ! New owner: Bor Žagar, bor@example.com\n', text)
+        self.assertIn('    Owners now: Ana Example\n', text)
+        self.assertLess(text.index('New owner'), text.index('These accounts change'))
+        (level, title, body), = self.told
+        self.assertEqual((level, title), ('warning', 'New owner on office'))
+        self.assertRegex(body, r'^Bor Žagar, bor@example.com, added by \S+\.\nNot expected\? Check it on the server: mlsk people$')
+        self.assertIn('✓ Everybody', self.run_it('apply'))
+        self.save(ANA, {**BOR, 'roles': ['owner'], 'groups': ['accounting']})
+        self.assertNotIn('New owner', self.run_it('apply', 'owner', '1'), 'he is one already')
+
+    def test_more_at_once_and_one_that_did_not_work(self):
+        self.save(ANA, self.CENE)
+        text = self.run_it('apply', 'owner', '1', '1')
+        self.assertIn('  [1] Yes, make these 2 people owners\n', text)
+        self.assertEqual(len(self.told), 2)
+        self.told.clear()
+        self.save(ANA, self.CENE, {**BOR, 'roles': ['owner']})
+        for service in (self.cloud, self.documents):
+            service.broken = 'create'
+        with patch.object(self.vault, 'give', side_effect=RuntimeError('no answer')):
+            self.run_it('apply', 'owner', '1', '1', stops=True)
+        self.assertEqual(self.told, [], 'he has no account yet')
+
+    def test_the_plan_as_data(self):
+        state = accounts.load(self.root)
+        plan = accounts.Plan(people.load(self.root), state, [self.cloud], {'nextcloud': self.cloud.existing()})
+        data = json.loads(json.dumps(plan.as_data()))
+        self.assertEqual(data['version'], 1)
+        self.assertEqual(data['new_owners'], [{'id': 'p-1', 'name': 'Ana Example', 'email': 'ana@example.com'}])
+        self.assertEqual(data['missing'][1], {'id': 'p-2', 'name': 'Bor Žagar', 'services': ['vaultwarden', 'nextcloud']})
 
 
 class Leaving(Case):

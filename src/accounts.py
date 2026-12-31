@@ -94,8 +94,15 @@ def vault_spec(data: dict, person: dict) -> dict:
     return {'email': person['email'], 'owner': 'owner' in person['roles'], 'it': 'it' in person['roles'], 'groups': {group: right for group, right in rights.items() if right != 'none'}}
 
 
+def was_owner(entry: dict) -> bool:
+    """Whether somebody has an account that was made for an owner."""
+    made = entry.get('services', {}).values()
+    return not entry.get('closed') and any(item['spec'].get('owner') or 'owner' in item['spec'].get('roles', []) for item in made)
+
+
 class Plan:
-    """`missing`, `changes`: {id: [service]}; `leaving`: ids of people who are not on the list any more and still have access."""
+    """`missing`, `changes`: {id: [service]}; `leaving`: ids of people who are not on the list any more and still have access;
+    `new_owners`: the people who become an owner with it, `owners`: those who are one already."""
 
     def __init__(self, data, state, modules, existing, vault=True):
         self.missing, self.changes, self.leaving = {}, {}, []
@@ -116,6 +123,20 @@ class Plan:
                 elif record['spec'] != vault_spec(data, person):
                     self.changes.setdefault(person['id'], []).insert(0, VAULT)
         self.leaving = [identifier for identifier, record in state.items() if identifier not in listed and not record.get('closed') and record.get('services')]
+        self.names = {**{identifier: record['name'] for identifier, record in state.items() if record.get('name')}, **{person['id']: person['name'] for person in data['people']}}
+        owners = [person for person in data['people'] if 'owner' in person['roles']]
+        self.owners = [person for person in owners if was_owner(state.get(person['id'], {}))]
+        self.new_owners = [person for person in owners if person not in self.owners]
+
+    def as_data(self) -> dict:
+        """The same for another program, without anything secret."""
+        def services(part):
+            return [{'id': key, 'name': self.names[key], 'services': list(value)} for key, value in part.items()]
+
+        def who(listed):
+            return [{'id': person['id'], 'name': person['name'], 'email': person['email']} for person in listed]
+        return {'version': 1, 'missing': services(self.missing), 'changes': services(self.changes), 'leaving': [{'id': key, 'name': self.names[key]} for key in self.leaving],
+                'owners': who(self.owners), 'new_owners': who(self.new_owners)}
 
     def __bool__(self):
         return bool(self.missing or self.changes or self.leaving)
