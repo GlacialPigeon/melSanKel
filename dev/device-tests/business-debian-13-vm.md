@@ -251,7 +251,7 @@ Koda `b11b695`, Debian 13 VM, od Checkpoint `pred namestitvijo`, domena samo za 
 | 89 | Storitev, ki se zapre in kmalu spet odpre, se na napravi, ki jo je odprla vmes, nekaj časa ne odpre (`timeout`), doma dela | najdeno 31. 12. 2026 (lastnik, Vaultwarden); verjeten vzrok, ne dokazan: naprava si do 5 minut zapomni domači naslov iz zapisa `*`; `mlsk access` to po odprtju pove; v kodi, na napravi še ni preizkušeno |
 | 90 | `mlsk access`: `Open services` se na koncu izpiše še enkrat, pred izbiro storitev in pred zadnjo vrstico manjka prazna vrstica | najdeno 31. 12. 2026 (izpis lastnika); potrjeno, v kodi, na napravi še ni preizkušeno |
 | 91 | `mlsk access`, Tailscale: `Pause installation`, čeprav namestitve ni | najdeno 31. 12. 2026 (izpis lastnika); zdaj `Stop`; potrjeno, v kodi, na napravi še ni preizkušeno |
-| 92 | `mlsk handover`, `When the server breaks`: korak 2 pravi samo `Run: bash install.sh restore`, ne pove pa, od kod program na novi napravi | najdeno 31. 12. 2026 (izpis lastnika); `RESTORE.txt` to ima; predlagano besedilo, še ni potrjeno |
+| 92 | `mlsk handover`, `When the server breaks`: korak 2 pravi samo `Run: bash install.sh restore`, ne pove pa, od kod program na novi napravi | najdeno 31. 12. 2026 (izpis lastnika); `RESTORE.txt` to ima; zdaj pove tudi `git clone`; besedilo potrjeno 31. 12. 2026, v kodi, na napravi še ni preizkušeno |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 

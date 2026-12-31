@@ -7,6 +7,7 @@ import backup_manager
 import backup_settings
 import people
 import plugins
+import release
 import setup_config
 import cli.base as base
 import cli.registry as registry
@@ -61,7 +62,9 @@ def show():
         print('    Without it nobody can open the backups. Write down who has it:');blank_line();print('    '+LINE)
         _part('When the server breaks')
         print(f"    1. Install {system['os_id'].capitalize()} {system['os_version']} on a new device")
-        print('    2. Run: bash install.sh restore')
+        print('    2. Get melSanKel and start the restore:')
+        print(f'       git clone {release.REPOSITORY}.git')
+        print(f"       cd {release.REPOSITORY.rsplit('/',1)[-1]} && bash install.sh restore")
         print('    3. Enter the recovery key')
         blank_line();print('    The file RESTORE.txt beside the backups has every step.')
     if getattr(setup_config.provider_of(config),'RENEWED',False):

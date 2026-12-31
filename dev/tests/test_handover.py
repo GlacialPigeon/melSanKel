@@ -51,7 +51,7 @@ class Handover(unittest.TestCase):
         self.assertIn('HANDOVER\n────────\n\n  Addresses\n    Nextcloud    https://nextcloud.example.com\n    Paperless    https://paperless.example.com\n    Vaultwarden  https://vault.example.com\n\n'
                       '  People\n    Ana Example  owner\n    Bor Example  user, accounting\n\n  Backups\n    When          every day at 03:00\n    Local folder  /copies\n    SFTP server   nas.example.com, folder /srv/melSanKel_backups/server_1a\n    Last one      ', text)
         self.assertIn(', checked\n    Not included  the backups of the computers\n\n  Recovery key\n    Without it nobody can open the backups. Write down who has it:\n\n    ____', text)
-        self.assertIn('    1. Install Debian 13 on a new device\n    2. Run: bash install.sh restore\n    3. Enter the recovery key\n', text)
+        self.assertIn('    1. Install Debian 13 on a new device\n    2. Get melSanKel and start the restore:\n       git clone https://github.com/GlacialPigeon/melSanKel.git\n       cd melSanKel && bash install.sh restore\n    3. Enter the recovery key\n', text)
         self.assertIn('  The domain example.com has to be renewed every year at your provider.', text)
         for name in ('nextcloud', 'paperless', 'urbackup'):
             for key, value in catalogue.read_env(self.root / name / '.env').items():
