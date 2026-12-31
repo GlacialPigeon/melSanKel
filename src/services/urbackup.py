@@ -10,6 +10,7 @@ ID = 'urbackup'
 LABEL = 'UrBackup'
 ORDER = 150
 CHANGELOG = 'https://www.urbackup.org/changelog.html'
+MEMORY_GB = 0.5
 EXTRA = 'Backs up the Windows computers in your network by itself.\nIt needs little memory, but a lot of space for the backups.'
 HOMEPAGE = ('Files & documents', 'urbackup', 'Backups of the computers', 21)
 CREDENTIALS = ('URBACKUP_USER', 'URBACKUP_PASSWORD', None)

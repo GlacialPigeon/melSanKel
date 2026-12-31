@@ -134,6 +134,7 @@ INTERFACES: dict[str, dict] = {
             "EXTRA": str,              # optional service (src/extras.py): the sentence about it where the person chooses
             "EXTRA_OF": str,           # optional service that belongs to another one and has a command of its own
             "OPTION": dict,            # the one question of an extra: key, question, link_text, link, ask, called, read (text -> (value, problem)); or key, read and choose (() -> value), which asks by itself; summary (value -> text) for the page before the installation
+            "MEMORY_GB": (int, float),  # memory that an extra needs with some people at work, on top of the core
             "SPACE_GIB": int,          # free disk space that an extra needs before it is added
             "kept_in": callable,       # (root) -> the folder of that, when it is not the folder of the service
             "delete_data": callable,   # (root) -> None; deletes that folder

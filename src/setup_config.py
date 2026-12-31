@@ -639,7 +639,8 @@ def _summary_warnings(config: dict) -> list[str]:
     if config.get("tls", {}).get("mode") == "staging":
         warnings.append("Test certificate (Let's Encrypt staging): browsers will not trust it. Use it for tests only.")
     level, message = host_checks.memory_verdict(host_checks.memory_total(), host_checks.dynamic_memory())
-    if level == "warning":
+    message = extras.memory_note(extras.chosen(config), host_checks.memory_total(), host_checks.dynamic_memory()) or (message if level == "warning" else "")
+    if message:
         warnings.append(message)
     storage = config.get("storage") or {}
     try:
@@ -1004,6 +1005,7 @@ def _extras_text(config: dict) -> str:
 
 def _extras_choice() -> dict:
     """The optional services, and the one question that some of them have."""
+    import host_checks
     _heading("EXTRAS")
     offered = extras.offered()
     prepared = answers.lookup("extras")
@@ -1023,6 +1025,10 @@ def _extras_choice() -> dict:
         picked = chosen_numbers([str(number) for number in range(1, len(offered) + 2)], alone=(last,))
         names = [offered[int(number) - 1].ID for number in picked if number != last]
     answers.record("extras", ",".join(names) or extras.NONE)
+    note = extras.memory_note(names, host_checks.memory_total(), host_checks.dynamic_memory())
+    if note:
+        blank_line()
+        _status("  !", note, "warning")
     result = {"services": ",".join(names) or extras.NONE}
     for module in offered:
         if module.ID in names and hasattr(module, "OPTION"):

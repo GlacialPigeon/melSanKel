@@ -2,6 +2,8 @@
 
 The choice is in the settings, `[extras]`: `services` holds the IDs with commas between them, or `none`, and every answer to the
 question of a service (`OPTION`) is next to it under its key."""
+import math
+
 import plugins
 
 NONE = 'none'
@@ -20,6 +22,19 @@ def offered() -> list:
 def listed(text: str) -> list[str]:
     """`nextcloud, paperless` as a person writes it; `none` is an empty list."""
     return [] if text.strip() == NONE else [name.strip() for name in text.split(',')]
+
+
+CORE_GB = 2
+
+
+def memory_note(names, total: int, dynamic: bool = False) -> str:
+    """Said when the server has clearly less memory than the core and these extras need together, or nothing. It never stops anybody."""
+    needs = [getattr(module, 'MEMORY_GB', 0) for module in modules() if module.ID in names]
+    wanted = math.ceil(CORE_GB + sum(needs))
+    if not total or not any(needs) or total >= 0.9 * wanted * 1024**3:  # a server with 4 GB says 3.7
+        return ''
+    return (f'This server has {total / 1024**3:.1f} GiB of memory{" now, because its memory is dynamic" if dynamic else ""}. With these extras, {wanted} GB or more is recommended. '
+            'With less it gets slow when more people work at the same time.')
 
 
 def saved(config) -> dict:

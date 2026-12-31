@@ -11,7 +11,7 @@ ID = 'paperless'
 LABEL = 'Paperless'
 ORDER = 120
 CHANGELOG = 'https://github.com/paperless-ngx/paperless-ngx/releases'
-EXTRA = 'Keeps your documents and finds text in them, also in scans.\nIt needs about 1 GB of memory and 6 GB of disk space.'
+EXTRA = 'Keeps your documents and finds text in them, also in scans.\nIt needs about 2 GB of memory and 6 GB of disk space.'
 OPTION = {'key': 'paperless_languages', 'question': 'In which language are most of your documents?',
           'note': 'One language is best. With more, letters such as č or ß can get lost in scans.',
           'link_text': 'All languages are listed here:', 'link': ocr_languages.PAGE,
@@ -23,6 +23,7 @@ MAIL_SENDER = 'PAPERLESS_EMAIL_FROM'
 FROM_OUTSIDE = 'your name, My Profile'
 RESTART_ORDER = 20
 START_SECONDS = 600  # the first start prepares the database; a small device needs minutes
+MEMORY_GB = 2  # measured: 1.2 when nobody works
 SPACE_GIB = 8  # its programs take almost 6
 CHANGES_ONLY = True  # its documents go into the backup as changes only (backup_changes.py)
 KEEPS = 'documents'  # what a person loses with it
@@ -45,6 +46,9 @@ def build(shared):
                'PAPERLESS_DBENGINE': 'postgresql', 'PAPERLESS_DBHOST': 'db', 'PAPERLESS_DBPASS': database,
                'PAPERLESS_ADMIN_USER': c.ADMIN, 'PAPERLESS_ADMIN_PASSWORD': c.password(), 'PAPERLESS_ADMIN_MAIL': '__MLSK_LE_EMAIL__',
                'PAPERLESS_TIME_ZONE': c.TZ, 'PAPERLESS_OCR_LANGUAGE': '+'.join(languages),
+               # The program of a scanner often adds text of its own to the PDF, without letters such as č. The usual mode would keep it; this one
+               # reads the picture again. The text of a PDF that was never on paper stays.
+               'PAPERLESS_OCR_MODE': 'redo',
                'PAPERLESS_TIKA_ENABLED': '1', 'PAPERLESS_TIKA_ENDPOINT': 'http://tika:9998', 'PAPERLESS_TIKA_GOTENBERG_ENDPOINT': 'http://gotenberg:3000',
                # What a scanner saves in the folder of a group gets the name of the group as a tag.
                'PAPERLESS_CONSUMER_RECURSIVE': 'true', 'PAPERLESS_CONSUMER_SUBDIRS_AS_TAGS': 'true',

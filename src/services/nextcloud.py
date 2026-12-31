@@ -21,6 +21,7 @@ MAIL_SENDER = 'MAIL_SENDER'
 FROM_OUTSIDE = 'your picture, Personal settings, Security'
 RESTART_ORDER = 19
 START_SECONDS = 900  # the first start and a new version prepare the database; a small device needs minutes
+MEMORY_GB = 1  # with some people at work
 SPACE_GIB = 6
 CHANGES_ONLY = True  # its files go into the backup as changes only (backup_changes.py)
 KEEPS = 'files'

@@ -127,6 +127,10 @@ assert cfg['network']['stable_ip'] == 'installer' and cfg['notifications']['chan
 ready_list = text.split('HAVE READY')[1]
 assert 'The Telegram app' in ready_list and 'settings of your router' not in ready_list and 'ntfy' not in ready_list
 assert 'Server address 192.0.2.20, set on this server' in text
+assert 'of memory. With these extras' not in text, 'Paperless alone is fine with 4 GB'
+cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1', '1 3', '1', '1'], memory=int(1.9 * 1024**3))
+assert text.count('This server has 1.9 GiB of memory. With these extras, 4 GB or more is recommended. With less it gets slow when more people work at the same time.') == 2, 'after the choice and in the summary'
+assert 'at least 2 GiB is recommended' not in text.split('SUMMARY')[1]
 # Several extras, however the person separates the numbers.
 for typed in ('1 3', '1,3', '1, 3', '3,1 ,'):
     cfg, text, asked = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1', typed, '1', '1'])

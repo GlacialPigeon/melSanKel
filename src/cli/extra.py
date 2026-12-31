@@ -8,6 +8,7 @@ import backup_manager
 import backup_service
 import catalogue
 import extras
+import host_checks
 import history
 import history_versions
 import interaction
@@ -79,6 +80,8 @@ def add(name):
     _heading(module.LABEL.upper())
     for line in module.EXTRA.splitlines():print('  '+line)
     blank_line()
+    note=extras.memory_note([*extras.chosen(config),module.ID],host_checks.memory_total(),host_checks.dynamic_memory())
+    if note:_status('',note,'warning');blank_line()
     space=getattr(module,'SPACE_GIB',0)
     if min(shutil.disk_usage(place).free for place in ('/',base.ROOT))<space*1024**3:base.abort(f'{module.LABEL} needs {space} GiB of free disk space, and there is less.')
     # What was kept at an earlier removal goes on with the answers of that time.
