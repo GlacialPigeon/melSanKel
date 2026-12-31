@@ -53,6 +53,7 @@ Potrjene 26. 12. 2026:
 | B39 | Strežnik je za podjetje, zato po odhodu osebi ne ostane niti osebni trezor. `mlsk people remove` račun zaklene, `mlsk people delete` ga trajno izbriše. Lastnik, 30. 12. 2026. |
 | B40 | `owner` v Nextcloud vidi mape vseh skupin, a jih ne spreminja; za delo v mapi ga dodaš v skupino. Osebnih datotek ne vidi. `mlsk people` to pove ob novi skupini. Lastnik, 30. 12. 2026. |
 | B41 | Domena je samo za strežnik (priporočeno) ali pa jo podjetje že uporablja za spletno stran ali pošto. V drugem primeru melSanKel doda samo imena svojih storitev in vsega drugega ne spremeni (`src/shared_domain.py`). Mailpit ima `mailpit.DOMENA`. Lastnik, 31. 12. 2026. |
+| B42 | **Vloga `it` dobi izbrane storitve jedra** (potrjeno 31. 12. 2026, dopolni B38). Pri osebi z vlogo `it` program vpraša `Which services may NAME manage?`: Pi-hole, Beszel, Uptime Kuma, UrBackup (opozorilo: obnovi datoteke vsakega računalnika), Nginx Proxy Manager (opozorilo: vsak naslov lahko pelje drugam), What's Up Docker (opozorilo: nadzira cel strežnik), vse ali nič. Privzeto nič. Vsaka oseba svojo izbiro. Dobi skupno prijavo v Vaultwarden samo za izbrane storitve; drugih ne vidi. Nikoli v ponudbi: administrator v Vaultwarden, Nextcloud in Paperless ter Mailpit, ker bi tam videl podatke ali pošto drugih. Ko odide ali izgubi storitev, geslo še pozna: program ga zamenja ali vsaj izpiše, katera je treba zamenjati. Enako v `mlsk people edit` in pri uvozu iz CSV. Gradi se po krogu testov na Debian VM, pred 1.0 |
 
 ## 2. Vloge in pravice
 

@@ -57,7 +57,7 @@ def _organization(vault):
         if answer=='2':raise SystemExit(1)
 
 def _opened():
-    return vault_sync.opened('melSanKel needs the Vaultwarden account of the owner for this.')
+    return vault_sync.opened('melSanKel needs the main Vaultwarden account for this, the one from the installation.')
 
 def _note(event,person,services_=None,**values):
     """In the history of people. An empty list of services says nothing."""
