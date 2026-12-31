@@ -62,6 +62,7 @@ class Service:
     def close(self, user):
         self._step('close', user)
         self.users[user]['active'] = False
+        return ["{name}'s link for people outside is deleted."] if self.ID == 'nextcloud' else None
 
     def delete(self, user, to=None):
         self._step('delete', user, to)
@@ -345,7 +346,7 @@ class Leaving(Case):
         self.assertIn('Bor Žagar loses access to Nextcloud, Paperless and Vaultwarden, also to the personal vault.', ' '.join(text.split()))
         self.assertIn('  Nothing is deleted yet. To delete everything later: mlsk people delete\n\n  [1] Remove access\n  [2] Cancel\n', text)
         self.assertEqual(self.page.log, ['on', 'lock u-p-2', 'off'])
-        self.assertIn('  ✓ Bor Žagar has no access any more\n\n  Bor knew these shared passwords, change them:\n\n    Bank\n    Supplier portal\n', text)
+        self.assertIn('  ✓ Bor Žagar has no access any more\n  Bor\'s link for people outside is deleted.\n\n  Bor knew these shared passwords, change them:\n\n    Bank\n    Supplier portal\n', text)
         self.assertEqual([person['name'] for person in people.load(self.root)['people']], ['Ana Example'])
         self.assertNotIn('bor@example.com', self.vault.people)
         self.assertIn('✓ Everybody on the list has their accounts', self.run_it('apply'))

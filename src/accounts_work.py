@@ -1,7 +1,8 @@
 """Carries out what `mlsk people apply` and `remove` have to do. Nothing is asked or shown here (B49): every step says what happened as an
 event, and the terminal (cli/accounts.py) or another program shows it.
 
-Events: `ready` {person}, `failed` {person, service, reason}, `closed` {person, failed: [(service, reason)], passwords: [name]}, `owners` {people}.
+Events: `ready` {person}, `failed` {person, service, reason}, `closed` {person, failed: [(service, reason)], passwords: [name],
+notes: [text]}, `owners` {people}.
 """
 from __future__ import annotations
 
@@ -123,17 +124,17 @@ class Work:
         """No access from here on, also not to the own vault. The files, the documents and the vault stay.
         The accounts in Vaultwarden come last and together: for them it starts twice."""
         done = [(person, *self._close_one(person)) for person in leaving]
-        vaults = [(person, failed) for person, failed, _ in done if VAULT in self.state[person['id']]['services'] and not any(service == VAULT for service, _ in failed)]
+        vaults = [(person, failed) for person, failed, *_ in done if VAULT in self.state[person['id']]['services'] and not any(service == VAULT for service, _ in failed)]
         if vaults:
             self._lock(vaults)
-        for person, failed, known in done:
+        for person, failed, known, notes in done:
             if failed:
                 note(self.root, 'account.not_closed', person, [service for service, _ in failed], ok=False)
             else:
                 self.state[person['id']]['closed'] = accounts.now()
                 self.save()
                 note(self.root, 'account.closed', person, list(self.state[person['id']]['services']))
-            yield {'event': 'closed', 'person': person, 'failed': failed, 'passwords': known}
+            yield {'event': 'closed', 'person': person, 'failed': failed, 'passwords': known, 'notes': notes}
 
     def _lock(self, vaults) -> None:
         try:
@@ -152,17 +153,17 @@ class Work:
                     failed.append((VAULT, reason(error)))
         self.save()
 
-    def _close_one(self, person) -> tuple[list, list]:
-        """([(service, reason)] that did not work, the shared passwords that the person knew)."""
-        failed, known, made = [], [], self.state[person['id']]['services']
+    def _close_one(self, person) -> tuple[list, list, list]:
+        """([(service, reason)] that did not work, the shared passwords that the person knew, what the others have to know)."""
+        failed, known, notes, made = [], [], [], self.state[person['id']]['services']
         for module in self.modules:
             user = made.get(module.ID, {}).get('user')
             if not user:
                 continue
             try:
                 with self.doing(f'Closing {module.LABEL}'):
-                    if module.Accounts().existing().get(user, {}).get('active'):
-                        module.Accounts().close(user)
+                    if user in module.Accounts().existing():  # also one that is closed already: the last time something was perhaps left
+                        notes += [text.format(name=person['name'].split()[0]) for text in module.Accounts().close(user) or []]
             except PROBLEMS as error:
                 failed.append((module.ID, reason(error)))
         try:
@@ -177,4 +178,4 @@ class Work:
                     self.vault.remove(member)
         except PROBLEMS as error:
             failed.append((VAULT, reason(error)))
-        return failed, known
+        return failed, known, notes

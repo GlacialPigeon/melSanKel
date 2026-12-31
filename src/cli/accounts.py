@@ -114,6 +114,7 @@ def _show_closed(event):
     if failed:
         _status('',f'{person["name"]} still has access there. Try it again with: mlsk people apply','warning');return True
     _status('',f'{person["name"]} has no access any more','success')
+    for text in event['notes']:print('  '+text)
     if known:
         blank_line();print(f'  {_first(person["name"])} knew these shared passwords, change them:');blank_line()
         for name in known:print('    '+name)

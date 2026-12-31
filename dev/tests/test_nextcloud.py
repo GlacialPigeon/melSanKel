@@ -87,6 +87,17 @@ class Generated(unittest.TestCase):
         self.assertNotIn('everybody', [args[-1] for args in said if args[0] == 'group:add'])
         self.assertFalse([args for args in said if 'delete' in args[0]])
 
+    def test_the_links_of_somebody_who_leaves(self):
+        for out, code, expected in (('deleted=0', 0, []), ('deleted=1', 0, ["{name}'s link for people outside is deleted. Whoever still needs one makes a new one."]),
+                                    ('deleted=3', 0, ["{name}'s 3 links for people outside are deleted. Whoever still needs one makes a new one."]), ('', 1, None), ('An error', 0, None)):
+            with patch.object(module, 'occ') as occ, patch.object(module.subprocess, 'run', return_value=subprocess.CompletedProcess([], code, out, '')) as run:
+                if expected is None:
+                    self.assertRaises(RuntimeError, module.Accounts().close, 'bor')
+                else:
+                    self.assertEqual(module.Accounts().close('bor'), expected)
+                occ.assert_called_once_with('user:disable', 'bor')
+                self.assertIn('LEAVER=bor', run.call_args[0][0])
+
     def test_an_interrupted_setup_goes_on(self):
         with patch.object(module, 'occ', return_value=''), patch.object(module, 'people_changed', side_effect=RuntimeError('no')), contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(RuntimeError):

@@ -33,7 +33,9 @@ SHARED = ((EVERYBODY, 'Everybody', 'Company', 'for everybody'), (OWNERS, 'Owners
 RIGHTS = ('write', 'share', 'delete')
 COMPANY_RIGHTS = {EVERYBODY: ('write', 'share'), OWNERS: RIGHTS}  # what everybody shares, only an owner deletes (B48)
 # A link for somebody outside needs a password and ends after a while; the person can choose another day (B44).
-LINKS = {'shareapi_enforce_links_password': 'yes', 'shareapi_default_expire_date': 'yes', 'shareapi_expire_after_n_days': '30'}
+# What somebody shared stays with the others until the files are given to another person (B47). The links of that person for outside go at once.
+SHARING = {('core', 'shareapi_enforce_links_password'): 'yes', ('core', 'shareapi_default_expire_date'): 'yes', ('core', 'shareapi_expire_after_n_days'): '30',
+           ('files_sharing', 'hide_disabled_user_shares'): 'no'}
 HSTS = True
 READY = 'MLSK_SET_UP'  # in the .env file: the first setup is finished
 
@@ -202,6 +204,28 @@ def people_changed(root) -> None:
             occ('groupfolders:group', str(entry['id']), group, *RIGHTS_OF[level])
 
 
+# The links, mails and shares to other servers that a person made: with them somebody who left could still come in. There is no command for it.
+LINKS_OF = r"""require '/var/www/html/lib/base.php';
+$manager = \OCP\Server::get(\OCP\Share\IManager::class);
+$count = 0;
+foreach ([\OCP\Share\IShare::TYPE_LINK, \OCP\Share\IShare::TYPE_EMAIL, \OCP\Share\IShare::TYPE_REMOTE, \OCP\Share\IShare::TYPE_REMOTE_GROUP] as $type) {
+    foreach ($manager->getSharesBy(getenv('LEAVER'), $type, null, false, -1, 0) as $share) {
+        $manager->deleteShare($share);
+        $count++;
+    }
+}
+echo 'deleted=' . $count;
+"""
+
+
+def _delete_links(user) -> int:
+    done = subprocess.run(['docker', 'exec', '-e', 'LEAVER=' + user, '-u', str(WEB), 'mlsk-' + ID, 'php', '-r', LINKS_OF], capture_output=True, text=True)
+    found = re.search(r'deleted=(\d+)', done.stdout)
+    if done.returncode or not found:
+        raise RuntimeError('The links for people outside could not be deleted')
+    return int(found[1])
+
+
 class Accounts:
     """The people of the list (accounts.py)."""
 
@@ -237,8 +261,11 @@ class Accounts:
             occ('group:removeuser', group, user)
 
     def close(self, user):
-        """Everything that is open stops with the next step the person makes."""
+        """Everything that is open stops with the next step the person makes. Returns what the others have to know."""
         occ('user:disable', user)
+        count = _delete_links(user)
+        what = "{name}'s link for people outside is" if count == 1 else f"{{name}}'s {count} links for people outside are"
+        return [what + ' deleted. Whoever still needs one makes a new one.'] if count else []
 
     def delete(self, user, to=None):
         """With `to`, that person gets the files in a folder of their own."""
@@ -259,8 +286,8 @@ def after_start() -> None:
         occ('background:cron')
         # Cloudflare lets through at most 100 MB at once, so the browser sends big files in parts of 50 MB.
         occ('config:app:set', 'files', 'max_chunk_size', '--value=52428800')
-        for name, value in LINKS.items():
-            occ('config:app:set', 'core', name, f'--value={value}')
+        for (app, name), value in SHARING.items():
+            occ('config:app:set', app, name, f'--value={value}')
         _install(FOLDERS_APP)
         occ('app:enable', FOLDERS_APP)
         for app, label in APPS:

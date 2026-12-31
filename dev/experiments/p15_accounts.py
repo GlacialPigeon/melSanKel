@@ -197,7 +197,10 @@ said = {'new': files('bor.example', 'Company/plan.txt', 'PUT', b'1')[0], 'folder
         'rename': move('bor.example', 'Company/plan.txt', 'Company/plan2.txt'), 'rename back': move('bor.example', 'Company/plan2.txt', 'Company/plan.txt'),
         'rename a folder': move('bor.example', 'Company/Trips', 'Company/Travel'), 'into a folder': move('bor.example', 'Company/plan.txt', 'Company/Travel/plan.txt'),
         'out of it': move('bor.example', 'Company/Travel', 'Travel'), 'delete': files('bor.example', 'Company/plan.txt', 'DELETE')[0], 'delete a folder': files('bor.example', 'Company/Travel', 'DELETE')[0]}
-print('INFO  the folder Company:', said, files('ana.example', 'Company', 'PROPFIND')[1].decode().count('<d:response>'), flush=True)
+print('INFO  the folder Company:', said, flush=True)
+assert said == {'new': 201, 'folder': 201, 'change': 204, 'rename': 201, 'rename back': 201, 'rename a folder': 201, 'into a folder': 403, 'out of it': 403, 'delete': 403, 'delete a folder': 403}
+assert files('ana.example', 'Company/plan.txt', 'DELETE')[0] == 204 and move('ana.example', 'Company/Travel', 'Company/Trips') == 201
+print('OK    Nextcloud: everybody works in Company, only an owner deletes there', flush=True)
 
 # A project: somebody shares a folder, also with people of other groups, and leaves later.
 nextcloud = plugins.get('services', 'nextcloud')
@@ -210,21 +213,44 @@ people.save(STACKS, listed)
 nextcloud.people_changed(STACKS)
 for folder in ('Project X', f'{GROUP}/Project Y'):
     assert files('eva', folder, 'MKCOL')[0] == 201 and files('eva', folder + '/work.txt', 'PUT', b'work')[0] == 201
-    print('INFO  shared:', folder, share('eva', '/' + folder, shareType=0, shareWith='dan.example', permissions=15)[0], flush=True)
+    assert share('eva', '/' + folder, shareType=0, shareWith='dan.example', permissions=31)[0] == 200
 
 
 def projects():
     return {name: files('dan.example', name + '/work.txt')[0] for name in ('Project X', 'Project Y', GROUP)}
 
 
-print('INFO  Dan sees:', projects())
-print('INFO  a link without a password:', share('eva', '/Project X', shareType=3)[1]['meta'])
-status, answer = share('eva', '/Project X', shareType=3, password=accounts.new_password())
-print('INFO  a link:', status, answer['meta'], (answer['data'] or {}).get('expiration'), datetime.date.today(), flush=True)
-nextcloud.Accounts().close('eva')
-print('INFO  Eva has no access, Dan sees:', projects())
+def link(token, password):
+    address = json.loads(sh('docker', 'inspect', 'mlsk-nextcloud'))[0]['NetworkSettings']['Networks']['mlsk_lab']['IPAddress']
+    call_ = urllib.request.Request(f'http://{address}/public.php/dav/files/{token}/work.txt', headers={'Host': 'nextcloud.' + catalogue.DOMAIN, 'X-Forwarded-Proto': 'https',
+                                   'X-Requested-With': 'XMLHttpRequest', 'Authorization': 'Basic ' + base64.b64encode(f'anonymous:{password}'.encode()).decode()})
+    try:
+        with urllib.request.urlopen(call_, timeout=60) as answer:
+            return answer.status
+    except urllib.error.HTTPError as error:
+        return error.code
+
+
+SEEN = {'Project X': 200, 'Project Y': 200, GROUP: 404}
+assert projects() == SEEN, projects()
+print('OK    Nextcloud: a project is shared with somebody of another group, who sees nothing else of the group', flush=True)
+assert share('eva', '/Project X', shareType=3)[1]['meta']['status'] == 'failure', 'a link needs a password'
+secret, links = accounts.new_password(), []
+for user, folder in (('eva', 'Project X'), ('eva', f'{GROUP}/Project Y'), ('dan.example', 'Project X')):
+    status, answer = share(user, '/' + folder, shareType=3, password=secret)
+    print('INFO  a link of', user, status, answer['meta'], flush=True)
+    links.append(answer['data'])
+end = datetime.date.fromisoformat(links[0]['expiration'][:10]) - datetime.date.today()
+assert 29 <= end.days <= 31, links[0]['expiration']
+assert [link(item['token'], secret) for item in links] == [200, 200, 200] and link(links[0]['token'], 'wrong') in (401, 403)
+print('OK    Nextcloud: a link for somebody outside needs a password and ends by itself', flush=True)
+said = nextcloud.Accounts().close('eva')
+print('INFO  Eva leaves:', said, [link(item['token'], secret) for item in links], flush=True)
+assert said == ["{name}'s 2 links for people outside are deleted. Whoever still needs one makes a new one."] and nextcloud.Accounts().close('eva') == []
+assert projects() == SEEN and [link(item['token'], secret) == 200 for item in links] == [False, False, True], (projects(), 'the others go on, and so does the link that somebody else made')
 nextcloud.Accounts().delete('eva', 'ana.example')
-print('INFO  Eva is deleted, Dan sees:', projects(), flush=True)
+assert projects() == SEEN and [link(item['token'], secret) == 200 for item in links] == [False, False, True], projects()
+print('OK    Nextcloud: a project stays with the others when the person who made it leaves, the own links for outside do not', flush=True)
 
 os.chdir('/tmp')
 
