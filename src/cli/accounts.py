@@ -1,6 +1,6 @@
 """mlsk people apply, confirm, remove and delete: the accounts of the people on the list (src/accounts.py, src/vault_people.py)."""
 import os, subprocess
-from terminal_format import blank_line, columns, status as _status, web_address
+from terminal_format import blank_line, columns, display_width, status as _status, web_address
 from terminal_format import output as print
 import accounts
 import history
@@ -302,38 +302,76 @@ def delete(name=None):
     if mail_relay.through_cloudflare(base.ROOT):
         blank_line();print(f"  Cloudflare still has the address of {_first(person['name'])}. Delete it there:");print('  Email Routing > Destination addresses')
 
-def _confirm(vault,accepted):
-    """`accepted`: [(person, membership)]. One question for all of them."""
-    print('  These people accepted the invitation:');blank_line()
-    labels=[*(person['name'] for person,_ in accepted),*(['All of them'] if len(accepted)>1 else []),'Not now']
-    for number,label in enumerate(labels,1):print(f'  [{number}] {label}')
+def _numbered(listed,*others):
+    """People to choose from, one on a line. Returns the numbers that belong to them and those of the other choices."""
+    width=max(display_width(person['name']) for person in listed)
+    rows=[person['name']+' '*(width-display_width(person['name'])+2)+person['email'] for person in listed]+list(others)
+    for number,row in enumerate(rows,1):print(f'  [{number}] {row}')
     blank_line()
-    print('  Who gets the shared passwords?'+(' You can enter more numbers, for example 1 2.' if len(accepted)>1 else ''));blank_line()
-    numbers=[str(number) for number in range(1,len(labels)+1)]
-    picked=interaction.choices(numbers,alone=tuple(numbers[len(accepted):]))
+    numbers=[str(number) for number in range(1,len(rows)+1)]
+    return numbers[:len(listed)],numbers[len(listed):]
+
+def _chosen(listed,question):
+    """Some of these people, all or nobody."""
+    more=len(listed)>1
+    mine,others=_numbered(listed,*(['All of them'] if more else []),'Not now')
+    print('  '+question+(' You can enter more numbers, for example 1 2.' if more else ''));blank_line()
+    picked=interaction.choices([*mine,*others],alone=tuple(others))
     blank_line()
-    if numbers[-1] in picked:return
-    chosen=accepted if len(accepted)>1 and numbers[-2] in picked else [accepted[int(number)-1] for number in picked]
-    with base.no_line('Confirming'):
-        for person,member in chosen:vault.confirm(member);_note('account.confirmed',person)
-    _status('',f"{', '.join(person['name'] for person,_ in chosen)}: the shared passwords are open to them" if len(chosen)>1 else f"{chosen[0][0]['name']} has the shared passwords",'success')
-    blank_line()
+    if others[-1] in picked:return []
+    return listed if more and others[0] in picked else [listed[int(number)-1] for number in picked]
+
+def _people(n):return '1 person' if n==1 else f'{n} people'
+
+def _ask(accepted,silent):
+    """What to do about the invitations: (who is confirmed, who gets another one)."""
+    confirmed,again=[],[]
+    if accepted:
+        print(f'  Accepted, {_people(len(accepted))}. Confirm them, so they get the shared passwords:');blank_line()
+        confirmed=_chosen(accepted,'Who gets the shared passwords?')
+    if silent:
+        print(f'  Not accepted yet, {_people(len(silent))}:');blank_line()
+        columns([(person['name'],person['email']) for person in silent])
+        blank_line();print('  An invitation is valid for five days.')
+        if len(silent)==1:again=silent if _choose('Send it again','Not now')==1 else []
+        else:
+            answer=_choose('Send the invitations again','Choose who gets it again','Not now')
+            again=silent if answer==1 else _chosen(silent,'Who gets the invitation again?') if answer==2 else []
+    return confirmed,again
+
+def _by_status(data,status):
+    """(accepted, not accepted yet), by name. `status`: what Vaultwarden says about a person."""
+    listed=sorted(data['people'],key=lambda person:person['name'].casefold())
+    return tuple([person for person in listed if status(person)==wanted] for wanted in (vault_people.ACCEPTED,vault_people.INVITED))
 
 def confirm():
+    """The database says without a password who accepted, so the master password is asked only when there is something to do."""
     data,state=people.load(base.ROOT),accounts.load(base.ROOT);_modules()
+    def member_of(person):return state.get(person['id'],{}).get('services',{}).get(VAULT,{}).get('member')
+    def member(vault,person):return vault.member(*accounts.membership(state.get(person['id'],{})),person['email'])
+    def asked(accepted,silent):
+        if not accepted and not silent:_status('','Everybody is confirmed','success')
+        return _ask(accepted,silent)
+    def carry_out(vault,confirmed,again):
+        if confirmed:
+            with base.no_line('Confirming'):
+                for person in confirmed:vault.confirm(member(vault,person));_note('account.confirmed',person)
+            _status('',f"{', '.join(person['name'] for person in confirmed)}: the shared passwords are open to them" if len(confirmed)>1 else f"{confirmed[0]['name']} has the shared passwords",'success')
+        if again:
+            with base.no_line('Sending'):
+                for person in again:vault.invite_again(member(vault,person));_note('account.invited',person)
+            _status('','The invitations are sent again' if len(again)>1 else 'The invitation is sent again','success')
+    known=plugins.get('services',VAULT).invitations(base.ROOT)
+    if known is not None and all(member_of(person) in known for person in data['people'] if state.get(person['id'],{}).get('services',{}).get(VAULT)):
+        confirmed,again=asked(*_by_status(data,lambda person:known.get(member_of(person))))
+        if not confirmed and not again:return
+        with _opened() as (env,server):
+            vault=vault_people.Vault(env,server);_organization(vault);carry_out(vault,confirmed,again)
+        return
     with _opened() as (env,server):
         vault=vault_people.Vault(env,server);_organization(vault)
-        with base.no_line('Looking at the invitations'):found=[(person,vault.member(*accounts.membership(state.get(person['id'],{})),person['email'])) for person in data['people']]
-        waiting=[item for item in found if item[1]]
-        accepted=[item for item in waiting if item[1]['status']==vault_people.ACCEPTED];silent=[item for item in waiting if item[1]['status']==vault_people.INVITED]
-        if accepted:_confirm(vault,accepted)
-        if silent:
-            print(f"  Not accepted yet: {', '.join(person['name'] for person,_ in silent)}. An invitation is valid for five days.")
-            if _choose('Send all of them again' if len(silent)>1 else 'Send it again','Not now')==1:
-                with base.no_line('Sending'):
-                    for person,member in silent:vault.invite_again(member);_note('account.invited',person)
-                _status('','The invitations are sent again' if len(silent)>1 else 'The invitation is sent again','success')
-        if not accepted and not silent:_status('','Everybody is confirmed','success')
+        with base.no_line('Looking at the invitations'):found={person['id']:(member(vault,person) or {}).get('status') for person in data['people']}
+        carry_out(vault,*asked(*_by_status(data,lambda person:found[person['id']])))
 
 ACTIONS={'apply':lambda name:apply(),'confirm':lambda name:confirm(),'remove':remove,'delete':delete}
 

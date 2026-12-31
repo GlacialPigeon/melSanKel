@@ -105,6 +105,7 @@ class Reading:
     headline: str | None = None            # a title of its own (the notice of a finished WUD update)
     figure: str | None = None              # the measured value in a few words, for `mlsk watch`
     lines: tuple = ()                      # the answer for `mlsk watch --all`, one value per line; empty: the figure or the detail
+    who: tuple = ()                        # whom it is about: somebody new is said, also while the state stays
     advice: str = ''                       # what to do about a warning, on a line of its own below what is wrong
 
     @property
@@ -1022,7 +1023,11 @@ def step(reading, old, now):
     new = reading.state
     entry = {'state': new, 'detail': reading.text, 'since': old.get('since', now) if old and previous == new else now,
              'reminded': old.get('reminded', now) if old and previous == new else now}
+    if reading.who:
+        entry['who'] = list(reading.who)
     message = None
+    if new == previous and new != 'ok' and set(reading.who) - set(old.get('who', reading.who)):
+        message = (reading.title(new), reading.text, LEVEL[new])
     if new != previous:
         if new == 'ok':
             if previous != 'info' and reading.title('recovery'):

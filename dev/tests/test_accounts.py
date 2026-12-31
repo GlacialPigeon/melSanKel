@@ -265,7 +265,7 @@ class Leaving(Case):
         self.vault.people['bor@example.com']['status'] = 1
         self.vault.people['ana@example.com']['status'] = 2
         text = self.run_it('confirm', '1')
-        self.assertIn('  These people accepted the invitation:\n\n  [1] Bor Žagar\n  [2] Not now\n\n  Who gets the shared passwords?\n', text)
+        self.assertIn('  Accepted, 1 person. Confirm them, so they get the shared passwords:\n\n  [1] Bor Žagar  bor@example.com\n  [2] Not now\n\n  Who gets the shared passwords?\n', text)
         self.assertIn('  ✓ Bor Žagar has the shared passwords\n', text)
         self.assertEqual(self.vault.people['bor@example.com']['status'], 2)
         self.vault.people['bor@example.com']['status'] = 0
@@ -277,13 +277,13 @@ class Leaving(Case):
             for address in ('ana@example.com', 'bor@example.com'):
                 self.vault.people[address]['status'] = 1
             text = self.run_it('confirm', typed)
-            self.assertIn('  [1] Ana Example\n  [2] Bor Žagar\n  [3] All of them\n  [4] Not now\n\n  Who gets the shared passwords? You can enter more numbers, for example 1 2.\n', text)
+            self.assertIn('  [1] Ana Example  ana@example.com\n  [2] Bor Žagar    bor@example.com\n  [3] All of them\n  [4] Not now\n\n  Who gets the shared passwords? You can enter more numbers, for example 1 2.\n', text)
             self.assertEqual(tuple(self.vault.people[address]['status'] for address in ('ana@example.com', 'bor@example.com')), statuses, typed)
             self.assertEqual('Ana Example, Bor Žagar: the shared passwords are open to them' in text, statuses == (2, 2))
         for address in ('ana@example.com', 'bor@example.com'):
             self.vault.people[address]['status'] = 0
         text = self.run_it('confirm', '1')
-        self.assertIn('  Not accepted yet: Ana Example, Bor Žagar. An invitation is valid for five\n  days.\n\n  [1] Send all of them again\n  [2] Not now\n', text)
+        self.assertIn('  Not accepted yet, 2 people:\n\n  Ana Example  ana@example.com\n  Bor Žagar    bor@example.com\n\n  An invitation is valid for five days.\n\n  [1] Send the invitations again\n  [2] Choose who gets it again\n  [3] Not now\n', text)
         self.assertEqual([entry for entry in self.vault.log if entry[0] == 'again'], [('again', 'ana@example.com'), ('again', 'bor@example.com')])
 
     def test_remove_and_give_away(self):
@@ -441,6 +441,49 @@ class Leaving(Case):
         with patch('builtins.input', lambda _='': next(typed, None) or (_ for _ in ()).throw(EOFError)), contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):
             people_command.show()
         self.assertIn('Bor Žagar has no access any more', screen.getvalue())
+
+    def test_the_password_is_asked_only_when_there_is_something_to_do(self):
+        data, signed_in = self.root / 'vaultwarden/data', []
+        data.mkdir(parents=True)
+
+        @contextlib.contextmanager
+        def opened(*_reason):
+            signed_in.append(1)
+            yield {}, 'https://vault.example.com'
+
+        def go(statuses, *typed):
+            signed_in.clear()
+            (data / 'db.sqlite3').unlink(missing_ok=True)
+            with contextlib.closing(sqlite3.connect(data / 'db.sqlite3')) as database:
+                database.execute('create table users_organizations(uuid, status)')
+                database.executemany('insert into users_organizations values(?, ?)', statuses.items())
+                database.commit()
+            for address, status in zip(('ana@example.com', 'bor@example.com'), statuses.values()):
+                self.vault.people[address]['status'] = status
+            with patch.object(vault_sync, 'opened', opened):
+                return self.run_it('confirm', *typed), len(signed_in)
+        text, asked = go({'m-p-1': 2, 'm-p-2': 2})
+        self.assertEqual((text.strip(), asked), ('✓ Everybody is confirmed', 0))
+        self.assertEqual(go({'m-p-1': 0, 'm-p-2': 0}, '3')[1], 0, 'nobody accepted and nothing is sent')
+        self.vault.log.clear()
+        self.assertEqual(go({'m-p-1': 0, 'm-p-2': 0}, '2', '2')[1], 1)
+        self.assertEqual(self.vault.log[-1], ('again', 'bor@example.com'), 'only the chosen one')
+        text, asked = go({'m-p-1': 1, 'm-p-2': 0}, '1', '2')
+        self.assertEqual((asked, self.vault.people['ana@example.com']['status']), (1, 2))
+        self.assertIn('Not accepted yet, 1 person:', text)
+        self.assertEqual(go({'another': 1, 'm-p-2': 0}, '2', '2')[1], 1, 'somebody is not found there, so Vaultwarden itself is asked')
+
+    def test_somebody_new_who_waits_is_said(self):
+        def reading(*who):
+            return watch.Reading('people', 'people', 'People', 'warning' if who else 'ok', ', '.join(who), who=who)
+        entry, message = watch.step(reading('Ana'), None, 0)
+        self.assertTrue(message)
+        entry, message = watch.step(reading('Ana'), entry, 1)
+        self.assertIsNone(message)
+        entry, message = watch.step(reading('Ana', 'Bor'), entry, 2)
+        self.assertEqual(message[1], 'Ana, Bor')
+        entry, message = watch.step(reading('Bor'), entry, 3)
+        self.assertIsNone(message, 'one of them is confirmed')
 
     def test_the_watch_says_who_waits(self):
         data = self.root / 'vaultwarden/data'

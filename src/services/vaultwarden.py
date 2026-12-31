@@ -20,22 +20,30 @@ TRASH_DAYS='30'  # what lies in the trash longer is deleted for good, the same a
 COPY_DATABASE="/vaultwarden backup && { find /data -maxdepth 1 -name 'db_*.sqlite3' -mtime +30 -delete || true; }"
 
 
+def invitations(root):
+    """{membership: status} of the organization, as the database says it without a password: 0 invited, 1 accepted, 2 confirmed. None when it cannot be read."""
+    import sqlite3
+    try:
+        with contextlib.closing(sqlite3.connect(f'file:{root / ID}/data/db.sqlite3?mode=ro', uri=True, timeout=5)) as database:
+            return dict(database.execute('SELECT uuid, status FROM users_organizations').fetchall())
+    except sqlite3.Error:
+        return None
+
+
 def watch(root, now, Reading):
     """Somebody accepted the invitation and waits for the shared passwords. The database says that without a password."""
     import json
-    import sqlite3
     if not (root / '_lab/accounts.json').exists():
         return []
     mine = {(entry.get('services', {}).get(ID) or {}).get('member'): entry['name'] for entry in json.loads((root / '_lab/accounts.json').read_text()).values() if not entry.get('closed')}
-    try:
-        with contextlib.closing(sqlite3.connect(f'file:{root / ID}/data/db.sqlite3?mode=ro', uri=True, timeout=5)) as database:
-            rows = database.execute('SELECT uuid FROM users_organizations WHERE status = 1').fetchall()
-    except sqlite3.Error:
+    known = invitations(root)
+    if known is None:
         return [Reading('people', 'people', 'People', 'skipped', 'the invitations cannot be read')]
-    names = sorted(mine[member] for member, in rows if member in mine)
+    names = sorted(mine[member] for member, status in known.items() if status == 1 and member in mine)
     if not names:
         return [Reading('people', 'people', 'People', 'ok', 'nobody waits for a confirmation')]
-    return [Reading('people', 'people', 'People', 'warning', f"{', '.join(names)} accepted the invitation and {'waits' if len(names) == 1 else 'wait'} for the shared passwords.", advice='Confirm: mlsk people confirm')]
+    said = ', '.join(names) if len(names) < 7 else f"{', '.join(names[:5])} and {len(names) - 5} more"
+    return [Reading('people', 'people', 'People', 'warning', f"{said} accepted the invitation and {'waits' if len(names) == 1 else 'wait'} for the shared passwords.", advice='Confirm: mlsk people confirm', who=tuple(names))]
 
 
 def build(shared):
