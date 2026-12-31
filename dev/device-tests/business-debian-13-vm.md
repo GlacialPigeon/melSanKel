@@ -252,7 +252,8 @@ Koda `b11b695`, Debian 13 VM, od Checkpoint `pred namestitvijo`, domena samo za 
 | 90 | `mlsk access`: `Open services` se na koncu izpiše še enkrat, pred izbiro storitev in pred zadnjo vrstico manjka prazna vrstica | najdeno 31. 12. 2026 (izpis lastnika); potrjeno, v kodi, na napravi še ni preizkušeno |
 | 91 | `mlsk access`, Tailscale: `Pause installation`, čeprav namestitve ni | najdeno 31. 12. 2026 (izpis lastnika); zdaj `Stop`; potrjeno, v kodi, na napravi še ni preizkušeno |
 | 92 | `mlsk handover`, `When the server breaks`: korak 2 pravi samo `Run: bash install.sh restore`, ne pove pa, od kod program na novi napravi | najdeno 31. 12. 2026 (izpis lastnika); `RESTORE.txt` to ima; zdaj pove tudi `git clone`; besedilo potrjeno 31. 12. 2026, v kodi, na napravi še ni preizkušeno |
-| 93 | `uninstall`: kopije računalnikov na odklopljenem disku ostanejo, v končnem seznamu `Stays` pa jih ni; omenjene so samo na začetku | najdeno 31. 12. 2026 (izpis lastnika); predlagano besedilo, še ni potrjeno |
+| 93 | `uninstall`: kopije računalnikov na odklopljenem disku ostanejo, v končnem seznamu `Stays` pa jih ni; omenjene so samo na začetku | najdeno 31. 12. 2026 (izpis lastnika); predlagano besedilo poslano lastniku 31. 12. 2026 |
+| 94 | Obnova na novi napravi se ustavi, če naprava nima naslova iz kopije: zahteva rezervacijo v usmerjevalniku in ponovni zagon, čeprav zna melSanKel naslov nastaviti sam (kot ob namestitvi). Zadene skoraj vsako obnovo na novi napravi in tudi obnovo po `uninstall` | najdeno 31. 12. 2026 (izpis lastnika); predlog: vprašanje `Set it on this server` ali `Reserve it in the router`, naslov se zamenja pred delom 1; še ni potrjeno |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
