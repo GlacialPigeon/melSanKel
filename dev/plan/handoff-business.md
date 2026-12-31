@@ -59,16 +59,14 @@ Predlagana razdelitev (lastnik je še ni potrdil). 1. krog na Debian VM (DuckDNS
 | Pravi Debian | lastna v Cloudflare | Cloudflare | najbližje strežniku pri stranki |
 | Pravi Ubuntu | lastna v Cloudflare | Tailscale | kombinacija, ki je drugje ni |
 
-## Kje sva zdaj (30. 12. 2026)
+## Kje sva zdaj (31. 12. 2026)
 
-- Na vrsti je Debian 13 VM, 2. krog: lastna domena in Cloudflare, najnovejše različice (`Latest versions`). 1. krog odpade (B34).
-- Namestitev na Debian VM je končana (koda `2c7bac5`, na VM `6474201`), vključno s prvo kopijo. D1 do D4, E1 do E7, F1, F3 in H1 do H4 so opravljeni (pri E3 manjka potrditev aplikacije Bitwarden, deljenje znotraj skupine se preveri še po obnovi). G1 do G4 (obnova) so opravljeni. H5, H6 in I1 do I3 so opravljeni (pri I1 manjka iskanje po besedilu). J1 do J7 so opravljeni, strežnik je odstranjen. Vse najdbe iz namestitve so v kodi, tudi navodila za začetnike v Cloudflare (13); odprta ostane samo 60 (besedila obvestil). P16 na AMD64 je 31. 12. 2026 uspel na `ca6cb1f`. Nova namestitev na VM je 31. 12. 2026 uspela (`b11b695`, zdaj posodobljena na `741786f`), seznam petih oseb in pošta prek Cloudflare delata. Naslednje: `mlsk people apply`, Vaultwarden, Nextcloud, Paperless, `mlsk access`, UrBackup, obnova, odstranitev. P14 je 30. 12. 2026 enkrat padel na AMD64, 31. 12. 2026 je uspel na obeh procesorjih, vzrok padca ni znan. Homepage ostane brez prijave (64). 6, 8, 19 in 31 (domena, ki je že v rabi, B41, `src/shared_domain.py`) so v kodi; 31 s pravim Cloudflare še ni preizkušena. Brez kode ostane samo 13 (navodila za začetnike v Cloudflare). Mailpit ima odslej `mailpit.DOMENA`. Potrjeni popravki do 38 so v kodi `8f8f7a8`, 40 do 48 in 50 v `8a10d90`; na VM ostane `6474201` do J7, zato tam brez `git pull`, nato nova namestitev z vsemi popravki. Čakajo še 6 do 9, 13, 15, 18, 19, 21, 25, 31 in 52. V kodi, a na napravi še ne preizkušeno: 39 do 51 in 53 do 58. Obvestila (Telegram, ntfy) lastnik uredi, ko vse drugo dela. **Med namestitvijo in obnovo na VM ne delaj `git pull` in ne spreminjaj kode.** Kar najdeva, zapiši v datoteko naprave, popravki so po obnovi.
+- Krog na Debian 13 VM je končan: namestitev z vsemi popravki, osebe, pošta, računalnik v UrBackup, kopija, odstranitev in obnova z naslovom iz kopije (koda `7962f35`, najdbe do 95 v `dev/device-tests/business-debian-13-vm.md`).
+- Naslednje, predlagan vrstni red: B42 do B44 (vloge `it`, `owner`, `guest`), uvoz oseb iz CSV, B45 (varna prijava SSH), nato nova namestitev z drugo domeno, ki je že v uporabi (`[2] Yes`). Prej se v drugo domeno doda nekaj zapisov za spletno stran in pošto, da se vidi, da jih melSanKel pusti pri miru.
+- Pri novi namestitvi posebej preveri: 69, 81, 84, 88, 89 do 91 in vse, kjer piše `na napravi še ni preizkušeno`.
+- CI: P16 na `7962f35` je na AMD64 uspel do odstranitve; obnova na nov strežnik se je ustavila zaradi omejitve prenosov Docker Hub. Ponovi z `only=p16_everything`. Na `d03116e` je uspel v celoti.
 - VM je na WiFi gostitelja, zato rezervacija v usmerjevalniku zanj ne deluje (datoteka naprave, 8 in 10). Naslov je nastavljen na strežniku.
-- Zapise v Cloudflare je naredila namestitev.
-- Mape: `/mnt/backup` za kopije računalnikov (UrBackup), `/mnt/server-backup` za kopije strežnika, poleg nje še Samba. Neobvezne storitve: Nextcloud, Paperless in UrBackup. Pri Paperless izberi samo slovenščino, ker več jezikov izgubi šumnike.
 - Raspberry Pi in VM lahko tečeta hkrati, ker imata različni domeni in različna bota.
-- Na VM prvič preveri popravke 1 do 4 in 9 do 11 (datoteka Raspberry Pi), ker se vidijo samo ob novi namestitvi.
-- Stanje CI za `9d15ec2`: polni pregled uspešen. P16 je nazadnje uspel na `f0e32e4` (AMD64 in ARM64), pred popravki 17 do 21.
 - P7 na GitHubu pada, ker Cloudflare za začasni naslov `trycloudflare.com` ne naredi zapisa DNS. Predor in storitev delata, vzrok ni v najini kodi. Pravi predor uporablja domeno lastnika in ga preveri vrstica D3.
 - Odprto, ni potrjeno za namestitev: v P7 je Nginx Proxy Manager zasebni ključ naloženega potrdila izpisal v svoj dnevnik. Preveri pri načinu brez domene (Ubuntu VM), kjer melSanKel potrdilo naloži sam. `bash install.sh report` tega dnevnika ne vključi.
 
