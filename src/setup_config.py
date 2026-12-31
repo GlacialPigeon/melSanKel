@@ -946,6 +946,7 @@ def _domain_is_ready(provider) -> None:
     """Somebody who never used this provider gets the way to the domain first (finding 13). Nothing is stored: after a pause it is asked again."""
     if not hasattr(provider, "domain_steps") or answers.lookup("domain") is not None:
         return
+    blank_line()
     if _menu(["Yes", "Not yet, show me how"], provider.DOMAIN_READY) == "1":
         blank_line()
         return
