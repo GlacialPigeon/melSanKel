@@ -9,6 +9,7 @@ import history
 import interaction
 import mail_relay
 import people
+import plugins
 import cli.registry as registry
 import cli.base as base
 
@@ -138,15 +139,35 @@ def _provider(known):
     known['sender']=interaction.ask('Sender address, your provider must allow it',default=known['sender'],check=people.email_problem)
     return password
 
+def _domain_provider(known):
+    """The provider of the domain sends the mail too, so only its token is asked. Returns the token."""
+    provider=plugins.get('providers',catalogue.PROVIDER)
+    if known.get('server')!=provider.MAIL['server']:known['sender']='noreply@'+catalogue.DOMAIN
+    known.update(provider.MAIL)
+    for line in provider.mail_steps():
+        if line.startswith('https://'):web_address(line)
+        else:print(line)
+    blank_line()
+    token=''.join(interaction.ask(provider.TOKEN_LABEL,secret=True).split())
+    known['sender']=interaction.ask('Sender address',default=known['sender'],check=lambda v:people.email_problem(v) or (None if v.casefold().endswith('@'+catalogue.DOMAIN) else f'enter an address that ends in @{catalogue.DOMAIN}.'))
+    return token
+
+def _where():
+    """The question about the mailbox. Returns the function that asks for the rest."""
+    provider=plugins.get('providers',catalogue.PROVIDER)
+    choices=[(provider.LABEL,provider.MAIL_TEXT,_domain_provider)] if hasattr(provider,'MAIL') else []
+    choices+=[('Gmail','Mail comes from your Gmail address.',_gmail),('Another provider' if choices else 'Another provider, also with your own domain','',_provider)]
+    return choices[_choose(*(label+('\n      '+text if text else '') for label,text,_ in choices))-1][2]
+
 def turn_on():
     listed=_people()
     known={'port':'587','sender':catalogue.EMAIL,**mail_relay.saved(base.ROOT)}
     _heading('MAIL')
     print('  Mail goes only to the people on your list. Everything else stays in Mailpit.')
-    print('  The server sends it through a mailbox that you already have.')
+    print('  A mail provider sends it for this server.')
     blank_line()
-    print('  Where is this mailbox?')
-    ask=_gmail if _choose('Gmail','Another provider, also with your own domain')==1 else _provider
+    print('  Which one do you want to use?')
+    ask=_where()
     while True:
         password=ask(known)
         chosen,refused,kind=_recipients(listed),{},''

@@ -53,6 +53,9 @@ INTERFACES: dict[str, dict] = {
             "domain_steps": callable,  # () -> list of text lines: how to get the domain; needs the next two
             "DOMAIN_READY": str,       # the question before it, "Yes" goes on without the steps
             "DOMAIN_DONE": str,        # the choice below the steps
+            "MAIL": dict,              # server, port and username when it also sends mail for the domain (`mlsk mail on`); needs the next two
+            "MAIL_TEXT": str,          # one line below the choice
+            "mail_steps": callable,    # () -> list of text lines, an address alone on its line is a link: how to get the token for it
             "HOME": str,               # page for the link on the Homepage, default is SITE
             "token_steps": callable,   # () -> list of text lines below SITE: how to make the token
             "token_problem": callable,  # (token, domain) -> why it cannot be used, asked before the certificate, or ''

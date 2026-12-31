@@ -201,6 +201,9 @@ class TheFile(unittest.TestCase):
             with self.assertRaises(people.Problems) as raised:
                 people.parse(text)
             self.assertEqual(list(raised.exception.found), [wanted])
+        with self.assertRaises(people.Problems) as raised:  # the same person twice, with the id
+            people.parse(first.replace('- name', '- id: p-1\n  name') + '- id: p-1\n  name: Ana\n  email: ana@example.com\n')
+        self.assertEqual(list(raised.exception.found), ['ana@example.com is on the list already'])
         self.assertEqual(people.parse(''), people.empty())
         self.assertEqual(people.parse(people.HEADER), people.empty())
 

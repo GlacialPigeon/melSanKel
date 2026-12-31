@@ -71,6 +71,25 @@ def domain_error() -> str:
     return f"Use a domain of your own that is in Cloudflare, for example {DOMAIN_EXAMPLE}."
 
 
+MAIL = {"server": "smtp.mx.cloudflare.net", "port": "465", "username": "api_token"}
+MAIL_TEXT = "Mail comes from your own domain. On the free plan everybody confirms their address once."
+
+
+def mail_steps() -> list[str]:
+    return ["  1. Open Email Sending. If your domain is not in the list yet, choose Onboard Domain and select it.",
+            f"{HOME}/?to=/:account/email-service/sending",
+            "  2. On the free plan, add everybody on your list in Email Routing, Destination addresses.",
+            "     Each of them gets an email from Cloudflare and has to confirm it.",
+            "  3. Create a token that can only send mail:",
+            SITE,
+            "     Choose Create token, then Start from scratch, then Start with an Account policy",
+            '  4. Enter a name for the token, for example your domain name and "mail"',
+            '  5. Choose your account. Search for "Email Sending" and select Edit. Close it with the X above the field.',
+            '  6. Make sure that the token does not expire: "No expiration" is selected.',
+            "  7. Choose Continue to summary, then Create Token",
+            "  8. Copy the token now, it is shown only once."]
+
+
 def token_help() -> str:
     """Where the token is; the address of the site follows on the next line."""
     return "Create a token for this domain in Cloudflare:"

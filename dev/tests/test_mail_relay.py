@@ -141,8 +141,8 @@ class Command(unittest.TestCase):
     def test_on_and_off(self):
         people.save(self.root, LISTED)
         text = self.go('on', [*self.ON, '1', '1'], ['SECRET$1'])
-        self.assertIn('MAIL\n────\n\n  Mail goes only to the people on your list. Everything else stays in Mailpit.\n  The server sends it through a mailbox that you already have.\n\n  Where is this mailbox?\n\n'
-                      '  [1] Gmail\n  [2] Another provider, also with your own domain\n\n', text)
+        self.assertIn('MAIL\n────\n\n  Mail goes only to the people on your list. Everything else stays in Mailpit.\n  A mail provider sends it for this server.\n\n  Which one do you want to use?\n\n'
+                      '  [1] Gmail\n      Mail comes from your Gmail address.\n  [2] Another provider, also with your own domain\n\n', text)
         self.assertIn('  Look in the help of your provider for "SMTP" or "outgoing mail".\n', text)
         self.assertIn('  Who gets the test message?\n\n  [1] Ana Example, ana@example.com\n  [2] Bor Example, Bor+x@example.com\n  [3] Everybody\n', text)
         self.assertIn('  ✓ The test message was sent to ana@example.com\n\n  Did it arrive? Look in the spam folder too.\n\n  [1] Yes, turn it on\n  [2] No, change the settings\n  [3] Not now\n', text)
@@ -169,6 +169,20 @@ class Command(unittest.TestCase):
         env = self.env('mailpit')
         self.assertEqual([env['MP_SMTP_RELAY_' + name] for name in ('HOST', 'PORT', 'USERNAME', 'PASSWORD')], ['smtp.gmail.com', '587', 'me@gmail.com', 'abcdefghijklmnop'])
         self.assertEqual(env['MAIL_SENDER'], 'me@gmail.com')
+
+    def test_the_provider_of_the_domain_needs_only_a_token(self):
+        people.save(self.root, LISTED)
+        with patch.object(catalogue, 'PROVIDER', 'cloudflare'):
+            text = self.go('on', ['1', 'me@gmail.com', '', '1', '1'], [' SECRET '])
+            self.assertIn('  [1] Cloudflare\n      Mail comes from your own domain.', text)
+            self.assertIn('  [2] Gmail\n      Mail comes from your Gmail address.\n  [3] Another provider\n', text)
+            self.assertIn('\n\n    https://dash.cloudflare.com/?to=/:account/email-service/sending\n\n  2. On the free plan', text)
+            self.assertIn('✗', text, 'the sender has to be in the domain')
+            self.assertNotIn('Server for outgoing mail', text)
+        env = self.env('mailpit')
+        self.assertEqual([env['MP_SMTP_RELAY_' + name] for name in ('HOST', 'PORT', 'USERNAME', 'PASSWORD')], ['smtp.mx.cloudflare.net', '465', 'api_token', 'SECRET'])
+        self.assertEqual(env['MAIL_SENDER'], 'noreply@' + catalogue.DOMAIN)
+        self.assertTrue(mail_relay.through_cloudflare(self.root))
 
     def test_everybody_and_who_has_not_confirmed_the_address(self):
         people.save(self.root, LISTED)

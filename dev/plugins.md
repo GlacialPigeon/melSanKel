@@ -254,6 +254,7 @@ Names the file must declare:
 | `redact(text)` | function | The text without the token |
 | `NOTE` | text, optional | One sentence below its name where the person chooses the provider |
 | `domain_steps()`, `DOMAIN_READY`, `DOMAIN_DONE` | function and two texts, optional | How somebody who never used the provider gets the domain; the question before it; the choice below it |
+| `MAIL`, `MAIL_TEXT`, `mail_steps()` | dict, text and function, optional | The provider also sends mail for the domain: `server`, `port` and `username`; the line below the choice in `mlsk mail on`; how to get the token |
 | `HOME` | text, optional | The page for the link on the Homepage, default is `SITE` |
 | `token_steps()` | function, optional | Lines below `SITE`: how to make the token |
 | `token_problem(token, domain)` | function, optional | Why the token cannot be used, asked before the certificate is requested; an empty text when it can or when nobody answers. It only reads |

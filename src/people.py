@@ -110,7 +110,8 @@ def checked(data) -> dict:
             found.append(f'{who}: the name is missing or too long')
         if email_problem(email):
             found.append(f'{who}: the email address is missing or not correct')
-        elif email.casefold() in seen:
+        again = bool(email) and email.casefold() in seen
+        if again:
             found.append(f'{email} is on the list already')
         seen.add(email.casefold())
         roles, chosen = _names(entry.get('roles')), _names(entry.get('groups'))
@@ -124,7 +125,7 @@ def checked(data) -> dict:
             found.append(f'{who}: write roles and groups as [one, two]')
         found += [f'{who}: {key} is not known here' for key in entry if key not in ('id', 'name', 'email', 'roles', 'groups')]
         identifier = entry.get('id') or new_id()
-        if identifier in identifiers:
+        if identifier in identifiers and not again:  # the same person twice is said once
             found.append(f'{who}: this id belongs to somebody else, delete the line')
         identifiers.add(identifier)
         people.append({'id': identifier, 'name': name, 'email': email, 'roles': [role for role in ROLES if role in (roles or ['user'])], 'groups': sorted(set(chosen or []))})
