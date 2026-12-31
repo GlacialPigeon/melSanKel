@@ -154,7 +154,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 
 ## Nova namestitev z vsemi popravki (31. 12. 2026)
 
-Koda `b11b695`, Debian 13 VM, od Checkpoint `pred namestitvijo`, domena samo za strežnik, `Latest versions`, Nextcloud, Paperless in UrBackup. Začetna vprašanja: PASS. Namestitev končana v približno 50 minutah z odmori: vseh 14 storitev teče, obe kopiji sta preverjeni, predor in štiri storitve od zunaj delajo. `selftest --all`: 39 passed, 0 failed.
+Koda `b11b695`, Debian 13 VM, od Checkpoint `pred namestitvijo`, domena samo za strežnik, `Latest versions`, Nextcloud, Paperless in UrBackup. Začetna vprašanja: PASS. Namestitev končana v približno 50 minutah z odmori: vseh 14 storitev teče, obe kopiji sta preverjeni, predor in štiri storitve od zunaj delajo. `selftest --all`: 39 passed, 0 failed. Seznam oseb (koda `9e9b60f`): dve skupini in pet oseb, uporabniško ime prikazano (48): PASS.
 
 ## Najdeno in popravljeno
 
@@ -229,10 +229,11 @@ Koda `b11b695`, Debian 13 VM, od Checkpoint `pred namestitvijo`, domena samo za 
 | 67 | Disk, ki ima datotečni sistem neposredno, brez particij, je v seznamu prikazan kot `no partitions`, kot da je prazen; pred izbrisom vpraša, ne pove pa, da so na njem podatki | najdeno v kodi 31. 12. 2026; predlog: `ext4 without partitions, it may hold data`; še ni potrjeno |
 | 68 | Pred `Is your domain in Cloudflare and shown there as Active?` ni prazne vrstice, vprašanje se drži prejšnjega odgovora | najdeno 31. 12. 2026 (izpis lastnika); v kodi, na napravi še ni preizkušeno |
 | 69 | Korak 2: v seznamu `Downloading services` ni vrstice `Homepage`, storitev pa pozneje teče | najdeno 31. 12. 2026 (izpis lastnika); v CI z isto kodo je vrstica tam; vzrok še ni znan, najprej dnevnik dogodkov; dogodek S21 pove, da je bila slika prenesena (20 s, OK), manjkala je samo vrstica na zaslonu; v kodi vzroka ni videti, preveri ob naslednji namestitvi |
-| 70 | `mlsk people edit`: primer na vrhu ima pred `- name` dva presledka, shranjeni vnosi pa nobenega, zato vnos po primeru ni veljaven; pri tabulatorju sporočilo ne pove vzroka | najdeno 31. 12. 2026 ob pripravi seznama; shranjeni vnosi imajo zamik kot primer, sporočilo `Line 16 starts with a tab. Use spaces`; potrjeno 31. 12. 2026, v kodi, na napravi še ni preizkušeno |
-| 71 | Meni skupin ne ponudi, da skupina česa sploh nima (`none`), datoteka to pozna | najdeno 31. 12. 2026; `[4] Nothing, this group does not need it`; potrjeno 31. 12. 2026, v kodi, na napravi še ni preizkušeno |
-| 72 | `mlsk people edit`: če je v datoteki dvakrat `groups:` ali `people:` (nekdo prilepi celoten seznam pod starega), velja samo zadnji del, prejšnje osebe izginejo brez opozorila | najdeno 31. 12. 2026 v kodi ob vprašanju lastnika; predlog: dela se združita, ista skupina ni napaka, ista oseba je napaka; potrjeno 31. 12. 2026, v kodi, na napravi še ni preizkušeno |
+| 70 | `mlsk people edit`: primer na vrhu ima pred `- name` dva presledka, shranjeni vnosi pa nobenega, zato vnos po primeru ni veljaven; pri tabulatorju sporočilo ne pove vzroka | najdeno 31. 12. 2026 ob pripravi seznama; shranjeni vnosi imajo zamik kot primer, sporočilo `Line 16 starts with a tab. Use spaces`; potrjeno 31. 12. 2026, v kodi, potrjeno na VM 31. 12. 2026 |
+| 71 | Meni skupin ne ponudi, da skupina česa sploh nima (`none`), datoteka to pozna | najdeno 31. 12. 2026; `[4] Nothing, this group does not need it`; potrjeno 31. 12. 2026, v kodi, potrjeno na VM 31. 12. 2026 |
+| 72 | `mlsk people edit`: če je v datoteki dvakrat `groups:` ali `people:` (nekdo prilepi celoten seznam pod starega), velja samo zadnji del, prejšnje osebe izginejo brez opozorila | najdeno 31. 12. 2026 v kodi ob vprašanju lastnika; predlog: dela se združita, ista skupina ni napaka, ista oseba je napaka; potrjeno 31. 12. 2026, v kodi, potrjeno na VM 31. 12. 2026: celoten seznam pod starim, 5 oseb, nihče ne izgine |
 | 73 | Navodilo na vrhu datoteke oseb ne pove, kako se nastavijo pravice skupine | vprašanje lastnika 31. 12. 2026; besedilo potrjeno 31. 12. 2026, v kodi, na napravi še ni preizkušeno |
+| 74 | `mlsk people edit`: ista oseba, prilepljena dvakrat, dobi še drugo napako `this id belongs to somebody else`, ki zavaja | najdeno 31. 12. 2026 (izpis lastnika); pri istem e-naslovu naj ostane samo prva napaka; še ni narejeno |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
