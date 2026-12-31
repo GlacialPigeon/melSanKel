@@ -202,7 +202,7 @@ print('OK    Paperless: the owner sees everything, the group its scans, nobody e
 bor.accept()
 print('INFO  watch:', subprocess.run(['sudo', '/usr/bin/python3', '-c', "import sys; sys.path.insert(0, sys.argv[1]); import plugins, watch, pathlib; print(plugins.get('services', 'vaultwarden').watch(pathlib.Path('/opt/stacks'), 0, watch.Reading))",
                                  str(ROOT / 'src')], capture_output=True, text=True))
-mlsk('confirm', '1', '2')
+mlsk('confirm', '1', '3')
 bor.sign_in()
 assert {item['name'] for item in json.loads(bor.bw('list', 'items'))} == {'Nextcloud', 'Paperless', 'Bank'}
 print('OK    Vaultwarden: after the confirmation Bor sees his passwords and those of the group', flush=True)

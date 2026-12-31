@@ -154,7 +154,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 
 ## Nova namestitev z vsemi popravki (31. 12. 2026)
 
-Koda `b11b695`, Debian 13 VM, od Checkpoint `pred namestitvijo`, domena samo za strežnik, `Latest versions`, Nextcloud, Paperless in UrBackup. Začetna vprašanja: PASS. Namestitev končana v približno 50 minutah z odmori: vseh 14 storitev teče, obe kopiji sta preverjeni, predor in štiri storitve od zunaj delajo. `selftest --all`: 39 passed, 0 failed. Seznam oseb (koda `9e9b60f`): dve skupini in pet oseb, uporabniško ime prikazano (48): PASS. Pošta prek Cloudflare (koda `741786f`): štirje potrjeni prejemniki `sent`, nepotrjeni označen, po potrditvi vseh pet `sent`: PASS. `mlsk people apply`: računi vseh petih oseb narejeni, prijave strežnika v zbirki `Server`: PASS.
+Koda `b11b695`, Debian 13 VM, od Checkpoint `pred namestitvijo`, domena samo za strežnik, `Latest versions`, Nextcloud, Paperless in UrBackup. Začetna vprašanja: PASS. Namestitev končana v približno 50 minutah z odmori: vseh 14 storitev teče, obe kopiji sta preverjeni, predor in štiri storitve od zunaj delajo. `selftest --all`: 39 passed, 0 failed. Seznam oseb (koda `9e9b60f`): dve skupini in pet oseb, uporabniško ime prikazano (48): PASS. Pošta prek Cloudflare (koda `741786f`): štirje potrjeni prejemniki `sent`, nepotrjeni označen, po potrditvi vseh pet `sent`: PASS. `mlsk people apply`: računi vseh petih oseb narejeni, prijave strežnika v zbirki `Server`: PASS. Povabila: pošta vseh petih je prispela v običajno mapo, nobena med vsiljeno; vseh pet je naredilo račun; obvestilo na Telegram je naštelo vseh pet: PASS.
 
 ## Najdeno in popravljeno
 
