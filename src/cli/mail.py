@@ -190,21 +190,23 @@ def turn_on():
                 try:
                     for person in chosen:
                         try:kind=mail_relay.try_out(known['server'],int(known['port']),known['username'],password,known['sender'],person['email'])
-                        except mail_relay.Unconfirmed:
-                            refused[person['email']]=NOT_CONFIRMED
+                        except mail_relay.Unconfirmed as problem:
+                            kind=kind or problem.kind;refused[person['email']]=NOT_CONFIRMED
                 finally:progress.clear()
         except mail_relay.Refused as problem:
             _status('',str(problem),'error')
             password=None
-            if _choose('Change the settings','Not now')==1:continue
+            if _choose('Change the settings','Not now, save nothing')==1:continue
             return
         _told(chosen,refused)
-        if not kind:  # the sign-in worked, so nothing has to be typed again
+        if len(refused)==len(chosen):  # the sign-in worked, so nothing has to be typed again
             blank_line();print('  The settings are right. '+_how_to_confirm(known['server']))
-            if _choose('Try again','Not now')==1:continue
-            return
+            answer=_choose('Turn it on','Try again','Not now, save nothing')
+            if answer==2:continue
+            if answer==3:return
+            break
         blank_line();print('  Did it arrive? Look in the spam folder too.')
-        answer=_choose('Yes, turn it on','No, change the settings','Not now')
+        answer=_choose('Yes, turn it on','No, change the settings','Not now, save nothing')
         if answer==2:password=None;continue
         if answer==3:return
         break

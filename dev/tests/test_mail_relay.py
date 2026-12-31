@@ -152,7 +152,7 @@ class Command(unittest.TestCase):
                       '  [1] Gmail\n      Mail comes from your Gmail address.\n  [2] Another provider, also with your own domain\n\n', text)
         self.assertIn('  Look in the help of your provider for "SMTP" or "outgoing mail".\n', text)
         self.assertIn('  Who gets the test message?\n\n  [1] Ana Example, ana@example.com\n  [2] Bor Example, Bor+x@example.com\n  [3] Everybody\n', text)
-        self.assertIn('  ✓ The test message was sent to ana@example.com\n\n  Did it arrive? Look in the spam folder too.\n\n  [1] Yes, turn it on\n  [2] No, change the settings\n  [3] Not now\n', text)
+        self.assertIn('  ✓ The test message was sent to ana@example.com\n\n  Did it arrive? Look in the spam folder too.\n\n  [1] Yes, turn it on\n  [2] No, change the settings\n  [3] Not now, save nothing\n', text)
         self.assertIn('  ✓ Mail goes to the 2 people on your list\n', text)
         env = self.env('mailpit')
         self.assertEqual({name: env['MP_SMTP_RELAY_' + name] for name in ('HOST', 'PORT', 'TLS', 'STARTTLS', 'AUTH', 'USERNAME', 'PASSWORD')},
@@ -199,9 +199,11 @@ class Command(unittest.TestCase):
         self.assertNotIn('Change the settings', text)
         self.assertIn('Bor Example gets no mail until the address is confirmed.', ' '.join(text.split()))
         self.assertTrue(mail_relay.saved(self.root), 'one that is not confirmed does not stop the others')
-        text = self.go('on', [*self.ON, '2', '1', '2', '2'], ['SECRET'], [not_yet, not_yet])
+        self.go('off')
+        text = self.go('on', [*self.ON, '2', '2', '2', '1'], ['SECRET'], [not_yet, not_yet])
+        self.assertTrue(mail_relay.saved(self.root), 'the settings are right, so they can be kept')
         self.assertIn('  The settings are right.', text)
-        self.assertIn('  [1] Try again\n  [2] Not now\n', text, 'the password is asked only once')
+        self.assertIn('  [1] Turn it on\n  [2] Try again\n  [3] Not now, save nothing\n', text, 'the password is asked only once')
         logs = ['', '[relay] error: 554 "5.7.1 destination address is not a verified address"']
 
         def run(argv, **_options):
@@ -221,7 +223,7 @@ class Command(unittest.TestCase):
     def test_what_did_not_work_can_be_changed(self):
         people.save(self.root, {'people': LISTED['people'][:1]})
         text = self.go('on', [*self.ON, '1', '', '', '', '', '2', '', '', '', '', '3'], ['wrong', 'SECRET', 'SECRET'], ['The mail server does not answer', '', ''])
-        self.assertIn('  ✗ The mail server does not answer\n\n  [1] Change the settings\n  [2] Not now\n', text)
+        self.assertIn('  ✗ The mail server does not answer\n\n  [1] Change the settings\n  [2] Not now, save nothing\n', text)
         self.assertEqual((mail_relay.saved(self.root), self.starts), ({}, []), 'nothing is saved before the person says that it arrived')
 
     def test_mailpit_that_does_not_start_leaves_everything_as_it_was(self):

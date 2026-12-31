@@ -84,7 +84,11 @@ def _session(server: str, port: int, username: str, password: str):
 
 
 class Unconfirmed(Refused):
-    """The settings are right, only this person cannot get mail yet."""
+    """The settings are right, only this person cannot get mail yet. `kind`: the kind of sign-in that worked."""
+
+    def __init__(self, text, kind='plain'):
+        super().__init__(text)
+        self.kind = kind
 
 
 UNCONFIRMED = 'it sends only to confirmed addresses'  # an answer of `last_error`
@@ -112,13 +116,13 @@ def try_out(server: str, port: int, username: str, password: str, sender: str, r
             said = b' '.join(text if isinstance(text, bytes) else str(text).encode() for _, text in error.recipients.values()).decode(errors='replace')
             denied = _cloudflare(server) and any(code == 550 for code, _ in error.recipients.values()) and '5.7.1' in said and 'sender' not in said.lower()
             if denied or _UNCONFIRMED.search(said):  # Cloudflare says it here or after DATA
-                raise Unconfirmed(_NOT_YET.format(recipient)) from None
+                raise Unconfirmed(_NOT_YET.format(recipient), kind) from None
             raise Refused(f'The mail server does not accept {sender} as the sender' if 'sender' in said.lower() or sender.lower() in said.lower()
                           else f'The mail server does not accept mail for {recipient}') from None
         except smtplib.SMTPResponseException as error:
             said = error.smtp_error.decode(errors='replace') if isinstance(error.smtp_error, bytes) else str(error.smtp_error)
             if _UNCONFIRMED.search(said):
-                raise Unconfirmed(_NOT_YET.format(recipient)) from None
+                raise Unconfirmed(_NOT_YET.format(recipient), kind) from None
             raise Refused(f'The mail server refused the message: {" ".join(said.split())[:200]}') from None
     return kind
 
