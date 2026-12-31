@@ -62,7 +62,7 @@ Predlagana razdelitev (lastnik je še ni potrdil). 1. krog na Debian VM (DuckDNS
 ## Kje sva zdaj (31. 12. 2026)
 
 - Krog na Debian 13 VM je končan: namestitev z vsemi popravki, osebe, pošta, računalnik v UrBackup, kopija, odstranitev in obnova z naslovom iz kopije (koda `7962f35`, najdbe do 95 v `dev/device-tests/business-debian-13-vm.md`).
-- Naslednje, predlagan vrstni red: B42 do B44 (vloge `it`, `owner`, `guest`), uvoz oseb iz CSV, B45 (varna prijava SSH), nato nova namestitev z drugo domeno, ki je že v uporabi (`[2] Yes`). Prej se v drugo domeno doda nekaj zapisov za spletno stran in pošto, da se vidi, da jih melSanKel pusti pri miru.
+- Naslednje, predlagan vrstni red: B42, B43 in B47 (`it` s storitvami, `owner`, vodja skupine) ter varno deljenje s povezavo (B44), uvoz oseb iz CSV, B45 (varna prijava SSH), nato nova namestitev z drugo domeno, ki je že v uporabi (`[2] Yes`). Prej se v drugo domeno doda nekaj zapisov za spletno stran in pošto, da se vidi, da jih melSanKel pusti pri miru.
 - Pri novi namestitvi posebej preveri: 69, 81, 84, 88, 89 do 91 in vse, kjer piše `na napravi še ni preizkušeno`.
 - CI: P16 na `7962f35` je na AMD64 uspel do odstranitve; obnova na nov strežnik se je ustavila zaradi omejitve prenosov Docker Hub. Ponovi z `only=p16_everything`. Na `d03116e` je uspel v celoti.
 - VM je na WiFi gostitelja, zato rezervacija v usmerjevalniku zanj ne deluje (datoteka naprave, 8 in 10). Naslov je nastavljen na strežniku.
