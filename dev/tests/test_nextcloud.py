@@ -111,6 +111,22 @@ class Generated(unittest.TestCase):
         self.assertIn('Nextcloud could not add Contacts. Add it later in Nextcloud, under Apps', ' '.join(screen.getvalue().split()))
         self.assertEqual(catalogue.read_env(self.folder / '.env')[module.READY], '1')
 
+    def test_the_app_store_is_asked_again(self):
+        said, answers = [], ['Error: Could not download app calendar, it was not found on the appstore', '', '']
+
+        def occ(*args, allow=''):
+            said.append(args[0])
+            if text := answers.pop(0):
+                raise RuntimeError(text)
+            return ''
+        with patch.object(module, 'occ', occ), patch.object(module.time, 'sleep') as slept:
+            module._install('calendar')
+            self.assertEqual((said, slept.call_count), (['app:install', 'config:app:delete', 'app:install'], 1))
+            answers[:] = ['not compatible']
+            with self.assertRaises(RuntimeError):
+                module._install('calendar')
+            self.assertEqual(slept.call_count, 1, 'another reason is said at once')
+
     # --- the upgrade ---
 
     def fill(self):

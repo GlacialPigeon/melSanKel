@@ -241,6 +241,7 @@ Koda `b11b695`, Debian 13 VM, od Checkpoint `pred namestitvijo`, domena samo za 
 | 79 | `mlsk people confirm` zahteva glavno geslo, tudi če povabila še nihče ni sprejel; imena so v eni dolgi vrstici, pri veliko osebah nepregledno | najdeno 31. 12. 2026 (lastnik); predlog: stanje prebere iz baze Vaultwarden brez gesla, geslo vpraša šele, ko je kaj narediti, vsaka oseba v svoji vrstici; potrjeno 31. 12. 2026, v kodi, potrjeno na VM 31. 12. 2026: seznam pred geslom, pri `Not now` brez gesla |
 | 80 | Obvestilo, da je nekdo sprejel povabilo, pride samo za prvega: dokler ta ni potrjen, se o naslednjih ne pove nič | vprašanje lastnika 31. 12. 2026, najdeno v kodi; zdaj pride obvestilo za vsakega novega, tudi če prejšnji še čaka; v kodi, na napravi še ni preizkušeno |
 | 81 | Nextcloud: vsaka oseba dobi 62,6 MB vzorčnih datotek (Photos, Templates, Nextcloud Manual ...), ki gredo tudi v kopije | najdeno 31. 12. 2026 (posnetki lastnika); predlog: novi računi brez vzorčnih datotek; potrjeno 31. 12. 2026, v kodi, na napravi še ni preizkušeno |
+| 82 | Nextcloud: če se trgovina z dodatki enkrat ne oglasi, se priprava skupnih map ustavi (`Could not download app groupfolders`) | najdeno 31. 12. 2026 (P15 v CI, na napravi ne); odslej poskusi trikrat, z vmesnim čakanjem; v kodi |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 

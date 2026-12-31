@@ -4,6 +4,7 @@ import json
 import os
 import re
 import subprocess
+import time
 
 import catalogue as c
 import core_images
@@ -125,6 +126,20 @@ def occ(*args, allow='', secret='') -> str:
     return result.stdout
 
 
+def _install(app) -> None:
+    """The app store does not always answer. Nextcloud remembers that for five minutes and does not ask again, so that is taken back."""
+    for wait in (10, 30, 0):
+        try:
+            occ('app:install', app, allow='already installed')
+            return
+        except RuntimeError as error:
+            if not wait or 'appstore' not in str(error).lower():
+                raise
+        time.sleep(wait)
+        with contextlib.suppress(RuntimeError):
+            occ('config:app:delete', 'settings', 'appstore-fetcher-lastFailure')
+
+
 def _json(*args):
     text = occ(*args, '--output=json')
     return json.loads(text[min((at for at in (text.find('{'), text.find('[')) if at >= 0), default=0):] or '[]')
@@ -238,11 +253,11 @@ def after_start() -> None:
         occ('background:cron')
         # Cloudflare lets through at most 100 MB at once, so the browser sends big files in parts of 50 MB.
         occ('config:app:set', 'files', 'max_chunk_size', '--value=52428800')
-        occ('app:install', FOLDERS_APP, allow='already installed')
+        _install(FOLDERS_APP)
         occ('app:enable', FOLDERS_APP)
         for app, label in APPS:
             try:
-                occ('app:install', app, allow='already installed')
+                _install(app)
             except RuntimeError:  # for example not ready yet for a new version of Nextcloud
                 missing.append(label)
         with contextlib.suppress(RuntimeError):  # it runs apps in containers of their own, which this server does not use
