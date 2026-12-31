@@ -221,6 +221,8 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | 63 | Homepage nima povezave `Tailscale Admin`, če je bil Tailscale dodan pozneje z `mlsk access` | najdeno 31. 12. 2026 (lastnik); povezava odslej pride in gre z načinom dostopa; v kodi, na napravi še ni preizkušeno |
 | 64 | Homepage je v omrežju brez prijave, program tega ne pove | odločitev lastnika 31. 12. 2026: ostane brez prijave; povzetek po namestitvi pove, da jo odpre vsak v omrežju in naj bodo gostje na svojem WiFi; z interneta je ni mogoče odpreti (preverjeno v kodi); v kodi, na napravi še ni preizkušeno |
 | 65 | `uninstall` ne odstrani paketov, če sistem ravno takrat sam nalaga posodobitve; seznam paketov se izpiše po eno črko v vrsti in razloga ni | najdeno 31. 12. 2026 (P16 v CI, na napravi ne); odstranitev odslej počaka do 5 minut, pove razlog in izpiše ukaz; vzrok sklepan iz kode in izpisa, sporočila apt v dnevniku ni bilo |
+| 66 | Dodatni disk na VM: `/dev/sdb · unknown transport · Virtual Disk`, brez velikosti | najdeno 31. 12. 2026 (lastnik); Hyper-V ne pove, kako je disk priklopljen; zdaj `/dev/sdb · 60.0 GiB · Virtual Disk`, vrsta priklopa samo, kadar je znana; potrjeno 31. 12. 2026, v kodi, na napravi še ni preizkušeno |
+| 67 | Disk, ki ima datotečni sistem neposredno, brez particij, je v seznamu prikazan kot `no partitions`, kot da je prazen; pred izbrisom vpraša, ne pove pa, da so na njem podatki | najdeno v kodi 31. 12. 2026; predlog: `ext4 without partitions, it may hold data`; še ni potrjeno |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 

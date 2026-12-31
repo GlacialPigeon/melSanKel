@@ -95,6 +95,7 @@ with patch.object(host_storage,'describe',return_value=system), \
     prompt.assert_called_once()
     assert path=='/opt/stacks' and storage=={}
     assert '/dev/sda1 · vfat · not mounted' in output.getvalue()
+    assert '/dev/sda · 32.0 GiB · USB · USB DISK\n' in output.getvalue(),output.getvalue()
     assert 'Select disk for Docker data?' in output.getvalue()
 
 with patch.object(host_storage,'describe',return_value=system), \
@@ -148,4 +149,16 @@ for name in ('LABEL=my\\040disk','PARTUUID=CC-33','PARTLABEL=copies','UUID=bb-22
 for name in ('LABEL=other','LABEL=','LABEL=Backup','PARTLABEL=copies','UUID=bb-22','backup'):assert not lasting(name,whole),name
 assert not lasting('LABEL=backup',whole,'defaults,noauto')
 assert not lasting('LABEL=backup',whole,drives=[*drives,{**whole,'path':'/dev/sdd','uuid':'dd'}]),'two disks with the same name'
+# A virtual disk does not say how it is connected (finding 66).
+with patch.object(host_storage,'block_devices',return_value=[{'path':'/dev/sdb','type':'disk','tran':None,'model':'Virtual Disk','size':60*1024**3}]), \
+     patch.object(host_storage,'describe',return_value={**system,'source':'/dev/sda'}), \
+     patch.object(host_storage,'external_mounts',return_value=[]), \
+     patch.object(host_storage,'command',return_value=''), \
+     patch.object(host_storage.shutil,'which',return_value=None), \
+     patch.object(host_storage.shutil,'disk_usage',return_value=SimpleNamespace(free=220*1024**3)), \
+     patch('builtins.input',return_value='1'):
+    output=StringIO()
+    with redirect_stdout(output):host_storage.choose()
+    assert '/dev/sdb · 60.0 GiB · Virtual Disk\n' in output.getvalue() and 'unknown' not in output.getvalue(),output.getvalue()
+
 print('HOST STORAGE TEST OK: disk selection, explicit format confirmation, pending ext4 plan, and no-disk default')

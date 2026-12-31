@@ -75,7 +75,7 @@ def additional_disks(exclude_path):
                                'mountpoints':[p for p in part.get('mountpoints') or [] if p],
                                'uuid':part.get('uuid') or '', 'read_only':bool(part.get('ro')),
                                'size':int(part.get('size') or 0),'stable_id':stable_id(part_path,True)})
-        result.append({'path':path,'transport':disk.get('tran') or 'unknown transport',
+        result.append({'path':path,'transport':disk.get('tran') or '',
                        'model':(disk.get('model') or '').strip(),'size':int(disk.get('size') or 0),
                        'read_only':bool(disk.get('ro')),'stable_id':stable_id(path,False),
                        'partitions':partitions})
@@ -189,7 +189,8 @@ def choose(model=''):
     if hardware:
         _heading('ADDITIONAL DISK DETECTED')
         for disk in hardware:
-            label=' · '.join(value for value in (connection(disk['transport']),disk['model']) if value)
+            capacity=f"{disk['size']/1024**3:.1f} GiB" if disk['size'] else ''
+            label=' · '.join(value for value in (capacity,connection(disk['transport']),disk['model']) if value)  # a virtual disk does not say how it is connected
             print(f"    {_color(disk['path'], 'cyan')} · {label or 'additional disk'}")
             for part in disk['partitions']:
                 mounts=', '.join(part['mountpoints']) or 'not mounted'
