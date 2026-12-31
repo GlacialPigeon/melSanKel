@@ -194,7 +194,10 @@ step6_ran=0
 step6=(core monitoring kuma-connected wud-started beszel-started extras-started homepage-started)
 if [[ "$channel" != telegram ]]; then step6+=(ntfy-started ntfy-initialized); fi
 if pending_any "${step6[@]}"; then
-  step_heading 6 'About 3 minutes. You do not need to do anything.'
+  # The optional services take longer than all others together: measured with two processor cores and 4 GB of memory.
+  minutes=3
+  [[ -z "$(cfg extras.services)" ]] || minutes=5
+  step_heading 6 "About $minutes minutes, longer on a small device. You do not need to do anything."
   msg '  Passwords for the services are created automatically. Step 7 saves them in Vaultwarden.'
   msg ''
   # One list: every command below adds the name of its service.

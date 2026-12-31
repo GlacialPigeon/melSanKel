@@ -58,7 +58,7 @@ NOT_FOUND = 'unknown addresses get a 404 page'
 # The short form: the areas by subject, with the name a person knows. Below `Backups`, `Your applications` and `Test messages sent`
 # every destination, application and channel has a row of its own. An area that is not here (a new check) stands under `Other`.
 GROUPS = (
-    ('Access', {'DNS': 'DNS', 'Certificate': 'Certificate', 'HTTPS': 'HTTPS', 'NPM': 'Proxy', 'Tailscale': 'Tailscale'}),
+    ('Access', {'DNS': 'DNS', 'Certificate': 'Certificate', 'HTTPS': 'HTTPS', 'NPM': 'Proxy', 'Tailscale': 'Tailscale', 'Cloudflare': 'Cloudflare'}),
     ('Services', {'Vaultwarden': 'Vaultwarden', 'ntfy': 'ntfy', 'WUD': "What's Up Docker", 'Beszel': 'Beszel', 'Homepage': 'Homepage',
                   'Mailpit': 'Mailpit', 'Telegram': 'Telegram bot'}),
     ('Your applications', {'Applications': None}),
@@ -69,7 +69,7 @@ GROUPS = (
 )
 
 # With `--all` every check has a row: the areas that hold many checks are groups of their own, with these names for the rows.
-GROUPS_ALL = (('Access', ('DNS', 'Certificate')), ('HTTPS', ('HTTPS',)), ('Proxy', ('NPM',)), ('Tailscale', ('Tailscale',)))
+GROUPS_ALL = (('Access', ('DNS', 'Certificate')), ('HTTPS', ('HTTPS',)), ('Proxy', ('NPM',)), ('Tailscale', ('Tailscale',)), ('Cloudflare', ('Cloudflare',)))
 ROWS_ALL = {'unknown name over HTTPS': 'Unknown name, HTTPS', 'unknown name over HTTP': 'Unknown name, HTTP',
             'server address over HTTP': 'Server address, HTTP', 'state': 'Connection', 'route': 'Route', 'key expiry': 'Key'}
 
@@ -709,6 +709,26 @@ def tailscale_check(ctx):
     return results
 
 
+@check('Cloudflare')
+def cloudflare_check(ctx):
+    """Every open service as somebody on the internet reaches it. Found on the Debian VM: http:// stayed http:// and nothing said so."""
+    if not access.uses(ctx.config, 'cloudflare'):
+        return Result('Cloudflare', 'open services', SKIPPED, 'Cloudflare is not used')
+    way = plugins.get('access_ways', 'cloudflare')
+    hosts = way.opened()
+    if not hosts:
+        return Result('Cloudflare', 'open services', SKIPPED, 'no service is open')
+    results = []
+    for host in hosts:
+        if not way.opens(host):
+            results.append(Result('Cloudflare', host, FAIL, f'{host} does not open from outside. Look at: mlsk logs cloudflared'))
+        elif way.leads_to_https(host) is False:
+            results.append(Result('Cloudflare', host, FAIL, f'http://{host} does not lead to https://. In Cloudflare choose your domain, SSL/TLS, Edge Certificates, and turn on Always Use HTTPS'))
+        else:
+            results.append(Result('Cloudflare', host, PASS, f'{host} opens from outside, only with https://', f'{len(hosts)} open service{"s" * (len(hosts) > 1)} answer{"s" * (len(hosts) == 1)} from outside'))
+    return results
+
+
 @check('Configuration')
 def configuration_check(ctx):
     from setup_config import FORMAT_VERSION
@@ -822,7 +842,7 @@ def _row(item):
     """The name of the row of one result with `--all`."""
     if item.area == 'HTTPS':
         return item.name
-    return ROWS_ALL.get(item.name, item.name) if item.area in ('NPM', 'Tailscale') else _label(item)
+    return ROWS_ALL.get(item.name, item.name) if item.area in ('NPM', 'Tailscale', 'Cloudflare') else _label(item)
 
 
 def _text(items, wrong):

@@ -15,6 +15,7 @@ LINE = re.compile(r'^(?P<container>\S+)\s*\| (?:(?P<time>\d{4}-\d\d-\d\dT\d\d:\d
 _ANSI = re.compile(r'\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-_])')
 _CONTROL = re.compile(r'[\x00-\x08\x0b-\x1f\x7f]')
 ARGUMENTS = ('logs', '--tail', '100', '-f', '--timestamps', '--no-color')
+PAST = tuple(word for word in ARGUMENTS if word != '-f')  # into a file or another program: what is there, and the end
 
 
 def containers(listed):
@@ -38,10 +39,10 @@ def readable(line, width=0):
     return f"{moment:<16}  {container}{redact.redact_secrets(match['text'])}"
 
 
-def follow(name, argv, containers):
-    """Show the recent lines and the new ones until Ctrl+C. `containers`: the names of all containers of the service."""
+def follow(name, argv, containers, wait=True):
+    """Show the recent lines and, with `wait`, the new ones until Ctrl+C. `containers`: the names of all containers of the service."""
     terminal_format.heading(name + ' log')
-    terminal_format.output(f"  The last 100 lines{' of every container' if len(containers) > 1 else ''}, new ones follow. Stop with Ctrl+C.")
+    terminal_format.output(f"  The last 100 lines{' of every container' if len(containers) > 1 else ''}" + (', new ones follow. Stop with Ctrl+C.' if wait else '.'))
     terminal_format.blank_line()
     width = max(map(len, containers)) if len(containers) > 1 else 0
     process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')

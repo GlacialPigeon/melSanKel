@@ -526,7 +526,7 @@ with contextlib.redirect_stderr(err), contextlib.redirect_stdout(err):
 assert 'mlsk start wud' in err.getvalue()
 calls.clear()
 followed = []
-with patch.object(cli_services.service_log, 'follow', lambda name, argv, containers: followed.append((name, argv, containers))), \
+with patch.object(cli_services.service_log, 'follow', lambda name, argv, containers, _wait: followed.append((name, argv, containers))), patch.object(cli_services.sys.stdout, 'isatty', lambda: True, create=True), \
         patch.object(cli_services.service_log, 'containers', lambda listed: ['mlsk-beszel', 'mlsk-beszel-agent']):
     with_labctl(base, lambda: cli_services.show_logs('beszel'))
 (name, argv, found), = followed

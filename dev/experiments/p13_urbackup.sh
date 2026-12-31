@@ -13,6 +13,7 @@ docker image inspect $image -f 'INFO  health {{json .Config.Healthcheck}} user {
 run=(-e PUID=1001 -e PGID=1001 -v "$work/db:/var/urbackup" -v "$work/backups:/backups")
 echo "== password before the start"; time docker run --rm "${run[@]}" $image reset-admin-pw -p only-for-this-test 2>&1 | tail -8 || echo "INFO  exit $?"
 docker network create lab >/dev/null
+docker run -d --name mailpit --network lab -p 127.0.0.1:18025:8025 axllent/mailpit:latest >/dev/null
 docker run -d --name ub --network lab --network-alias urbackup.example.com "${run[@]}" -p 127.0.0.1:55414:55414 $image run --internet-only >/dev/null
 ls -la db backups; docker exec ub bash -c 'which curl wget nc python3; ps aux 2>/dev/null | head' || true
 PYTHONPATH="$root/src" python3 - <<'PY'
@@ -36,6 +37,12 @@ print('INFO  settings:', json.dumps({k: v for k, v in found.items()})[:6500])
 ub.change_settings(internet_server='urbackup.example.com', internet_image_backups=True, internet_full_file_backups=True, global_soft_fs_quota='90%')
 after = ub.call('settings', sa='general')['settings']
 print('INFO  changed:', {k: after.get(k) for k in ('internet_server', 'internet_image_backups', 'internet_full_file_backups', 'global_soft_fs_quota', 'backupfolder', 'internet_mode_enabled')})
+mailpit = lambda path: json.loads(urllib.request.urlopen('http://127.0.0.1:18025/api/v1/' + path, timeout=10).read())
+ub.change_mail(mail_servername='mailpit', mail_serverport=1025, mail_username='', mail_password='', mail_from='server@example.com', mail_ssl_only=False, mail_check_certificate=False, mail_admin_addrs='admin@example.com')
+print('INFO  mail:', json.dumps(ub.call('settings', sa='mail')['settings']))
+sent = ub.call('settings', sa='mail_save', testmailaddr='admin@example.com', mail_servername='mailpit', mail_serverport=1025, mail_username='', mail_password='', mail_from='server@example.com', mail_ssl_only='false', mail_check_certificate='false', mail_admin_addrs='admin@example.com')
+print('INFO  test mail:', json.dumps({k: v for k, v in sent.items() if k != 'navitems'})[:400])
+until(lambda: mailpit('messages')['total'], seconds=60); print('OK    UrBackup sends its mail to Mailpit, to', mailpit('messages')['messages'][0]['To'][0]['Address'])
 number, key = ub.add('Reception'); print('INFO  new:', number, len(key), '| again:', ub.add('Reception'), '| list:', json.dumps(ub.computers())[:700])
 def program(os_name):
     try:

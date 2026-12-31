@@ -50,6 +50,9 @@ class Api:
     def change_computer(self, number, **changes):
         self.changed.append((number, changes))
 
+    def change_mail(self, **changes):
+        self.mail = changes
+
     def change_settings(self, **changes):
         self.changed.append(changes)
 

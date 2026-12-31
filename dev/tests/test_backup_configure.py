@@ -352,3 +352,29 @@ with Setup() as s:
 print('CONFIGURE OK: state in columns, a schedule that stays, sudo only for a new one, copies per destination')
 print('DESTINATIONS OK: two columns, and the way out has the right name')
 print('SETUP OK: destinations, key shown once, typed once, tested with that key, resumable')
+
+# A new disk belongs to root (found on the Debian VM): only the folder of this server is made with sudo.
+with Setup() as setup:
+    disk, calls = Path(setup.temp.name).resolve() / 'disk', []
+    disk.mkdir()
+    real = Path.mkdir
+
+    def mkdir(self, *args, **more):
+        if self.parent == disk:
+            raise PermissionError(13, 'Permission denied')
+        return real(self, *args, **more)
+
+    def sudo(argv, **_more):
+        calls.append(argv)
+        real(Path(argv[-1]))
+        return wizard.subprocess.CompletedProcess(argv, 0)
+    with patch.object(Path, 'mkdir', mkdir), patch.object(wizard.subprocess, 'run', sudo):
+        wizard._make_folder(disk / 'server_1a', {'target': str(disk)})
+        assert calls == [['sudo', 'install', '-d', '-m', '700', '-o', '0', '-g', '0', str(disk / 'server_1a')]], calls
+        try:
+            wizard._make_folder(disk / 'other', {'target': '/'})
+        except ValueError as error:
+            assert 'Choose another folder' in str(error)
+        else:
+            raise AssertionError('sudo is only for a disk of its own')
+print('NEW DISK OK')

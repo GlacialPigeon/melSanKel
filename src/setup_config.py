@@ -750,10 +750,11 @@ def _setup_once(path: Path | None = None, fresh: bool = False) -> dict:
         network["gateway"]=progress.answer('gateway',"  Default gateway IPv4", validator=_valid_ipv4)
     _heading("SETTINGS")
     provider = _choose_provider(progress)
-    for line in provider.domain_help():
-        print(line)
-    # The name is part of every address, of the certificate and of the passkeys in Vaultwarden.
-    print("  Choose a name you want to keep. You cannot change it after the installation.\n")
+    if "domain" not in progress.values:  # after a pause the answer is there already, and only it is shown
+        for line in provider.domain_help():
+            print(line)
+        # The name is part of every address, of the certificate and of the passkeys in Vaultwarden.
+        print("  Choose a name you want to keep. You cannot change it after the installation.\n")
     domain = progress.answer('domain',provider.domain_prompt(),validator=_domain_checker(provider))
     outside = _access_choice(progress, provider)
     network["stable_ip"] = _server_address_choice(progress, network["interface"], network["host_ip"])
@@ -1077,7 +1078,10 @@ def verify_host() -> dict:
         net["host_ip"]=_interface_ipv4(cfg["network"]["interface"])
         net["interface"]=cfg["network"]["interface"] if net["host_ip"] else ""
     if not net["host_ip"] or net["host_ip"] != cfg["network"]["host_ip"]:
-        raise RuntimeError("Network IP differs from saved configuration.")
+        old = cfg["network"]["host_ip"]
+        raise RuntimeError((f"The address of this server is now {net['host_ip']}, but melSanKel was set up for {old}. "
+                            if net["host_ip"] else f"This server has no address in the network, but melSanKel was set up for {old}. ")
+                           + f"Give it {old} again, for example with a reservation in your router, restart it and run: bash install.sh continue")
     if net["interface"] != cfg["network"]["interface"]:
         raise RuntimeError("Active network interface changed.")
     if net["gateway"] and cfg["network"]["gateway"] and net["gateway"]!=cfg["network"]["gateway"]:
@@ -1089,7 +1093,7 @@ READABLE_FIELDS = {
     "system.username", "system.uid", "system.gid", "system.hostname", "system.architecture",
     "system.timezone", "network.host_ip", "network.gateway", "network.stable_ip", "network.move_to", "network.reserve", "notifications.channel",
     "network.interface", "domain.name", "domain.email", "domain.step_note", "domain.certificate_page", "paths.stacks_dir",
-    "system.os_family", "system.os_codename", "images.mode", "access.outside"
+    "system.os_family", "system.os_codename", "images.mode", "access.outside", "extras.services"
 }
 
 
@@ -1111,6 +1115,9 @@ def read_field(key: str) -> str:
     section, name = key.split(".", 1)
     if key == "access.outside":
         return access.saved(config)
+    if key == "extras.services":  # empty when none was chosen
+        import extras
+        return ",".join(extras.chosen(config))
     if key in ("network.move_to", "network.reserve"):  # not there, unless the settings needed them
         return str(config[section].get(name, ""))
     return str(config[section][name])

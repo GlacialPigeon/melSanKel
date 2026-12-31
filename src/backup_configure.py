@@ -67,6 +67,22 @@ def clone_roots():
 
 # --- One destination ----------------------------------------------------------------------------
 
+def _make_folder(path, identity):
+    """The folder of this server, private. A new disk belongs to root: there it is made with sudo and given to the user, the disk stays as it is."""
+    try:
+        for folder in (path.parent, path):
+            if not folder.exists():
+                folder.mkdir(mode=0o700, parents=True)
+                folder.chmod(0o700)
+    except PermissionError:
+        if identity['target'] == '/':  # not a disk of its own, so not a place to change with sudo
+            raise ValueError('you may not write there. Choose another folder.') from None
+        user = manager.configured()['system']
+        done = subprocess.run(['sudo', 'install', '-d', '-m', '700', '-o', str(user['uid']), '-g', str(user['gid']), str(path)], check=False)
+        if done.returncode:
+            raise ValueError('the folder could not be made on this disk.') from None
+
+
 def ask_local(current=None):
     """The folder of the local destination (R14, 10.2, 43.1): returns {'path', 'mount'}."""
     default = current or rules.default_local_path(home())
@@ -79,10 +95,7 @@ def ask_local(current=None):
                 path = path / own  # another installation can have its copies in the same folder; they are never counted or deleted
             identity = backup_inventory.mount_identity(path)
             backup_inventory.check_expected_mount(path, identity)
-            for folder in (path.parent, path):
-                if not folder.exists():
-                    folder.mkdir(mode=0o700, parents=True)
-                    folder.chmod(0o700)
+            _make_folder(path, identity)
             if not os.access(path, os.W_OK):
                 raise ValueError('this folder is not writable for you.')
         except (OSError, ValueError, RuntimeError) as exc:

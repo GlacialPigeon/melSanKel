@@ -157,7 +157,11 @@ def after_start():
         return
     own_disk = env['BACKUP_PLACE'] != SERVER
     with base.one_line('Preparing UrBackup', 'UrBackup is prepared'):
-        api(base.ROOT).change_settings(
+        server = api(base.ROOT)
+        # What UrBackup itself has to say, for example a damaged backup. Mailpit tells it to the administrator.
+        server.change_mail(mail_servername='mailpit', mail_serverport=1025, mail_username='', mail_password='', mail_from=c.EMAIL,
+                           mail_ssl_only=False, mail_check_certificate=False, mail_admin_addrs=c.EMAIL)
+        server.change_settings(
             internet_server=env['APP_DOMAIN'], internet_server_port=PORT, internet_full_file_backups=True,
             # The whole disk of a computer too, once a week. On the disk of the server there is no room for that.
             internet_image_backups=own_disk, global_soft_fs_quota='90%' if own_disk else '80%',

@@ -73,6 +73,21 @@ class Follow(unittest.TestCase):
                          '\nHOMEPAGE LOG\n────────────\n\n  The last 100 lines, new ones follow. Stop with Ctrl+C.\n\n  2026-12-25 14:55  ready\n')
         self.assertIn('  The last 100 lines of every container, new ones follow. Stop with Ctrl+C.\n', followed(script, ['mlsk-beszel', 'mlsk-beszel-agent']))
 
+    def test_into_another_program_it_ends(self):
+        """Found on the Debian VM: `mlsk logs vaultwarden | tail -3` never ended."""
+        import cli.services as services
+        for terminal in (True, False):
+            asked = []
+            with patch.object(services.base, 'app', lambda _slug: {'name': 'X'}), patch.object(services.base, 'compose', lambda *_a, **_k: subprocess.CompletedProcess([], 0, '')), \
+                    patch.object(services.base, 'compose_command', lambda _slug, *args: list(args)), patch.object(services.service_log, 'follow', lambda *args: asked.append(args)), \
+                    patch.object(services.sys, 'stdout', type('S', (io.StringIO,), {'isatty': lambda _self: terminal})()):
+                services.show_logs('x')
+            self.assertEqual(('-f' in asked[0][1], asked[0][3]), (terminal, terminal))
+        stream = io.StringIO()
+        with contextlib.redirect_stdout(stream):
+            service_log.follow('X', ['true'], [], False)
+        self.assertIn('  The last 100 lines.\n', stream.getvalue())
+
     def test_a_failure_of_compose_is_not_hidden(self):
         with self.assertRaises(subprocess.CalledProcessError):
             followed('echo "no such project" >&2; exit 1', [])

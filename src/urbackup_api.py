@@ -58,6 +58,9 @@ class UrBackup:
     def change_settings(self, **changes):
         self._change({'sa': 'general'}, {'sa': 'general_save'}, changes)
 
+    def change_mail(self, **changes):
+        self._change({'sa': 'mail'}, {'sa': 'mail_save'}, changes)
+
     def change_computer(self, number, **changes):
         self._change({'sa': 'clientsettings', 't_clientid': number}, {'sa': 'clientsettings_save', 't_clientid': number, 'overwrite': 'true'}, changes)
 

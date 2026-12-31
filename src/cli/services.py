@@ -319,7 +319,8 @@ def show_logs(slug):
     """The recent log of a service, followed until Ctrl+C (also the agent of Beszel)."""
     entry=base.app(slug)
     listed=base.compose(slug,'--profile','*','ps','-a','--format','json',capture_output=True,text=True).stdout
-    service_log.follow(entry['name'],base.compose_command(slug,'--profile','*',*service_log.ARGUMENTS),service_log.containers(listed))
+    wait=sys.stdout.isatty()
+    service_log.follow(entry['name'],base.compose_command(slug,'--profile','*',*(service_log.ARGUMENTS if wait else service_log.PAST)),service_log.containers(listed),wait)
 
 def image_mode():
     """verified or latest: chosen once at the installation (config.toml)."""

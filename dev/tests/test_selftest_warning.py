@@ -181,6 +181,22 @@ class HostWarnings(unittest.TestCase):
         self.assertIn('✓ Tailscale  state', shown)
         self.assertNotIn('route approved', shown)
 
+    def test_cloudflare_as_the_internet_sees_it(self):
+        way = selftest.plugins.get('access_ways', 'cloudflare')
+        ctx = type('C', (), {'config': {'access': {'outside': 'cloudflare'}}})()
+
+        def said(hosts, opens, secure):
+            with patch.object(way, 'opened', lambda: hosts), patch.object(way, 'opens', lambda _h: opens), patch.object(way, 'leads_to_https', lambda _h: secure):
+                found = selftest.cloudflare_check(ctx)
+            return found if isinstance(found, list) else [found]
+        self.assertEqual([item.status for item in said(['a.example.com', 'b.example.com'], True, True)], [selftest.PASS] * 2)
+        self.assertEqual(said(['a.example.com'], True, None)[0].status, selftest.PASS)
+        self.assertIn('does not open from outside', said(['a.example.com'], False, True)[0].detail)
+        self.assertIn('turn on Always Use HTTPS', said(['a.example.com'], True, False)[0].detail)
+        self.assertEqual(said([], True, True)[0].status, selftest.SKIPPED)
+        ctx.config = {'access': {'outside': 'tailscale'}}
+        self.assertEqual(said(['a.example.com'], False, False)[0].status, selftest.SKIPPED)
+
     def test_every_check_has_a_place(self):
         known = [area for _, areas in selftest.GROUPS for area in areas]
         self.assertEqual(sorted(known), sorted({area for area, _ in selftest.CHECKS}))

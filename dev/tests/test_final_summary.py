@@ -29,6 +29,9 @@ melSanKel - INSTALLATION COMPLETE
 
     https://home.lab.duckdns.org
 
+  Everybody in your network can open Homepage, there is no login.
+  Keep guests on a Wi-Fi of their own.
+
   Your logins are in Vaultwarden, in the folder melSanKel.
   Turn on two-step login there: Settings > Security > Two-step login
 
