@@ -154,7 +154,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 
 ## Nova namestitev z vsemi popravki (31. 12. 2026)
 
-Koda `b11b695`, Debian 13 VM, od Checkpoint `pred namestitvijo`, domena samo za strežnik, `Latest versions`, Nextcloud, Paperless in UrBackup. Začetna vprašanja: PASS. Namestitev končana v približno 50 minutah z odmori: vseh 14 storitev teče, obe kopiji sta preverjeni, predor in štiri storitve od zunaj delajo. `selftest --all`: 39 passed, 0 failed. Seznam oseb (koda `9e9b60f`): dve skupini in pet oseb, uporabniško ime prikazano (48): PASS. Pošta prek Cloudflare (koda `741786f`): štirje potrjeni prejemniki `sent`, nepotrjeni označen, po potrditvi vseh pet `sent`: PASS.
+Koda `b11b695`, Debian 13 VM, od Checkpoint `pred namestitvijo`, domena samo za strežnik, `Latest versions`, Nextcloud, Paperless in UrBackup. Začetna vprašanja: PASS. Namestitev končana v približno 50 minutah z odmori: vseh 14 storitev teče, obe kopiji sta preverjeni, predor in štiri storitve od zunaj delajo. `selftest --all`: 39 passed, 0 failed. Seznam oseb (koda `9e9b60f`): dve skupini in pet oseb, uporabniško ime prikazano (48): PASS. Pošta prek Cloudflare (koda `741786f`): štirje potrjeni prejemniki `sent`, nepotrjeni označen, po potrditvi vseh pet `sent`: PASS. `mlsk people apply`: računi vseh petih oseb narejeni, prijave strežnika v zbirki `Server`: PASS.
 
 ## Najdeno in popravljeno
 
@@ -238,6 +238,7 @@ Koda `b11b695`, Debian 13 VM, od Checkpoint `pred namestitvijo`, domena samo za 
 | 76 | `mlsk mail on`, `Everybody`: nepotrjen prejemnik je izpisan kot `The mail server does not accept mail for ...`, ponujena je sprememba nastavitev, žeton je treba vpisati znova | najdeno 31. 12. 2026 (izpis lastnika); Cloudflare naslov zavrne že pri RCPT (550 5.7.1), ne po DATA; zdaj vrstica za vsako osebo, `has not confirmed the address yet, so no mail goes there`, in pot do potrditve; brez vnovičnega žetona; po zamisli lastnika, v kodi, potrjeno na VM 31. 12. 2026, v `mail on` in `mail test` |
 | 77 | `mlsk mail on`: če je nastavitev prava, prejemnik testa pa ni potrjen, se nastavitev in žeton ne shranita | najdeno 31. 12. 2026 (izpis lastnika); zdaj `[1] Turn it on`, `[2] Try again`, `[3] Not now, save nothing`, tudi drugod `Not now` pove, da se nič ne shrani; v kodi, na napravi še ni preizkušeno |
 | 78 | `mlsk people apply`: `needs the Vaultwarden account of the owner` zavaja, ker je `owner` tudi oseba s seznama | vprašanje lastnika 31. 12. 2026; zdaj `the main Vaultwarden account for this, the one from the installation`; potrjeno 31. 12. 2026, v kodi, na napravi še ni preizkušeno |
+| 79 | `mlsk people confirm` zahteva glavno geslo, tudi če povabila še nihče ni sprejel; imena so v eni dolgi vrstici, pri veliko osebah nepregledno | najdeno 31. 12. 2026 (lastnik); predlog: stanje prebere iz baze Vaultwarden brez gesla, geslo vpraša šele, ko je kaj narediti, vsaka oseba v svoji vrstici; še ni potrjeno |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
