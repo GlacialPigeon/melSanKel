@@ -27,6 +27,14 @@ run() {
 }
 part() { section "Restore $1/5: $2"; note "$3"; msg ''; }
 
+# The address of the backup comes first: everything after this uses the address of the server. Exit code 7: it moved, so this SSH session is over.
+if [[ -n "$(cfg network.move_to)" ]]; then
+  ensure_sudo
+  code=0
+  sudo python3 "$ROOT/src/server_address.py" move "$ROOT" "${SSH_CONNECTION:-}" || code=$?
+  if [[ "$code" == 3 || "$code" == 7 ]]; then exit 0; fi
+  if [[ "$code" != 0 ]]; then resume_install_err; exit "$code"; fi
+fi
 check_host
 channel="$(cfg notifications.channel)"
 if ! has_completed system; then

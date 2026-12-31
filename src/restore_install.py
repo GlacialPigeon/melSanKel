@@ -7,13 +7,14 @@
     active                     exit 0 while a confirmed restore is not finished (`bash install.sh continue` goes on with it)
     finish                     as the person: remove what only the restore needed
 
-Everything that can fail because of the person or the backup (a wrong key, a damaged file, another address) fails in `prepare`,
-before anything is installed. scripts/restore.sh then does the work. The key is never saved. The unpacked data is readable by
+Everything that can fail because of the person or the backup (a wrong key, a damaged file, another network) fails in `prepare`,
+before anything is installed. The address of the backup is set on this device, or reserved in the router: the person chooses. scripts/restore.sh then does the work. The key is never saved. The unpacked data is readable by
 root only and is deleted at the end.
 """
 from __future__ import annotations
 
 import datetime
+import ipaddress
 import json
 import os
 import shutil
@@ -172,13 +173,45 @@ def compare(facts: dict, found: dict) -> list[tuple[str, str, str]]:
 
 def advice(different: list[tuple[str, str, str]], facts: dict) -> list[str]:
     old, names, hints = facts['host'], {label for label, _, _ in different}, []
-    if 'Address' in names:
-        hints.append(f"Reserve {old['lan_ip']} for the network card of this server in your router, restart the server and run this again.")
     if names & {'User', 'User id'}:
         hints.append(f"Sign in as {old['username']} with user id {old['uid']}. The first user of a new system has 1000.")
     if 'System' in names:
         hints.append(f"Install {old['os_id'].capitalize()}, as on the old server.")
     return hints
+
+
+def address(wanted: str, network: dict) -> dict | None:
+    """How this device gets the address of the backup: what the settings need for it, or None when the person reserves it in the router."""
+    import dhcp_probe
+    import server_address
+    import static_ip
+    interface, now = network['interface'], network['host_ip']
+    with Progress('Checking the address') as progress:
+        here = server_address.network_of(interface, now)
+        used = here is not None and ipaddress.IPv4Address(wanted) in here and (wanted == network['gateway'] or server_address.in_use(wanted, interface))
+        progress.clear()
+    if here is not None and ipaddress.IPv4Address(wanted) not in here:
+        raise RuntimeError(f'The backup needs the address {wanted}, but this server is in the network {here}.\n'
+                           'Connect it to the network of the old server and run this again.')
+    if used:
+        raise RuntimeError(f'Another device in your network uses {wanted}. If it is the old server, turn it off and run this again.')
+    heading('SERVER ADDRESS')
+    print(f'  The server needs the address from the backup, {wanted}. It has {now} now.\n')
+    if here is not None and static_ip.detect_system(interface):
+        print('  [1] Set it on this server (recommended)')
+        print('      melSanKel does this. If the connection is lost, the change undoes itself.')
+        print('  [2] Reserve it in the router')
+        print('      You do this yourself. Then restart the server and run this again.\n')
+        if choice(('1', '2')) == '1':
+            reserve = dhcp_probe.gives(interface, wanted)
+            return {'stable_ip': 'installer', 'move_to': wanted, **({} if reserve is None else {'reserve': reserve})}
+        blank_line()
+    static_ip.show_reservation(wanted, interface)
+    blank_line()
+    print('  Then restart the server and run this again:')
+    blank_line()
+    command_block('bash install.sh restore')
+    return None
 
 
 def settings(facts: dict, found: dict) -> dict:
@@ -236,11 +269,18 @@ def prepare(source: str | None) -> int:
         if not facts:
             raise RuntimeError('The settings in the backup could not be read. Nothing was changed.')
         different = compare(facts, found)
-        if different:
+        others = [item for item in different if item[0] != 'Address']
+        if others:
             from backup_restore import refusal
-            raise RuntimeError(refusal(different, advice(different, facts)))
+            raise RuntimeError(refusal(others, advice(others, facts)))
         config = settings(facts, found)
-        config['network']['stable_ip'] = setup_config._server_address_choice(None, config['network']['interface'], config['network']['host_ip'], other_address=False)
+        if different:
+            change = address(facts['host']['lan_ip'], config['network'])
+            if change is None:
+                return 1
+            config['network'].update(change)
+        else:
+            config['network']['stable_ip'] = setup_config._server_address_choice(None, config['network']['interface'], config['network']['host_ip'], other_address=False)
         setup_config.validate(config)
         summary(facts, config)
         from backup_restore import restore_word

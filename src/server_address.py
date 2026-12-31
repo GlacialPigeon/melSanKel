@@ -43,6 +43,10 @@ def _network(interface: str, current: str, runner) -> ipaddress.IPv4Network | No
     return None
 
 
+def network_of(interface: str, current: str) -> ipaddress.IPv4Network | None:
+    return _network(interface, current, static_ip.run)
+
+
 def _knock(address: str) -> None:
     """One empty packet, so that the kernel asks the network who has this address. Needs no root and no ping."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
@@ -201,6 +205,7 @@ def _change(config: dict, new: str, old: str) -> None:
 
 
 def move(root: str, ssh: str = '') -> int:
+    import restore_install
     import setup_config
     from interaction import Paused, _read, choice
     from terminal_format import Progress, blank_line, output as print, status
@@ -246,12 +251,14 @@ def move(root: str, ssh: str = '') -> int:
         status('', f'The server did not move to {new}: {reason}', 'error', file=sys.stderr)
         if undone:
             print('  The previous network settings are back.')
-        print(f'\n  [1] Try again\n  [2] Enter another address\n  [3] Keep {old}\n  [4] Pause installation\n')
+        # A restore needs exactly the address of the backup.
+        options = ('Try again', 'Pause the restore') if restore_install.state() else ('Try again', 'Enter another address', f'Keep {old}', 'Pause installation')
+        print('\n' + '\n'.join(f'  [{number}] {text}' for number, text in enumerate(options, 1)) + '\n')
         try:
-            selected = choice(('1', '2', '3', '4'))
+            selected = choice(tuple(str(number) for number in range(1, len(options) + 1)))
         except EOFError:
             raise Paused() from None
-        if selected == '4':
+        if selected == str(len(options)):
             raise Paused()
         if selected == '2':
             try:

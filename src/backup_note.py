@@ -46,8 +46,8 @@ Newest backup: {manager.archive_time(archive)}
    System            {facts['os_id'].capitalize()} {facts['os_version']} (no desktop needed)
    User              {user_id}
    Address on LAN    {facts['lan_ip']} ({kept})
-                     Give the new device this address before you start: reserve it in your router
-                     for the new network card, then restart the server.
+                     The restore can set it on the new device. The device has to be in the same network
+                     as before, and the old server has to be off.
    Domain            {facts['domain']} (it comes from the backup, you do not type it)
 
    This may be different: the name of the server (it was {system['hostname']}), the network card (it was {network['interface']}),

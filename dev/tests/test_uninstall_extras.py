@@ -59,6 +59,7 @@ class Extras(unittest.TestCase):
         text, _ = self.remove(self.disk)
         self.assertIn('This also deletes the files in Nextcloud and the documents in Paperless.', text)
         self.assertIn('The disk with the backups of the computers is not connected. They stay on it.', text)
+        self.assertRegex(' '.join(text.split()), 'Stays .* Computers ' + str(self.disk / 'melsankel-computers'))
 
 
 if __name__ == '__main__':

@@ -3,6 +3,7 @@
 import contextlib
 import hashlib
 import io
+import ipaddress
 import json
 import os
 import shutil
@@ -129,7 +130,7 @@ class Settings(unittest.TestCase):
 
     def test_what_must_match_and_what_need_not(self):
         self.assertEqual(r.compare(backup(os_version='12', architecture='x86_64'), device()), [])
-        for change, word in (({'lan_ip': '192.0.2.99'}, 'router'), ({'username': 'other'}, 'Sign in as other'), ({'uid': '1007'}, 'user id 1007'),
+        for change, word in (({'username': 'other'}, 'Sign in as other'), ({'uid': '1007'}, 'user id 1007'),
                              ({'os_id': 'ubuntu'}, 'Install Ubuntu')):
             facts = backup(**change)
             lines = r.compare(facts, device())
@@ -183,7 +184,7 @@ class Prepare(unittest.TestCase):
         self.assertEqual(self.roots, ['unpack', 'facts'])
 
     def test_nothing_is_left_when_it_stops(self):
-        for change in ({'word': 'no'}, {'facts': backup(lan_ip='192.0.2.99')}, {'code': 1}):
+        for change in ({'word': 'no'}, {'facts': backup(uid='1007')}, {'code': 1}):
             with self.subTest(change=list(change)):
                 self.word, self.facts, self.code, self.roots = 'RESTORE', backup(), 0, []
                 vars(self).update(change)
@@ -200,6 +201,41 @@ class Prepare(unittest.TestCase):
         self.target.write_text('installed')
         with self.assertRaisesRegex(RuntimeError, 'sudo mlsk backup restore FILE'):
             self.prepare()
+
+
+    def another_address(self, wanted='192.0.2.99', used=False, system='networkd', answer='1', gives=None):
+        import dhcp_probe
+        import server_address
+        import static_ip
+        self.facts, self.roots = backup(lan_ip=wanted), []
+        with patch.object(server_address, 'network_of', lambda *_: ipaddress.ip_network('192.0.2.0/24')), patch.object(server_address, 'in_use', lambda *_: used), \
+                patch.object(static_ip, 'detect_system', lambda _: system), patch.object(dhcp_probe, 'gives', lambda *_: gives), patch.object(r, 'choice', lambda _: answer):
+            return self.prepare()
+
+    def test_the_address_of_the_backup_is_set_on_this_server(self):
+        code, text = self.another_address(gives=True)
+        now = sample_config()['network']['host_ip']
+        self.assertEqual(code, 0)
+        self.assertIn(f'The server needs the address from the backup, 192.0.2.99. It has {now} now.', ' '.join(text.split()))
+        self.assertIn('192.0.2.99, set on this server', text)
+        network = setup_config.load(self.target)['network']
+        self.assertEqual((network['host_ip'], network['move_to'], network['stable_ip'], network['reserve']), (now, '192.0.2.99', 'installer', True))
+
+    def test_the_router_or_a_network_that_cannot_be_set(self):
+        for options in ({'answer': '2'}, {'system': None}):
+            code, text = self.another_address(**options)
+            self.assertEqual((code, self.roots[-1], self.target.exists()), (1, 'discard', False))
+            self.assertIn('Reserve this address in your router', text)
+            self.assertIn('bash install.sh restore', text)
+            self.assertEqual('[1] Set it' in text, 'answer' in options)
+
+    def test_an_address_that_is_not_possible(self):
+        for options, message in (({'used': True}, 'Another device in your network uses 192.0.2.99. If it is the old server, turn it off'),
+                                 ({'wanted': '198.51.100.7'}, 'needs the address 198.51.100.7, but this server is in the network 192.0.2.0/24.')):
+            with self.assertRaisesRegex(RuntimeError, message):
+                self.another_address(**options)
+            self.assertFalse(self.target.exists())
+            self.assertEqual(self.roots[-1], 'discard')
 
 
 class Unpack(unittest.TestCase):

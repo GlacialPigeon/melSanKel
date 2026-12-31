@@ -198,6 +198,7 @@ def describe(root: Path, storage_available: bool = True, config: dict | None = N
             "user_app_list": user_apps,
             "kept_data": kept,
             "kept_data_not_connected": not_connected,
+            "kept_places": [str(module.kept_in(root)) for module in plugins.load('services') if hasattr(module,'kept_in') and root/module.ID in owned and not module.kept_in(root).is_dir()],
             "packages": managed_packages(events),
             PULLED_IN: pulled_in(events),
             "tracked_file_changes": files,
@@ -233,7 +234,8 @@ def _stays(details: dict) -> list:
     """What is still there afterwards, one place per line."""
     rows=[] if details.get('docker',{}).get('ours') else [('Docker','it was here before melSanKel')]
     places=[path for path in [details.get('backup_path')] if path]+[remote['location'] for remote in details.get('remote_backups',[])]
-    return rows+([('Backups' if number==0 else ' ',color(place,'cyan')) for number,place in enumerate(places)] or [('Backups','there are none')])
+    rows+=[('Backups' if number==0 else ' ',color(place,'cyan')) for number,place in enumerate(places)] or [('Backups','there are none')]
+    return rows+[('Computers' if number==0 else ' ',color(place,'cyan')) for number,place in enumerate(details.get('kept_places',[]))]
 
 
 def _checkout(config: dict | None) -> list:

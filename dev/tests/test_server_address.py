@@ -192,6 +192,15 @@ class Move(unittest.TestCase):
         self.assertEqual((code, address, self.changes), (0, OLD, []))
         self.assertNotIn('settings are back', text)
 
+    def test_a_restore_keeps_no_other_address(self):
+        import restore_install
+        with patch.object(restore_install, 'state', lambda: {'archive': 'x'}):
+            code, address, _wanted, text = self.go([RuntimeError('No answer.'), None], ['', '1'])
+            self.assertEqual((code, address), (a.SESSION_OVER, NEW))
+            self.assertIn('  [1] Try again\n  [2] Pause the restore\n', text)
+            self.assertNotIn('Keep', text)
+            self.assertEqual(self.go([RuntimeError('No answer.')], ['', '2'])[:3], (3, OLD, NEW))
+
     def test_no_answer_pauses(self):
         self.assertEqual(self.go([], [])[:3], (3, OLD, NEW))
 
@@ -321,19 +330,21 @@ class Installer(unittest.TestCase):
     """continue.sh: the move is first, and its answer decides whether the installation goes on in this session."""
 
     def test_the_move_is_before_step_1(self):
-        for code, goes_on in ((7, False), (0, True)):
+        for code, goes_on, script in ((7, False, 'continue'), (0, True, 'continue'), (7, False, 'restore'), (0, True, 'restore')):
             with tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
                 env = fixture(root)
                 config = setup_config.load(Path(env['MLSK_CONFIG']))
                 config['network'].update(stable_ip='installer', move_to=NEW)
                 setup_config.save(Path(env['MLSK_CONFIG']), config, replace=True)
+                if script == 'restore':
+                    (Path(env['MLSK_CONFIG']).parent / 'restore.json').write_text('{"archive": "x"}')
                 with (root / 'scripts/common.sh').open('a') as out:
                     out.write(f'\ncheck_host() {{ echo "HOST CHECK" >>"{root}/trace"; exit 0; }}\n')
                 executable(root, 'sudo', '[[ "$1" == -n || "$1" == -v ]] && exit 0\nexec "$@"\n')
                 executable(root, 'python3', f'case "$1" in */server_address.py) echo "$2 $3 $4" >>"{root}/trace"; exit {code} ;; esac\n'
                                             f'exec "{sys.executable}" "$@"\n')
-                status, output = terminal(['bash', str(ROOT / 'scripts/continue.sh'), str(root)], {**env, 'SSH_CONNECTION': SSH}, '')
+                status, output = terminal(['bash', str(ROOT / f'scripts/{script}.sh'), str(root)], {**env, 'SSH_CONNECTION': SSH}, '')
                 self.assertEqual(status, 0, output)
                 self.assertEqual((root / 'trace').read_text().splitlines(), [f'move {root} {SSH}'] + (['HOST CHECK'] if goes_on else []))
 
