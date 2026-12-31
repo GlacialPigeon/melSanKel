@@ -203,6 +203,22 @@ for _ in range(20):
 assert papers('bor.example', '&query=invoice') == ['own', 'scan2'] and papers('cene.example', '&query=invoice') == []
 print('OK    Paperless: the owner sees everything, the group its scans, nobody else anything, also in the search', flush=True)
 
+
+def paperless(user, path, method='GET', **values):
+    status, body = request('paperless', path, user, passwords[user, 'paperless'], method, json.dumps(values).encode() if values else None, 'application/json' if values else '')
+    assert status == 200, (path, status, body[:300])
+    return json.loads(body)
+
+
+own = next(item['id'] for item in paperless('bor.example', '/api/documents/?page_size=50')['results'] if item['title'] == 'own')
+cene = next(item['id'] for item in paperless('bor.example', '/api/users/')['results'] if item['username'] == 'cene.example')
+assert any(item['name'] == GROUP for item in paperless('bor.example', '/api/groups/')['results'])
+for listed_there in ([cene], []):
+    paperless('bor.example', f'/api/documents/{own}/', 'PATCH', set_permissions={'view': {'users': listed_there, 'groups': []}, 'change': {'users': [], 'groups': []}})
+    assert papers('cene.example') == (['own'] if listed_there else []), listed_there
+assert request('paperless', f'/api/users/{cene}/', 'bor.example', passwords['bor.example', 'paperless'], 'PATCH', b'{"first_name": "x"}', 'application/json')[0] == 403
+print('OK    Paperless: a person can share a document and take it back, and changes nobody else', flush=True)
+
 bor.accept()
 print('INFO  watch:', subprocess.run(['sudo', '/usr/bin/python3', '-c', "import sys; sys.path.insert(0, sys.argv[1]); import plugins, watch, pathlib; print(plugins.get('services', 'vaultwarden').watch(pathlib.Path('/opt/stacks'), 0, watch.Reading))",
                                  str(ROOT / 'src')], capture_output=True, text=True))

@@ -11,7 +11,7 @@ from rest_framework.authtoken.models import Token
 REQUEST = globals().get('REQUEST') or {}
 EVERYBODY, IT, OWN = 'everybody', 'it', 'melSanKel: '
 WORK = ['document', 'tag', 'correspondent', 'documenttype', 'note', 'savedview']
-SEE = ['storagepath', 'customfield', 'paperlesstask', 'workflow']
+SEE = ['storagepath', 'customfield', 'paperlesstask', 'workflow', 'user', 'group']  # the names of the people and groups, to share a document with them
 MANAGE = ['storagepath', 'customfield']  # not the workflows: with one of them a person gets the documents of others (B38)
 
 
