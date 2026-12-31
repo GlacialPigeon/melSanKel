@@ -42,7 +42,8 @@ ub.change_mail(mail_servername='mailpit', mail_serverport=1025, mail_username=''
 print('INFO  mail:', json.dumps(ub.call('settings', sa='mail')['settings']))
 sent = ub.call('settings', sa='mail_save', testmailaddr='admin@example.com', mail_servername='mailpit', mail_serverport=1025, mail_username='', mail_password='', mail_from='server@example.com', mail_ssl_only='false', mail_check_certificate='false', mail_admin_addrs='admin@example.com')
 print('INFO  test mail:', json.dumps({k: v for k, v in sent.items() if k != 'navitems'})[:400])
-until(lambda: mailpit('messages')['total'], seconds=60); print('OK    UrBackup sends its mail to Mailpit, to', mailpit('messages')['messages'][0]['To'][0]['Address'])
+until(lambda: mailpit('messages')['total'], seconds=60); first = mailpit('messages')['messages'][0]; print('OK    UrBackup sends its mail to Mailpit:', first['Subject'], '|', json.dumps({k: first.get(k) for k in ('From', 'To', 'Bcc')}))
+assert 'admin@example.com' in json.dumps(first)  # without a To, so it stands under Bcc
 number, key = ub.add('Reception'); print('INFO  new:', number, len(key), '| again:', ub.add('Reception'), '| list:', json.dumps(ub.computers())[:700])
 def program(os_name):
     try:
