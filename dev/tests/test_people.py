@@ -170,6 +170,16 @@ class File(Case):
         self.assertIn('people.yaml', backup_inventory.CONTROL_FILES)
 
 
+class TheFile(unittest.TestCase):
+    def test_a_person_written_like_the_example(self):
+        text = people.dump(people.checked({'groups': {'Sales': {}}, 'people': [{'name': 'Ana', 'email': 'ana@example.com', 'roles': ['owner']}]}))
+        more = text + '  - name: Bo Example\n    email: bo@example.com\n    roles: [user]\n    groups: [Sales]\n'
+        self.assertEqual([person['name'] for person in people.parse(more)['people']], ['Ana', 'Bo Example'])
+        with self.assertRaises(people.Problems) as raised:
+            people.parse(more.replace('    roles: [user]', '\troles: [user]'))
+        self.assertRegex(raised.exception.found[0], r'^Line \d+ starts with a tab\. Use spaces$')
+
+
 class Numbers(Case):
     def test_more_numbers(self):
         for typed, wanted in (('3 1', ['1', '3']), ('1,3', ['1', '3']), ('2', ['2']), ('4', ['4'])):

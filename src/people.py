@@ -137,13 +137,20 @@ def parse(text: str) -> dict:
     try:
         return checked(yaml.safe_load(text))
     except yaml.YAMLError as error:
+        tab = next((number for number, line in enumerate(text.splitlines(), 1) if '\t' in line[:len(line) - len(line.lstrip())]), None)
+        if tab:
+            raise Problems(f'Line {tab} starts with a tab. Use spaces') from None
         mark = getattr(error, 'problem_mark', None)
         raise Problems(f'Line {mark.line + 1} is not written correctly. Compare it with the example at the top' if mark else 'The file cannot be read') from None
 
 
 def dump(data: dict) -> str:
     import yaml
-    return HEADER + '\n' + yaml.safe_dump(data, sort_keys=False, allow_unicode=True, default_flow_style=None, width=1000)
+
+    class Dumper(yaml.SafeDumper):
+        def increase_indent(self, flow=False, indentless=False):  # two spaces before `- name`, as in the example at the top
+            return super().increase_indent(flow, False)
+    return HEADER + '\n' + yaml.dump(data, Dumper=Dumper, sort_keys=False, allow_unicode=True, default_flow_style=None, width=1000)
 
 
 def load(root) -> dict:
