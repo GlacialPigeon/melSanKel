@@ -36,6 +36,28 @@ def domain_ok(name: str) -> bool:
             and not parts[-1].isdigit() and parts[-1] not in _NOT_PUBLIC and not name.endswith(_OF_OTHERS))
 
 
+DOMAIN_READY = "Is your domain in Cloudflare and shown there as Active?"
+DOMAIN_DONE = "It is Active, go on"
+
+
+def domain_steps() -> list[str]:
+    return ["  You need a domain of your own. You can buy one at any registrar, or in",
+            "  Cloudflare: then it is Active without steps 3 to 6.",
+            "",
+            f"  1. Create a free account: {HOME}",
+            "  2. Turn on two-factor sign-in in your profile. This account controls your",
+            "     domain.",
+            "  3. Choose Domains, then Onboard a domain. Enter your domain and choose the",
+            "     Free plan.",
+            "  4. Look through the DNS records. If the domain has a website or mail, compare",
+            "     them with the records at your registrar and add what is missing.",
+            "  5. Cloudflare shows two nameservers. Sign in where you bought the domain,",
+            "     turn off DNSSEC if it is on, and replace the nameservers there with",
+            "     these two.",
+            "  6. Wait until Domains shows Active. It can take up to 24 hours, and",
+            "     Cloudflare sends you an email."]
+
+
 def domain_help() -> list[str]:
     return [f"  Enter the domain that Cloudflare shows as Active, for example {DOMAIN_EXAMPLE}.",
             "  Best is a domain that has no website or mail. One that is in use works too, the next question asks for it."]

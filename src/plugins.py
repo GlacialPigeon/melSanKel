@@ -50,6 +50,9 @@ INTERFACES: dict[str, dict] = {
             "RENEWED": bool,           # the domain is paid for and ends when nobody renews it (`mlsk handover`)
             "ONLY_PIHOLE": bool,       # only the DNS of this server knows the domain, so every device must use it
             "full_name": callable,     # (text) -> the whole domain, when the person types only a part of it
+            "domain_steps": callable,  # () -> list of text lines: how to get the domain; needs the next two
+            "DOMAIN_READY": str,       # the question before it, "Yes" goes on without the steps
+            "DOMAIN_DONE": str,        # the choice below the steps
             "HOME": str,               # page for the link on the Homepage, default is SITE
             "token_steps": callable,   # () -> list of text lines below SITE: how to make the token
             "token_problem": callable,  # (token, domain) -> why it cannot be used, asked before the certificate, or ''

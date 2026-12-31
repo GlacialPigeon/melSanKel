@@ -756,6 +756,7 @@ def _setup_once(path: Path | None = None, fresh: bool = False) -> dict:
     _heading("SETTINGS")
     provider = _choose_provider(progress)
     if "domain" not in progress.values:  # after a pause the answer is there already, and only it is shown
+        _domain_is_ready(provider)
         for line in provider.domain_help():
             print(line)
         # The name is part of every address, of the certificate and of the passkeys in Vaultwarden.
@@ -939,6 +940,23 @@ def _choose_provider(progress):
 ACCESS_QUESTION = ("How do you want to reach your services from outside?\n"
                    "At home or in the office they work without this. No router ports are opened.")
 ACCESS_LATER = "Only in this network. You can add it later with: mlsk access"
+
+
+def _domain_is_ready(provider) -> None:
+    """Somebody who never used this provider gets the way to the domain first (finding 13). Nothing is stored: after a pause it is asked again."""
+    if not hasattr(provider, "domain_steps") or answers.lookup("domain") is not None:
+        return
+    if _menu(["Yes", "Not yet, show me how"], provider.DOMAIN_READY) == "1":
+        blank_line()
+        return
+    blank_line()
+    for line in provider.domain_steps():
+        print(line)
+    print("\n  You can leave now with Ctrl+C. Your answers are saved. Go on later with:\n")
+    command_block("bash install.sh continue")
+    blank_line()
+    _menu([provider.DOMAIN_DONE])
+    blank_line()
 
 
 IN_USE_QUESTION = "Is this domain already used for a website or for mail?"
