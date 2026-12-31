@@ -210,13 +210,13 @@ def paperless(user, path, method='GET', **values):
     return json.loads(body)
 
 
-own = next(item['id'] for item in paperless('bor.example', '/api/documents/?page_size=50')['results'] if item['title'] == 'own')
-cene = next(item['id'] for item in paperless('bor.example', '/api/users/')['results'] if item['username'] == 'cene.example')
+mine = next(item['id'] for item in paperless('bor.example', '/api/documents/?page_size=50')['results'] if item['title'] == 'own')
+number = next(item['id'] for item in paperless('bor.example', '/api/users/')['results'] if item['username'] == 'cene.example')
 assert any(item['name'] == GROUP for item in paperless('bor.example', '/api/groups/')['results'])
-for listed_there in ([cene], []):
-    paperless('bor.example', f'/api/documents/{own}/', 'PATCH', set_permissions={'view': {'users': listed_there, 'groups': []}, 'change': {'users': [], 'groups': []}})
+for listed_there in ([number], []):
+    paperless('bor.example', f'/api/documents/{mine}/', 'PATCH', set_permissions={'view': {'users': listed_there, 'groups': []}, 'change': {'users': [], 'groups': []}})
     assert papers('cene.example') == (['own'] if listed_there else []), listed_there
-assert request('paperless', f'/api/users/{cene}/', 'bor.example', passwords['bor.example', 'paperless'], 'PATCH', b'{"first_name": "x"}', 'application/json')[0] == 403
+assert request('paperless', f'/api/users/{number}/', 'bor.example', passwords['bor.example', 'paperless'], 'PATCH', b'{"first_name": "x"}', 'application/json')[0] == 403
 print('OK    Paperless: a person can share a document and take it back, and changes nobody else', flush=True)
 
 bor.accept()
