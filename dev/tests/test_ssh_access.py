@@ -109,7 +109,7 @@ class Case(unittest.TestCase):
         return screen.getvalue()
 
     def sign_in(self, number=1, account='gregor'):
-        self.system.log.append(f'Accepted publickey for {account} from 192.0.2.9 port 5 ssh2: ED25519 {ssh_access.read_key(public(number))["fingerprint"]}')
+        self.system.log.append(f'1798800000.123456 office sshd-session[12]: Accepted publickey for {account} from 192.0.2.9 port 5 ssh2: ED25519 {ssh_access.read_key(public(number))["fingerprint"]}')
 
     def ready(self, *more):
         ssh_access.first_user('gregor')
@@ -173,7 +173,7 @@ class Setup(Case):
         self.system.keys['gregor'] = [public(1)]
         for line, wanted in (('Accepted password for gregor from 192.0.2.9 port 5 ssh2', 'password'), ('Accepted publickey for gregor from 192.0.2.9 port 5 ssh2: ED25519 SHA256:other', None),
                              ('Accepted publickey for gregorx from 192.0.2.9 port 5 ssh2: ED25519 ' + ssh_access.read_key(public(1))['fingerprint'], None)):
-            self.system.log = [line]
+            self.system.log = ['1798800000.123456 office sshd[7]: ' + line]
             self.assertEqual(ssh_access.signed_in('gregor', 0), wanted)
 
     def test_a_restart_during_the_trial(self):
@@ -242,14 +242,19 @@ class Users(Case):
     def test_the_overview_and_the_removal(self):
         self.assertIn('Everybody with a password of this server can sign in', self.run_it(command.show))
         self.ready('Drago Example')
-        text = self.run_it(command.show)
-        self.assertIn('  gregor         1 key\n  Drago Example  drago-example, 1 key\n', text)
+        self.sign_in()
+        self.system.log.append('1798790000.000001 office sshd[7]: Accepted password for gregor from 192.0.2.9 port 5 ssh2')
+        when = command.format_time(1798800000)
+        self.assertIn(f'  gregor                        1 key  last sign-in {when}\n  Drago Example  drago-example  1 key  no sign-in seen\n', self.run_it(command.show))
+        self.system.log.clear()  # the log of the system is gone, the time stays
+        self.assertIn(f'last sign-in {when}', self.run_it(command.show))
+        self.assertEqual([user['last_sign_in'] for user in ssh_access.as_data()['users']], ['2027-01-01T10:40:00Z', None])
         self.assertEqual(ssh_access.staying(), ['drago-example'])
         ssh_access.undo()
         self.assertFalse(self.system.has('groupdel'), 'the file is still there and needs the group')
         ssh_access.CONFIG.unlink()
         ssh_access.undo()
-        self.assertTrue(self.system.has('groupdel', ssh_access.GROUP) and not ssh_access.STATE.exists())
+        self.assertTrue(self.system.has('groupdel', ssh_access.GROUP) and list(ssh_access.STATE.parent.iterdir()) == [])
 
 
 class Acting(unittest.TestCase):

@@ -1,4 +1,4 @@
-"""See p18_ssh.sh. Runs as root. Mia installed melSanKel, Drago gets access to the server."""
+"""See p18_ssh.sh. Runs as root. Nina installed melSanKel, Drago gets access to the server."""
 import os
 import pwd
 import socket
@@ -62,36 +62,36 @@ Path('/etc/ssh/sshd_config.d/50-test.conf').write_text('PasswordAuthentication y
 run('systemctl', 'restart', 'ssh.service')
 if subprocess.run(['getent', 'group', 'docker'], capture_output=True).returncode:
     run('groupadd', 'docker')
-run('useradd', '-m', '-s', '/bin/bash', '-G', 'sudo,docker', 'mia')
-run('chpasswd', input=f'mia:{PASSWORD}\nroot:{PASSWORD}\n')
-mia = pwd.getpwnam('mia')
+run('useradd', '-m', '-s', '/bin/bash', '-G', 'sudo,docker', 'nina')
+run('chpasswd', input=f'nina:{PASSWORD}\nroot:{PASSWORD}\n')
+nina = pwd.getpwnam('nina')
 from _sample_config import sample_config
 import setup_config
-config = sample_config('mia', uid=mia.pw_uid, gid=mia.pw_gid, ip=HERE)
+config = sample_config('nina', uid=nina.pw_uid, gid=nina.pw_gid, ip=HERE)
 config['system']['architecture'] = os.uname().machine
-file = Path(mia.pw_dir) / '.config/melsankel/config.toml'
+file = Path(nina.pw_dir) / '.config/melsankel/config.toml'
 setup_config.save(file, config)
 (STACKS / '_lab').mkdir(parents=True)
 (STACKS / '_lab/apps.json').write_text('[]')
 run('bash', '-c', f'die(){{ echo "$*"; exit 1; }}; source {ROOT}/scripts/lab-sources.sh; lab_install_sources {ROOT} {STACKS}/_lab')
 import history
 history.installed(STACKS, 'test')
-run('chown', '-R', 'mia:mia', file.parent.parent, STACKS)
+run('chown', '-R', 'nina:nina', file.parent.parent, STACKS)
 Path('/etc/melsankel-config-path').write_text(str(file) + '\n')
 Path('/usr/local/bin/mlsk').write_text(f'#!/usr/bin/env bash\nexec /usr/bin/python3 {STACKS}/_lab/labctl.py "$@"\n')
 os.chmod('/usr/local/bin/mlsk', 0o755)
 import change_journal
 import ssh_access
-assert with_password('mia') and with_password('root')
+assert with_password('nina') and with_password('root')
 ok('everybody signs in with a password before')
 
 # --- nobody answers
-ssh_access.first_user('mia')
+ssh_access.first_user('nina')
 ssh_access.TRIAL = 6
 ssh_access.turn_on()
-assert ssh_access.is_on() and not with_password('mia') and not with_password('root')
+assert ssh_access.is_on() and not with_password('nina') and not with_password('root')
 time.sleep(15)
-assert not ssh_access.is_on() and with_password('mia') and ssh_access.load()['trial'] is None, ssh_access.load()
+assert not ssh_access.is_on() and with_password('nina') and ssh_access.load()['trial'] is None, ssh_access.load()
 assert not [item for item in change_journal.plan() if item['path'] == str(ssh_access.CONFIG)]
 ok('without an answer the old settings come back by themselves, and the journal is clean')
 ssh_access.TRIAL = 300
@@ -99,30 +99,30 @@ ssh_access.turn_on()
 ssh_access.save({**ssh_access.load(), 'trial': int(time.time()) - 1})  # as after a restart in the middle
 run('systemctl', 'stop', ssh_access.TIMER + '.timer')
 run('/usr/local/bin/mlsk', 'internal', 'ssh-back')
-assert not ssh_access.is_on() and with_password('mia')
+assert not ssh_access.is_on() and with_password('nina')
 ok('a restart in the middle does not leave the trial on')
 
 # --- setup, as a person does it
-run('gpasswd', '-d', 'mia', ssh_access.GROUP)
+run('gpasswd', '-d', 'nina', ssh_access.GROUP)
 ssh_access.STATE.unlink()
-run('runuser', '-u', 'mia', '--', 'rm', '-rf', mia.pw_dir + '/.ssh')
-terminal = pexpect.spawn('sshpass', ['-p', PASSWORD, 'ssh', '-tt', *OPTIONS, '-o', 'PubkeyAuthentication=no', f'mia@{HERE}'], encoding='utf-8', timeout=40, dimensions=(50, 120))
+run('runuser', '-u', 'nina', '--', 'rm', '-rf', nina.pw_dir + '/.ssh')
+terminal = pexpect.spawn('sshpass', ['-p', PASSWORD, 'ssh', '-tt', *OPTIONS, '-o', 'PubkeyAuthentication=no', f'nina@{HERE}'], encoding='utf-8', timeout=40, dimensions=(50, 120))
 terminal.logfile_read = sys.stdout
 terminal.expect(r'\$ ')
 terminal.sendline('mlsk ssh setup')
-terminal.expect('password for mia:')
+terminal.expect('password for nina:')
 terminal.sendline(PASSWORD)
 terminal.expect('Paste it here:')
-terminal.sendline(key('mia').read_text())
+terminal.sendline(key('nina').read_text())
 terminal.expect('This is the private key')
 terminal.expect('Paste it here:')
-terminal.sendline(key('mia').with_suffix('.pub').read_text().strip())
+terminal.sendline(key('nina').with_suffix('.pub').read_text().strip())
 terminal.expect('Waiting for the sign-in')
 time.sleep(2)
-assert with_password('mia')
+assert with_password('nina')
 terminal.expect('used the password, not the key')
-assert with_key('mia', 'mia').returncode == 0
-terminal.expect('mia signed in with the key')
+assert with_key('nina', 'nina').returncode == 0
+terminal.expect('nina signed in with the key')
 terminal.expect(r'\[2\] Cancel')
 terminal.expect('Choice:')
 time.sleep(1)
@@ -132,14 +132,14 @@ terminal.expect('Choice:')
 terminal.sendline('1')
 terminal.expect('There was no new sign-in yet')
 terminal.expect('Choice:')
-assert with_key('mia', 'mia').returncode == 0
+assert with_key('nina', 'nina').returncode == 0
 time.sleep(1)
 terminal.sendline('1')
 terminal.expect('SSH is safe now')
-assert not with_password('mia') and not with_password('root')
-run('bash', '-c', f'mkdir -p /root/.ssh; cat {KEYS}/mia.pub >> /root/.ssh/authorized_keys; chmod 600 /root/.ssh/authorized_keys')
-assert with_key('root', 'mia').returncode != 0
-ok('setup: only the key of Mia opens the server, not a password and not root')
+assert not with_password('nina') and not with_password('root')
+run('bash', '-c', f'mkdir -p /root/.ssh; cat {KEYS}/nina.pub >> /root/.ssh/authorized_keys; chmod 600 /root/.ssh/authorized_keys')
+assert with_key('root', 'nina').returncode != 0
+ok('setup: only the key of Nina opens the server, not a password and not root')
 
 # --- somebody else
 terminal.expect(r'\$ ')
@@ -148,8 +148,8 @@ terminal.expect('will control the whole server')
 terminal.expect('Choice:')
 terminal.sendline('1')
 terminal.expect('public key of Drago Example:')
-terminal.sendline(key('mia').with_suffix('.pub').read_text().strip())
-terminal.expect('mia uses this key')
+terminal.sendline(key('nina').with_suffix('.pub').read_text().strip())
+terminal.expect('nina uses this key')
 terminal.expect('public key of Drago Example:')
 terminal.sendline(key('drago').with_suffix('.pub').read_text().strip())
 terminal.expect(r'First password for sudo:\s+(\S+)')
@@ -182,7 +182,11 @@ drago.expect('can sign in with this key too')
 drago.expect(r'\$ ')
 entry = history.load(STACKS, history.CHANGES)[-1]
 assert (entry['event'], entry['actor']['name']) == ('ssh.key_added', 'drago-example'), entry
-assert (STACKS / '_lab/history-changes.jsonl').stat().st_uid == mia.pw_uid
+assert (STACKS / '_lab/history-changes.jsonl').stat().st_uid == nina.pw_uid
+drago.sendline('mlsk ssh users')
+drago.expect(r'nina\s+1 key\s+last sign-in 20')
+drago.expect(r'Drago Example\s+drago-example\s+2 keys\s+last sign-in 20')
+drago.expect(r'\$ ')
 ok('Drago uses mlsk, and the history has his name')
 
 terminal.expect(r'\$ ')
@@ -193,7 +197,7 @@ terminal.sendline('3')
 terminal.expect('does not open the account')
 assert with_key('drago-example', 'drago2').returncode != 0 and with_key('drago-example', 'drago').returncode == 0
 terminal.expect(r'\$ ')
-terminal.sendline('mlsk ssh users remove mia')
+terminal.sendline('mlsk ssh users remove nina')
 terminal.expect('cannot remove yourself')
 terminal.expect(r'\$ ')
 terminal.sendline('mlsk ssh users remove Drago Example')
@@ -222,7 +226,7 @@ ok('Drago comes back')
 child = window('drago-example', 'drago')
 child.expect(r'\$ ')
 run('chpasswd', input=f'drago-example:{PASSWORD}\n')
-child.sendline('mlsk ssh users remove mia')
+child.sendline('mlsk ssh users remove nina')
 child.expect('password for drago-example:')
 child.sendline(PASSWORD)
 child.expect('goes on working with this account')
@@ -230,10 +234,10 @@ child.expect('Choice:')
 child.sendline('1')
 child.expect('can no longer sign in')
 child.expect(r'\$ ')
-assert with_key('mia', 'mia').returncode != 0
+assert with_key('nina', 'nina').returncode != 0
 child.sendline('mlsk history')
-child.expect('mia can no longer sign in')
-ok('without Mia melSanKel still works for Drago')
+child.expect('nina can no longer sign in')
+ok('without Nina melSanKel still works for Drago')
 
 # --- the removal of melSanKel
 change_journal.restore_files()

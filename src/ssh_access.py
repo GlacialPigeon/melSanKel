@@ -25,6 +25,7 @@ import change_journal
 
 CONFIG = Path('/etc/ssh/sshd_config.d/00-melsankel.conf')
 STATE = change_journal.STATE / 'ssh.json'
+SEEN = 'ssh-seen.json'  # beside it, written by the checks of the server too, so it can never undo a change of the list
 GROUP = 'mlsk-ssh'
 SSHD = '/usr/sbin/sshd'
 ADMIN = 'admin'       # the only kind now; another one can later be allowed only some commands
@@ -53,7 +54,10 @@ class Refused(RuntimeError):
 
 
 def _run(*command, text=None, check=True) -> str:
-    done = subprocess.run([str(part) for part in command], input=text, capture_output=True, text=True, timeout=60, check=False)
+    try:
+        done = subprocess.run([str(part) for part in command], input=text, capture_output=True, text=True, timeout=60, check=False)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f'{command[0]}: no answer for a minute') from None
     if check and done.returncode:
         raise RuntimeError(f'{command[0]}: ' + ((done.stderr or done.stdout).strip().splitlines() or ['failed'])[-1])
     return done.stdout
@@ -152,12 +156,16 @@ def load() -> dict:
 
 
 def save(state: dict) -> None:
-    STATE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix='.ssh-', dir=STATE.parent)
+    _write(STATE, state)
+
+
+def _write(file: Path, data: dict) -> None:
+    file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix='.ssh-', dir=file.parent)
     try:
         with os.fdopen(fd, 'w', encoding='utf-8') as stream:
-            json.dump(state, stream, ensure_ascii=False, indent=2)
-        os.replace(temporary, STATE)
+            json.dump(data, stream, ensure_ascii=False, indent=2)
+        os.replace(temporary, file)
     finally:
         Path(temporary).unlink(missing_ok=True)
 
@@ -382,26 +390,55 @@ def keep() -> bool:
     return True
 
 
+LOG = ('_COMM=sshd', '+', '_COMM=sshd-session')  # the newer versions sign people in with a program of its own
+SIGN_IN = re.compile(r'^(\d+)\.\d+ .*?: Accepted (\S+) for (\S+) from \S+ port \d+ ssh2(?:: \S+ (SHA256:\S+))?')
+
+
+def _sign_ins(since: float) -> list[tuple]:
+    """(when, account, how, fingerprint of the key) from the log of SSH itself."""
+    log = _run('journalctl', '--quiet', '--no-pager', '--output=short-unix', f'--since=@{int(since)}', '--grep=^Accepted ', *LOG, check=False)
+    return [(int(match[1]), match[3], match[2], match[4]) for match in map(SIGN_IN.match, log.splitlines()) if match]
+
+
 def signed_in(account: str, since: float) -> str | None:
-    """How somebody signed in with SSH after that moment: `key`, `password` or not at all. From the log of SSH itself."""
-    fingerprints = {one['fingerprint'] for one in keys(account)}
-    log, found = _run('journalctl', '--quiet', '--no-pager', '--output=cat', f'--since=@{int(since)}', '_COMM=sshd', '+', '_COMM=sshd-session', check=False), None
-    for line in log.splitlines():
-        match = re.match(rf'Accepted (\S+) for {re.escape(account)} from \S+ port \d+ ssh2(?:: \S+ (SHA256:\S+))?', line)
-        if match and match[1] == 'publickey' and match[2] in fingerprints:
+    """How somebody signed in with SSH after that moment: `key`, `password` or not at all."""
+    fingerprints, found = {one['fingerprint'] for one in keys(account)}, None
+    for _, who, how, fingerprint in _sign_ins(since):
+        if who == account and how == 'publickey' and fingerprint in fingerprints:
             return 'key'
-        if match and match[1] != 'publickey':
+        if who == account and how != 'publickey':
             found = 'password'
     return found
+
+
+def last_sign_ins() -> dict:
+    """{account: when}. The log of the system goes away after a while, on some systems with every restart, so the newest time is kept."""
+    file = STATE.with_name(SEEN)
+    try:
+        before = json.loads(file.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        before = {}
+    seen, now = dict(before.get('seen', {})), int(time.time())
+    try:
+        for when, account, *_ in _sign_ins(before.get('looked', 0)):
+            seen[account] = max(when, seen.get(account, 0))
+        _write(file, {'looked': now, 'seen': seen})
+    except (OSError, RuntimeError):
+        pass  # the next look finds them
+    return seen
 
 
 # --- for others --------------------------------------------------------------------------------------------------------------------------------
 
 def as_data() -> dict:
     """The state for another program, without names of files, addresses or the text beside a key."""
-    state = load()
+    state, seen = load(), last_sign_ins()
+
+    def moment(account):
+        return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(seen[account])) if account in seen else None
     return {'version': 1, 'on': is_on() and not state['trial'], 'trial': bool(state['trial']),
             'users': [{**{name: user[name] for name in ('id', 'name', 'account', 'type')},
+                       'last_sign_in': moment(user['account']),
                        'keys': [{'kind': key['kind'], 'fingerprint': key['fingerprint']} for key in keys(user['account'])] if exists(user['account']) else []}
                       for user in state['users']]}
 
@@ -419,6 +456,7 @@ def undo() -> list[dict]:
         if not is_on():  # somebody changed the file, so it is still there and needs the group
             _run('groupdel', GROUP, check=False)
             STATE.unlink(missing_ok=True)
+            STATE.with_name(SEEN).unlink(missing_ok=True)
     except (OSError, RuntimeError, ValueError) as error:
         return [{'path': str(CONFIG), 'status': 'MANUAL_REVIEW', 'detail': str(error)}]
     return []

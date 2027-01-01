@@ -13,6 +13,7 @@
       "name": "Ana Example",
       "account": "ana-example",
       "type": "admin",
+      "last_sign_in": "2027-01-05T15:40:00Z",
       "keys": [{"kind": "ssh-ed25519", "fingerprint": "SHA256:..."}]
     }
   ]
@@ -26,6 +27,7 @@
 | `trial` | It was just turned on and nobody confirmed it yet. Without an answer the old settings come back after 5 minutes. |
 | `id` | Stays the same when somebody comes back later. |
 | `type` | `admin` controls the whole server. Others can come. |
+| `last_sign_in` | The last sign-in with SSH in UTC, or `null` when none was seen. |
 | `keys` | The public keys of the person. The text beside a key is left out, because it can hold a name or an address. |
 
 The command needs sudo and changes nothing.

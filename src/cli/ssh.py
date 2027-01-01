@@ -1,6 +1,6 @@
 """mlsk ssh: who signs in to this server, with a key each (src/ssh_access.py). These accounts have nothing to do with `mlsk people`."""
 import contextlib, json, os, platform, sys, time
-from terminal_format import Progress, blank_line, columns, command_block as _commands, heading as _heading, status as _status
+from terminal_format import Progress, blank_line, columns, command_block as _commands, display_width, format_time, heading as _heading, status as _status
 from terminal_format import output as print
 import access
 import acting
@@ -92,7 +92,9 @@ def _tidy():
 def after_a_start():
     """A restart during a trial also ends its timer. The checks of the server look too, and never fail because of it."""
     if os.geteuid()!=0:return
-    with contextlib.suppress(OSError,RuntimeError,ValueError):_tidy()
+    with contextlib.suppress(OSError,RuntimeError,ValueError):
+        _tidy()
+        if ssh_access.is_on():ssh_access.last_sign_ins()
 
 def setup():
     account=acting.person()
@@ -212,10 +214,15 @@ def remove(name):
 def _users(state):
     if not state['users']:
         print('  Nobody is on the list yet. Start with:');blank_line();_commands('mlsk ssh setup');return
-    def amount(user):
+    seen=ssh_access.last_sign_ins();rows=[]
+    for user in state['users']:
         n=len(ssh_access.keys(user['account'])) if ssh_access.exists(user['account']) else 0
-        return '1 key' if n==1 else f'{n} keys'
-    columns([(user['name'],('' if user['name']==user['account'] else user['account']+', ')+amount(user)) for user in state['users']])
+        when=seen.get(user['account'])
+        rows.append((user['name'],'' if user['name']==user['account'] else user['account'],'1 key' if n==1 else f'{n} keys',
+                     'last sign-in '+format_time(when) if when else 'no sign-in seen'))
+    used=[index for index in range(3) if any(row[index] for row in rows)]
+    width={index:max(display_width(row[index]) for row in rows) for index in used}
+    columns([('  '.join(row[index]+' '*(width[index]-display_width(row[index])) for index in used),row[3]) for row in rows])
 
 def show():
     _heading('SSH');state=ssh_access.load()
