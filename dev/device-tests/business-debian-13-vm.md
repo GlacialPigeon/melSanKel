@@ -165,7 +165,7 @@ Koda `25551ca` (program enak kot `4cf4d98`), od čistega Checkpointa. Druga dome
 | U1 | V Cloudflare štirje zapisi za preizkus: A `@`, CNAME `www`, MX, TXT (SPF) | so na seznamu, izvoz je shranjen | PASS, slika zaslona lastnika, 1. 1. 2027 |
 | U2 | Diska `/mnt/backup` in `/mnt/server-backup` | prazna, priklopljena po ponovnem zagonu, v `/etc/fstab` enkrat | PASS, izpis 1. 1. 2027. Vrstice so bile v `fstab` štirikrat (ročno dodane), podvojene odstranjene; imena `sda`, `sdb`, `sdc` se ob zagonih menjajo, `LABEL=` je zato prava izbira |
 | U3 | `bash install.sh snapshot`, nato Checkpoint | posnetek shranjen | PASS, izpis 1. 1. 2027: 354 paketov, 3075 datotek, 2 odprti vrati |
-| U4 | Začetna vprašanja: domena je v uporabi | razumljivo, povzetek pove, da je domena tudi za nekaj drugega | |
+| U4 | Začetna vprašanja: domena je v uporabi | razumljivo, povzetek pove, da je domena tudi za nekaj drugega | PASS, izpis 1. 1. 2027: `also used for something else`, brez opozorila o zasedenih imenih; naslov usmerjevalnika in zaseden naslov zavrnjena |
 | U5 | Po namestitvi: zapisi iz U1 | vsi štirje nespremenjeni, zraven so samo zapisi z opombo melSanKel | |
 | U6 | `mlsk ssh setup`, drug skrbnik, odvzem | kot v P18, še z Windows | |
 | U7 | `mlsk people import`, tudi z napako v datoteki in več kot 10 osebami | povzetek s številkami, ob napaki se ne uvozi nič | |
@@ -273,6 +273,7 @@ Koda `25551ca` (program enak kot `4cf4d98`), od čistega Checkpointa. Druga dome
 | 93 | `uninstall`: kopije računalnikov na odklopljenem disku ostanejo, v končnem seznamu `Stays` pa jih ni; omenjene so samo na začetku | najdeno 31. 12. 2026 (izpis lastnika); vrstica `Computers` s potjo; besedilo potrjeno 31. 12. 2026, v kodi, na napravi še ni preizkušeno |
 | 94 | Obnova na novi napravi se ustavi, če naprava nima naslova iz kopije: zahteva rezervacijo v usmerjevalniku in ponovni zagon, čeprav zna melSanKel naslov nastaviti sam (kot ob namestitvi). Zadene skoraj vsako obnovo na novi napravi in tudi obnovo po `uninstall` | najdeno 31. 12. 2026 (izpis lastnika); predlog: vprašanje `Set it on this server` ali `Reserve it in the router`, naslov se zamenja pred delom 1; zaseden naslov in drugo omrežje imata svoje sporočilo; besedila potrjena 31. 12. 2026, v kodi, potrjeno na VM 31. 12. 2026 |
 | 95 | Obnova iz mape na strežniku tiho vzame najnovejšo kopijo, pri Sambi pa pokaže seznam | najdeno 31. 12. 2026 (lastnik); isti seznam povsod, ena sama kopija je samo imenovana, pregledajo se tudi podmape; potrjeno 31. 12. 2026, v kodi, potrjeno na VM 31. 12. 2026 |
+| 96 | Začetna vprašanja: `This server has 3.8 GiB of memory now, because its memory is dynamic`, VM pa ima po zapisu stalnih 4 GB in izklopljen Dynamic Memory. `dynamic_memory()` gleda samo, ali je naložen gonilnik `hv_balloon`, ta pa je na Hyper-V naložen tudi brez Dynamic Memory | najdeno 1. 1. 2027 (izpis lastnika, koda); predlog besedila brez trditve, da je pomnilnik dinamičen; lastnik še preveri nastavitev v Hyper-V |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
