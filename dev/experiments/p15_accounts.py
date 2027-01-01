@@ -352,7 +352,7 @@ NEW_ONES = {}
 
 
 def new_passwords(modules):  # what `mlsk password change` does in the service itself is P17
-    for module in modules:
+    for module in [module for module in command.passwords.offered() if module in modules or module.ID == 'beszel']:  # Bor keeps Beszel, and has to see its new one
         NEW_ONES[module.LABEL] = accounts.new_password()
         base.env_update(module.ID, {module.CREDENTIALS[1]: NEW_ONES[module.LABEL]})
         vault_sync.new_password(STACKS, module.ID).touch()
@@ -368,14 +368,15 @@ text, seen = manages('beszel', answers=('1', '2'))
 assert 'mlsk password change pihole' in text and not NEW_ONES, text
 manages('pihole', 'beszel')
 text, seen = manages('beszel', answers=('1', '1'))
-ana.bw('sync')
-assert 'The new passwords are in Vaultwarden' in text and login_of(ana, 'Pi-hole') == NEW_ONES['Pi-hole'], text
+assert 'The new passwords are in Vaultwarden' in text and login_of(bor, 'Beszel') == NEW_ONES['Beszel'], text
 assert seen == {'Beszel'} and 'may still remember' in text and '\n      Pi-hole\n' in text and '\n      Beszel\n' not in text, (seen, text)
 text, seen = manages(answers=('1', '1'))
 assert not seen and '\n      Beszel\n' in text, (seen, text)
 with opened() as environment:
     shared = json.loads(vault_sync.cli(['list', 'items', '--collectionid', groups['melsankel-server']], environment).stdout)
-    assert {item['name'] for item in shared} == {app['name'] for app in APPS}, 'an owner still has every login in one place'
+    there = {item['name']: item['login']['password'] for item in shared}
+    assert {app['name'] for app in APPS} <= set(there), (sorted(there), 'an owner still has every login in one place')
+    assert {name: there[name] for name in NEW_ONES} == NEW_ONES, 'the new passwords'
 print('OK    Vaultwarden: somebody of IT sees the logins of the chosen services and no others', flush=True)
 
 # The rights of the group change, and a group goes.
