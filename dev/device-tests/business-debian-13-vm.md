@@ -172,7 +172,7 @@ Koda `25551ca` (program enak kot `4cf4d98`), od čistega Checkpointa. Druga dome
 | U7 | `mlsk people import`, tudi z napako v datoteki in več kot 10 osebami | povzetek s številkami, ob napaki se ne uvozi nič | |
 | U8 | Lastnik: potrditev in obvestilo (B43) | vprašanje pred spremembo, Telegram in ntfy | |
 | U9 | Nextcloud: `Company`, povezave, projekti, preimenovana skupina (B44, B47, B48) | kot je potrjeno v načrtu | |
-| U10 | `it` z izbranimi storitvami, `mlsk password change` (B42) | nova gesla delajo in so v Vaultwarden | |
+| U10 | `it` z izbranimi storitvami, `mlsk password change` (B42) | nova gesla delajo in so v Vaultwarden | `mlsk password change pihole`: PASS, 1. 1. 2027, novo geslo je v Vaultwarden, prijava dela, `selftest` brez napak. `it` še sledi |
 | U11 | Odstranitev: zapisi iz U1 | ostanejo | |
 
 ## Najdeno in popravljeno
@@ -286,6 +286,7 @@ Koda `25551ca` (program enak kot `4cf4d98`), od čistega Checkpointa. Druga dome
 | 105 | Dve osebi na istem računalniku: `ssh drago@...` zavrne, ker `ssh` sam ponudi samo ključ z običajnim imenom; program ne pove, kako narediti in uporabiti drugi ključ | najdeno 1. 1. 2027 (lastnik: dodati v navodila); predlog: pri zavrnitvi `gregor uses this key` ukaz za drugi ključ (`ssh-keygen -t ed25519 -f ...`), po dodajanju vrstica `ssh -i FILE ...`, obširneje v README; besedilo še ni potrjeno |
 | 106 | Prva prijava novega skrbnika: po zamenjavi gesla Debian zapre povezavo in se je treba prijaviti znova, program tega ne napove | najdeno 1. 1. 2027 (izpis lastnika); predlog: `At the first sign-in the server asks for a new one and closes the window. Then Drago signs in again.`; besedilo še ni potrjeno |
 | 107 | `mlsk ssh ... remove`: našteje šest ukazov `mlsk password change ...`, ob odhodu lastnika (`mlsk people apply`) pa program ista gesla ponudi zamenjati sam | najdeno 1. 1. 2027 (izpis lastnika); predlog: isto vprašanje `New passwords for ...?` z `Change them now (recommended)`; še ni potrjeno |
+| 108 | Po `mlsk ssh ... remove` ostane `user@1001.service` v stanju `failed`, zato `mlsk watch` in `selftest` javita `a system service failed`. `remove_user` po `loginctl terminate-user` takoj pošlje še `pkill -KILL`, ki ubije tudi upravljalnik seje tega uporabnika, preden se ustavi sam | najdeno 1. 1. 2027 (izpis lastnika), napaka v najini kodi; popravek po koncu kroga: počaka, da se seja konča, ubije samo ostanke in počisti stanje enote; P18 naj na koncu preveri, da ni nobene enote `failed`. Na VM: `sudo systemctl reset-failed user@1001.service` |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
