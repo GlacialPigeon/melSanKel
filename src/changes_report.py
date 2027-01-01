@@ -44,6 +44,7 @@ WHY = {
     '/etc/containerd/config.toml': 'Docker keeps its data on the disk you chose',
     '/etc/systemd/system/docker.service.d/melsankel-storage.conf': 'Docker starts only when that disk is there',
     '/etc/systemd/system/containerd.service.d/melsankel-storage.conf': 'Docker starts only when that disk is there',
+    '/etc/ssh/sshd_config.d/00-melsankel.conf': 'SSH accepts only keys, and only from the people in mlsk ssh users',
     '/usr/local/bin/mlsk': 'the command mlsk',
     '/etc/bash_completion.d/mlsk': 'the Tab key completes the commands of mlsk',
     '/etc/melsankel-config-path': 'the command mlsk finds your settings',

@@ -17,6 +17,7 @@ import sys
 import time
 from pathlib import Path
 
+import acting
 import file_owner
 from history_events import CHANGES, EVENTS, PEOPLE
 from terminal_format import format_time, status
@@ -32,7 +33,7 @@ def actor() -> dict:
     """Who does it: the person who is signed in, also with sudo, or the server itself when a timer started it."""
     if os.environ.get(ACTOR):
         return {'type': 'program', 'name': os.environ[ACTOR]}
-    name = os.environ.get('SUDO_USER') if os.geteuid() == 0 else ''
+    name = os.environ.get(acting.PERSON) or (os.environ.get('SUDO_USER') if os.geteuid() == 0 else '')
     if name and name != 'root':
         return {'type': 'person', 'name': name}
     if os.geteuid() == 0 and not (os.environ.get('SSH_CONNECTION') or sys.stdin and sys.stdin.isatty()):

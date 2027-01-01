@@ -68,5 +68,5 @@ Changes, in `mlsk history`: `server.installed`, `server.updated`, `server.restor
 `backup.destination_changed`, `backup.destination_removed`, `backup.schedule`, `backup.copies`, `backup.key`, `setting.changed`,
 `access.on`, `access.off`, `certificate.renewed`, `mail.on`, `mail.off`, `mail.devices_on`, `mail.devices_off`, `messages.device_added`,
 `messages.device_removed`, `messages.passwords`, `telegram.connected`, `telegram.token`, `telegram.bot`, `telegram.actions`,
-`telegram.danger`, `alarm.on`, `alarm.off`, `vault.signups_open`, `vault.signups_closed`, `vault.admin_on`, `vault.admin_off`,
+`telegram.danger`, `alarm.on`, `alarm.off`, `ssh.on`, `ssh.back`, `ssh.user_added`, `ssh.key_added`, `ssh.key_removed`, `ssh.user_removed`, `vault.signups_open`, `vault.signups_closed`, `vault.admin_on`, `vault.admin_off`,
 `vault.push_on`, `vault.push_off`, `scanner.on`, `scanner.off`.

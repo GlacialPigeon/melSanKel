@@ -200,13 +200,17 @@ def _run_watch(a):
 
 @registry.command('watch-run', internal=True)
 def _run_watch_run(a):
+    import cli.ssh as ssh
+    ssh.after_a_start()
     watch_run()
 
 @registry.command('boot-run', internal=True)
 def _boot_run(a):
     """Run by melsankel-boot.service after every start of the device (7.5)."""
     import boot
+    import cli.ssh as ssh
     base.require_root()
+    ssh.after_a_start()
     boot.run(boot.SystemHost(base.ROOT))
 
 @registry.command('boot-stop', internal=True)

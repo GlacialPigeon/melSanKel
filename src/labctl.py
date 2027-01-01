@@ -6,5 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 if __name__ == '__main__':
+    import acting
+    acting.go_on(Path(__file__).resolve(), sys.argv[1:])
     from cli.main import entry
     entry()

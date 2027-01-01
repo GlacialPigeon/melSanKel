@@ -29,6 +29,7 @@ from interaction import ask, choice as choose_number
 import change_journal as journal
 import changes_report
 import uninstall_apps
+import ssh_access
 import uninstall_docker
 from rollback_host import OVER_TAILSCALE, managed_packages, pulled_in, session_address, session_kind, undo_host
 from setup_config import load
@@ -199,6 +200,7 @@ def describe(root: Path, storage_available: bool = True, config: dict | None = N
             "kept_data": kept,
             "kept_data_not_connected": not_connected,
             "kept_places": [str(module.kept_in(root)) for module in plugins.load('services') if hasattr(module,'kept_in') and root/module.ID in owned and not module.kept_in(root).is_dir()],
+            "ssh_accounts": ssh_access.staying(),
             "packages": managed_packages(events),
             PULLED_IN: pulled_in(events),
             "tracked_file_changes": files,
@@ -235,6 +237,7 @@ def _stays(details: dict) -> list:
     rows=[] if details.get('docker',{}).get('ours') else [('Docker','it was here before melSanKel')]
     places=[path for path in [details.get('backup_path')] if path]+[remote['location'] for remote in details.get('remote_backups',[])]
     rows+=[('Backups' if number==0 else ' ',color(place,'cyan')) for number,place in enumerate(places)] or [('Backups','there are none')]
+    rows+=[('SSH',', '.join(details['ssh_accounts'])+', who can still sign in and use sudo')] if details.get('ssh_accounts') else []
     return rows+[('Computers' if number==0 else ' ',color(place,'cyan')) for number,place in enumerate(details.get('kept_places',[]))]
 
 
@@ -813,6 +816,7 @@ def _carry_out(config: dict, root: Path, details: dict, storage_available: bool,
     with step('System files') as found:
         found.extend(_bitwarden_logout(config))
         found.extend(journal.restore_files())
+        found.extend(ssh_access.undo())
         _run(["systemctl","daemon-reload"])
         for name in created_units:
             # A unit that failed once stays listed as "not-found failed" after its file is gone.

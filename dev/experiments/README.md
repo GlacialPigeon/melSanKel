@@ -18,3 +18,4 @@ Pravi vsebniki na GitHubu, AMD64 in ARM64. Vsa gesla so naključna in veljajo sa
 - `p15_accounts.sh`: `mlsk people apply`, `confirm`, `remove` in `delete` s pravimi Vaultwarden, Nextcloud in Paperless, lastnik z dvostopenjsko prijavo
 - `p16_everything.sh`: prava namestitev z vsem vklopljenim v navideznem Debianu 13, nato osebe, kopija, obnova, odstranitev in nov strežnik iz kopije (okoli 35 minut, samo AMD64)
 - `p17_passwords.sh`: novo geslo za šest storitev, ki jih lahko upravlja oseba z vlogo `it` (`mlsk password change`), s pravimi zabojniki
+- `p18_ssh.sh`: varna prijava SSH (`mlsk ssh`) s pravim strežnikom SSH: preizkus brez odgovora, zaklep, drug skrbnik, odvzem, odstranitev
