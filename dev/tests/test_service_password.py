@@ -97,18 +97,27 @@ class Case(unittest.TestCase):
             kuma_api.change_password(lambda *_: (0, '{"ok": false, "step": "password", "message": "no"}', ''), 'admin', 'old', 'new')
 
     def test_beszel_also_changes_the_administrator_of_its_database(self):
-        for there in (True, False):
-            sent = []
+        sent, refuse = [], []
 
-            def request(address, method, path, data=None, token=None, opener=None):
-                sent.append((method, path, token))
-                if '_superusers/auth' in path and not there:
-                    raise beszel_api.BeszelError('Beszel answered HTTP 400 for it.')
-                return {'token': 'root' if '_superusers' in path else 'user', 'record': {'id': 's1' if '_superusers' in path else 'u1'}}
-            with patch.object(beszel_api, 'request', request):
+        def request(address, method, path, data=None, token=None, opener=None):
+            if method == 'PATCH':
+                sent.append((path.split('/')[3], token, data['password']))
+            if any(text in method + path for text in refuse):
+                raise beszel_api.BeszelError('Beszel answered HTTP 400 for it.')
+            return {'token': 'root' if '_superusers' in path else 'user', 'record': {'id': 'x'}}
+        with patch.object(beszel_api, 'request', request):
+            beszel_api.change_password('a', 'e', 'old', 'new')
+            self.assertEqual(sent, [('users', 'root', 'new'), ('_superusers', 'root', 'new')])
+            sent.clear()
+            refuse.append('PATCH/api/collections/_superusers')
+            with self.assertRaises(beszel_api.BeszelError):
                 beszel_api.change_password('a', 'e', 'old', 'new')
-            self.assertEqual([item for item in sent if item[0] == 'PATCH'], [('PATCH', '/api/collections/users/records/u1', 'user'),
-                             *([('PATCH', '/api/collections/_superusers/records/s1', 'root')] if there else [])])
+            self.assertEqual(sent[-1], ('users', 'root', 'old'), 'both or none')
+            sent.clear()
+            refuse[:] = ['POST/api/collections/_superusers']
+            with self.assertRaisesRegex(beszel_api.BeszelError, 'has another password'):
+                beszel_api.change_password('a', 'e', 'old', 'new')
+            self.assertEqual(sent, [])
 
 
 if __name__ == '__main__':

@@ -57,18 +57,25 @@ def login(address, email, password, opener=None):
 
 
 def change_password(address, email, password, new, opener=None):
-    """The user, and the administrator of the database behind it, which Beszel makes with the same login. Every open session ends."""
-    changed = {'oldPassword': password, 'password': new, 'passwordConfirm': new}
+    """The user, and the administrator of the database behind it, which Beszel makes with the same login. Only that one may change a
+    password. Every open session ends."""
     try:
-        answer = request(address, 'POST', '/api/collections/_superusers/auth-with-password', {'identity': email, 'password': password}, opener=opener)
+        root = request(address, 'POST', '/api/collections/_superusers/auth-with-password', {'identity': email, 'password': password}, opener=opener)
     except BeszelError as error:
-        if 'HTTP 400' not in str(error):
-            raise
-        answer = None  # there is none with this login
-    token, user = login(address, email, password, opener)
-    request(address, 'PATCH', '/api/collections/users/records/' + urllib.parse.quote(user), changed, token=token, opener=opener)
-    if answer:
-        request(address, 'PATCH', '/api/collections/_superusers/records/' + urllib.parse.quote(answer['record']['id']), changed, token=answer['token'], opener=opener)
+        if 'HTTP 400' in str(error):
+            raise BeszelError('Its administrator of the database (/_/) has another password. Change the password on its page') from None
+        raise
+    user = login(address, email, password, opener)[1]
+
+    def put(collection, identifier, value, old):
+        request(address, 'PATCH', f'/api/collections/{collection}/records/{urllib.parse.quote(identifier)}', {'oldPassword': old, 'password': value, 'passwordConfirm': value},
+                token=root['token'], opener=opener)
+    put('users', user, new, password)
+    try:
+        put('_superusers', root['record']['id'], new, password)
+    except BeszelError:
+        put('users', user, password, new)  # both or none
+        raise
 
 
 def public_key(address, token, opener=None):
