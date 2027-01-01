@@ -26,8 +26,8 @@ def apply_runtime():
 
 ROOT=Path(os.environ.get('RPI_LAB_ROOT','/opt/stacks')).resolve()
 
-def run(args,**kw):
-    return subprocess.run([str(x) for x in args],check=True,**kw)
+def run(args,check=True,**kw):
+    return subprocess.run([str(x) for x in args],check=check,**kw)
 
 # What the person reads while a Compose command runs, and when it is done. {} is the name of the service.
 TASK_TEXT={'up':('Starting {}','{} is running'),'start':('Starting {}','{} is running'),'stop':('Stopping {}','{} stopped'),

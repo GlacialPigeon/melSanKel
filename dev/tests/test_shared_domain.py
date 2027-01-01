@@ -2,6 +2,7 @@
 import contextlib
 import io
 import json
+import os
 import re
 import sys
 import tempfile
@@ -159,10 +160,14 @@ class Follow(unittest.TestCase):
             def follow(_domain, _address, token, hosts, gone, opened):
                 asked.append((token, 'docs.' + DOMAIN in hosts, gone, list(opened)))
                 return [], ''
-            run = lambda argv, **_: type('R', (), {'returncode': 0, 'stdout': 'dns_cloudflare_api_token=SECRET\n' if argv[-1].endswith('/credentials-7') else ''})
+            # A program of this name instead of a fake `run`: that one took every argument, and the real one did not (finding 126).
+            tools = root / 'tools'
+            tools.mkdir()
+            (tools / 'docker').write_text('#!/bin/sh\ncase "$*" in "exec mlsk-nginx-proxy-manager cat "*/credentials-7) echo dns_cloudflare_api_token=SECRET ;; *) exit 1 ;; esac\n')
+            (tools / 'docker').chmod(0o755)
             screen = io.StringIO()
             with patch.object(base, 'ROOT', root), patch.object(base, 'DOMAIN', DOMAIN), patch.object(base, 'HOST', address), patch.object(base, 'apps', lambda: apps), \
-                    patch.object(base, 'run', run), patch.object(base, 'compose_command', lambda *args: list(args)), patch.object(base, 'task', lambda argv, *_: started.append(argv[0])), \
+                    patch.dict(os.environ, {'PATH': f"{tools}:{os.environ['PATH']}"}), patch.object(base, 'compose_command', lambda *args: list(args)), patch.object(base, 'task', lambda argv, *_: started.append(argv[0])), \
                     patch.object(proxy.devices, 'read', lambda _root: []), patch.object(cloudflare, 'follow_names', follow), contextlib.redirect_stdout(screen):
                 proxy.follow_names(7)
                 self.assertEqual((asked, started), ([], []), 'nothing changed')
@@ -172,6 +177,7 @@ class Follow(unittest.TestCase):
                 self.assertIn(f'/docs.{DOMAIN}/', catalogue.read_env(root / 'pihole/.env')[shared_domain.SETTING])
                 proxy.follow_names(7)
                 self.assertEqual((len(asked), started), (1, ['pihole']))
+                self.assertEqual(proxy._domain_token(8), '', 'no certificate with this number')
             self.assertNotIn('SECRET', screen.getvalue())
 
 
