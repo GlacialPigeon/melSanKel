@@ -74,7 +74,7 @@ class Case(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.root, self.system = Path(folder.name), System()
+        self.root, self.system, self.told = Path(folder.name), System(), []
         system = self.system
 
         def write(account, lines):
@@ -86,7 +86,8 @@ class Case(unittest.TestCase):
                      patch.object(ssh_access, 'others', lambda state: ['pi']), patch.object(ssh_access, 'installed', lambda: True), patch.object(ssh_access, 'effective', lambda account: dict(system.settings)),
                      patch.object(ssh_access.pwd, 'getpwnam', lambda account: SimpleNamespace(pw_uid=1000 if account != 'daemon' else 1, pw_dir=known.pw_dir)),
                      patch.object(ssh_access.change_journal, 'before_file'), patch.object(ssh_access.change_journal, 'after_file'), patch.object(ssh_access.change_journal, 'rollback_file'),
-                     patch.object(command.history, 'add'), patch.object(command.time, 'sleep'), patch.object(command.catalogue, 'HOST', '192.0.2.20'), patch.object(command.catalogue, 'USER', 'gregor'),
+                     patch.object(command.history, 'add'), patch.object(command.history, 'actor', lambda: {'name': 'gregor'}), patch.object(command.platform, 'node', lambda: 'office'),
+                     patch.object(command.notifications, 'notify', lambda *what, **_: self.told.append(what)), patch.object(command.time, 'sleep'), patch.object(command.catalogue, 'HOST', '192.0.2.20'), patch.object(command.catalogue, 'USER', 'gregor'),
                      patch.object(command.acting, 'person', lambda: 'gregor'), patch.object(command.access, 'chosen', lambda config: []), patch.object(command.setup_config, 'load', dict),
                      patch.object(command.service_password, 'modules', lambda slugs: [SimpleNamespace(ID='pihole')]), patch.object(base, 'apps', list),
                      patch.dict(os.environ, {'COLUMNS': '80', 'NO_COLOR': '1', 'LC_ALL': 'C.UTF-8'})):
@@ -196,6 +197,7 @@ class Users(Case):
         self.assertEqual(self.system.accounts['drago'], ['sudo', 'docker', ssh_access.GROUP])
         self.assertTrue(self.system.has('chage', '-d', '0', 'drago'))
         self.assertNotIn('First password', self.run_it(lambda: command.add('drago'), public(3)))
+        self.assertEqual(self.told, [('warning', 'New SSH user on office', 'Drago, added by gregor. Controls the whole server.\nNot expected? Check it on the server: mlsk ssh users')])
         self.assertEqual(len(self.system.keys['drago']), 2)
         data = ssh_access.as_data()
         self.assertEqual([(user['account'], user['type'], len(user['keys'])) for user in data['users']], [('gregor', 'admin', 1), ('drago', 'admin', 2)])

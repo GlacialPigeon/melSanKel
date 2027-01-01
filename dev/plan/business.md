@@ -446,6 +446,7 @@ Potrjeno in v kodi 1. 1. 2027 (`src/ssh_access.py`, `src/cli/ssh.py`, `src/actin
 - Drug skrbnik uporablja `mlsk` s svojim računom: ukaz teče kot račun namestitve, v zgodovini je ime osebe. Ukaz vpraša za njegovo geslo `sudo`.
 - Račun namestitve se lahko odstrani samo kot prijava; melSanKel z njim dela naprej.
 - Odstranitev melSanKel vrne nastavitve SSH. Novi računi ostanejo in so izpisani pod `Stays`.
+- Vsak nov uporabnik SSH sproži obvestilo na Telegram in ntfy (`New SSH user on SERVER`), potrjeno 1. 1. 2027. Dodaten ključ je samo v zgodovini.
 - Omejitev: ukazi, ki sami od znotraj pokličejo `sudo` (`mlsk access`, nastavitev kopij), vprašajo za geslo računa namestitve, zato jih drug skrbnik brez njega ne konča. Enako velja za `install.sh` in posodobitev.
 - Seznam SSH ni v varnostni kopiji, ker velja za ta strežnik. Po obnovi na nov strežnik se `mlsk ssh setup` požene znova.
 - mPanel: stanje z `--json`, stalen `id`, zgodovina in vrsta uporabnika (`admin`, pozneje `panel` s ključem samo za dovoljene ukaze). Stanje strežnik pošilja sam, brez SSH.

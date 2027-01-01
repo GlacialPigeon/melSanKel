@@ -1,5 +1,5 @@
 """mlsk ssh: who signs in to this server, with a key each (src/ssh_access.py). These accounts have nothing to do with `mlsk people`."""
-import contextlib, json, os, sys, time
+import contextlib, json, os, platform, sys, time
 from terminal_format import Progress, blank_line, columns, command_block as _commands, heading as _heading, status as _status
 from terminal_format import output as print
 import access
@@ -7,6 +7,7 @@ import acting
 import catalogue
 import history
 import interaction
+import notifications
 import service_password
 import setup_config
 import ssh_access
@@ -145,6 +146,11 @@ def _find(state,name):
     if not user:base.abort(f'{name} is not there. The names are: '+', '.join(one['name'] for one in state['users']) if state['users'] else 'Nobody is on the list yet. Start with:',*([] if state['users'] else ['mlsk ssh setup']))
     return user
 
+def _tell(user):
+    """On the phone, so somebody new whom nobody expected is noticed. Without a channel that answers, the work is still done."""
+    try:notifications.notify('warning','New SSH user on '+platform.node(),f"{user['name']}, added by {history.actor()['name']}. Controls the whole server.\nNot expected? Check it on the server: mlsk ssh users",strict=False)
+    except (OSError,RuntimeError,ValueError,KeyError):pass
+
 def add(name):
     if not ssh_access.is_on() or ssh_access.load()['trial']:base.abort('Make SSH safe first:','mlsk ssh setup')
     state=ssh_access.load();user=ssh_access.find(state,name)
@@ -163,7 +169,7 @@ def add(name):
     key=_ask_key(f'Paste the public key of {name}',state);blank_line()
     try:user,password=ssh_access.add_user(name,key)
     except ssh_access.Refused as error:base.abort(str(error))
-    history.add('ssh.user_added',name=user['name'],id=user['id'])
+    history.add('ssh.user_added',name=user['name'],id=user['id']);_tell(user)
     _status('',f'{name} can sign in:','success');blank_line();_commands(_sign_in(user['account']));blank_line()
     if not password:
         print('  The account was here already, so it keeps its password for sudo.');return
