@@ -337,6 +337,8 @@ def new_server():
     subprocess.run('ssh ' + ' '.join(SSH) + ' "tar -C ~ -xf -" < /tmp/vm/backups.tar', shell=True, check=True)
     send()
     clone()
+    # The same images for the second time on the same day: Docker Hub refuses that to the shared machines of GitHub, the copy at Google does not.
+    server.run('''sudo mkdir -p /etc/docker && echo '{"registry-mirrors": ["https://mirror.gcr.io"]}' | sudo tee /etc/docker/daemon.json >/dev/null''')
     screen = until('RESTORE COMPLETE', 'bash install.sh restore', RESTORE)
     assert 'is not running' not in screen and '0 failed' in screen
     assert file()[1] == b'first' and papers() == ['scan'], (file(), papers())
