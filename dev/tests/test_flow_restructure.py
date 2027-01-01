@@ -347,7 +347,7 @@ account = []        # the e-mail of the NPM administrator account, in the order 
 
 
 import plugins
-patch.object(domain_address, 'state', lambda *_a, **_k: domain_address.OK).start()
+patch.object(domain_address, 'look', lambda domain, *_a, **_k: (domain_address.OK, domain)).start()
 patch.object(plugins.get('providers', 'duckdns'), 'set_address', lambda *_a, **_k: '').start()
 
 

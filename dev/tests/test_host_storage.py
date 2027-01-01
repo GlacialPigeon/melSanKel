@@ -172,7 +172,7 @@ for fstype,shown,detected in (('ext4','ext4 without partitions, it may hold data
         with redirect_stdout(output):
             try:host_storage.choose()
             except RuntimeError as error:assert 'No stable device ID' in str(error)
-        assert f'      {shown}\n' in output.getvalue() and f'/dev/sdd · Old disk · {shown} · 64.0 GiB' in output.getvalue(),output.getvalue()
+        assert f'      {shown}\n' in output.getvalue() and f'[1] /dev/sdd · Old disk · {shown} · 64.0 GiB' in ' '.join(output.getvalue().split()),output.getvalue()
     assert host_storage.without_partitions({'fstype':fstype})==shown
 
 print('HOST STORAGE TEST OK: disk selection, explicit format confirmation, pending ext4 plan, and no-disk default')

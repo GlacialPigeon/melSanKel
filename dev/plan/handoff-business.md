@@ -61,10 +61,10 @@ Predlagana razdelitev (lastnik je še ni potrdil). 1. krog na Debian VM (DuckDNS
 
 ## Kje sva zdaj (1. 1. 2027)
 
-- Krog na Debian 13 VM je končan: namestitev z vsemi popravki, osebe, pošta, računalnik v UrBackup, kopija, odstranitev in obnova z naslovom iz kopije (koda `7962f35`, najdbe do 95 v `dev/device-tests/business-debian-13-vm.md`).
-- Narejeno v kodi, na napravi še ne preizkušeno: B43 (`owner`), varno deljenje, `Company` in projekti (B44, B47, B48), skupine (B48), B42 (`it` s storitvami, `mlsk password change`), uvoz oseb iz CSV, B45 (`mlsk ssh`).
-- Naslednje: nova namestitev z drugo domeno, ki je že v uporabi (`[2] Yes`). Prej se v drugo domeno doda nekaj zapisov za spletno stran in pošto, da se vidi, da jih melSanKel pusti pri miru.
-- Pri novi namestitvi posebej preveri: 69, 81, 84, 88, 89 do 91 in vse, kjer piše `na napravi še ni preizkušeno`.
+- Krog na Debian 13 VM z domeno, ki je že v uporabi, je končan do odstranitve (U1 do U11 v `dev/device-tests/business-debian-13-vm.md`, koda `2c6076c` do `b397b37`). Štirje prvotni zapisi domene so bili ves čas nespremenjeni.
+- V kodi so popravki vseh najdb tega kroga (67, 97 do 116). Na napravi še niso preizkušeni, razen 116.
+- Naslednje je U12: `git pull` in `bash install.sh restore` s Sambe na isti VM. Po obnovi `mlsk ssh setup` znova, ker seznam SSH ni v kopiji. Pri tem preveri vse, kjer piše `na napravi preveri pri U12`.
+- Pred obnovo v Cloudflare ne briši zapisov melSanKel in ne predora.
 - CI: P16 je na `ffe38e5` uspel v celoti (1. 1. 2027), P18 (SSH) na `2c6076c` na Ubuntu 24.04 in v navideznem Debian 13.
 - VM je na WiFi gostitelja, zato rezervacija v usmerjevalniku zanj ne deluje (datoteka naprave, 8 in 10). Naslov je nastavljen na strežniku.
 - Raspberry Pi in VM lahko tečeta hkrati, ker imata različni domeni in različna bota.
