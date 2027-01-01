@@ -6,7 +6,7 @@ Veliki preizkus iz točke 10 načrta (`dev/plan/business.md`). Rezultate vpisuje
 |---|---|
 | Datum | od 30. 12. 2026 |
 | Sistem | Debian 13 (trixie) brez namizja, samo strežnik SSH in običajna orodja |
-| Naprava | VM v Hyper-V, External switch, 2 jedri, 4 GB stalnega pomnilnika (gostitelj ima samo 8 GB; Dynamic Memory izklopljen), trije diski po 127 GB: sistem, kopije računalnikov, kopije strežnika |
+| Naprava | VM v Hyper-V, External switch, 2 jedri, 4 GB stalnega pomnilnika, od 31. 12. 2026 Dynamic Memory od 4 do 6 GB (gostitelj ima samo 8 GB), trije diski po 127 GB: sistem, kopije računalnikov, kopije strežnika |
 | Veja | `feat/business`, koda `2c7bac5` (prej `6ca2c7c`; popravki 2 do 4 so prišli pred namestitvijo) |
 | **Rezultat** | |
 
@@ -273,7 +273,7 @@ Koda `25551ca` (program enak kot `4cf4d98`), od čistega Checkpointa. Druga dome
 | 93 | `uninstall`: kopije računalnikov na odklopljenem disku ostanejo, v končnem seznamu `Stays` pa jih ni; omenjene so samo na začetku | najdeno 31. 12. 2026 (izpis lastnika); vrstica `Computers` s potjo; besedilo potrjeno 31. 12. 2026, v kodi, na napravi še ni preizkušeno |
 | 94 | Obnova na novi napravi se ustavi, če naprava nima naslova iz kopije: zahteva rezervacijo v usmerjevalniku in ponovni zagon, čeprav zna melSanKel naslov nastaviti sam (kot ob namestitvi). Zadene skoraj vsako obnovo na novi napravi in tudi obnovo po `uninstall` | najdeno 31. 12. 2026 (izpis lastnika); predlog: vprašanje `Set it on this server` ali `Reserve it in the router`, naslov se zamenja pred delom 1; zaseden naslov in drugo omrežje imata svoje sporočilo; besedila potrjena 31. 12. 2026, v kodi, potrjeno na VM 31. 12. 2026 |
 | 95 | Obnova iz mape na strežniku tiho vzame najnovejšo kopijo, pri Sambi pa pokaže seznam | najdeno 31. 12. 2026 (lastnik); isti seznam povsod, ena sama kopija je samo imenovana, pregledajo se tudi podmape; potrjeno 31. 12. 2026, v kodi, potrjeno na VM 31. 12. 2026 |
-| 96 | Začetna vprašanja: `This server has 3.8 GiB of memory now, because its memory is dynamic`, VM pa ima po zapisu stalnih 4 GB in izklopljen Dynamic Memory. `dynamic_memory()` gleda samo, ali je naložen gonilnik `hv_balloon`, ta pa je na Hyper-V naložen tudi brez Dynamic Memory | najdeno 1. 1. 2027 (izpis lastnika, koda); predlog besedila brez trditve, da je pomnilnik dinamičen; lastnik še preveri nastavitev v Hyper-V |
+| 96 | Začetna vprašanja: `This server has 3.8 GiB of memory now, because its memory is dynamic` | ni napaka, 1. 1. 2027: lastnik je 31. 12. 2026 vklopil Dynamic Memory (4 do 6 GB), besedilo torej drži. Še za preveriti na VM s stalnim pomnilnikom (Ubuntu): `dynamic_memory()` gleda samo, ali je naložen gonilnik `hv_balloon`, ki je lahko naložen tudi brez Dynamic Memory |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
