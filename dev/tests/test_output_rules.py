@@ -68,7 +68,7 @@ class Indentation(unittest.TestCase):
         self.assertEqual(result.stderr, '  ! Careful\n  ✗ Stop.\n')
 
     # Text that a program or a developer reads, not the person: it starts at the edge on purpose.
-    AT_THE_EDGE = {'pin_images.py', 'release_notes.py', 'snapshot.py', 'os_support.py', 'core_images.py', 'change_journal.py', 'paperless_django.py'}
+    AT_THE_EDGE = {'pin_images.py', 'release_notes.py', 'os_support.py', 'core_images.py', 'change_journal.py', 'paperless_django.py'}
 
     def test_no_text_starts_at_the_edge(self):
         found = []

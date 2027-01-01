@@ -321,15 +321,32 @@ class RealArchive(unittest.TestCase):
 class LastScreen(unittest.TestCase):
     CONFIG = {'system': {'username': 'rpi'}, 'network': {'host_ip': '192.0.2.20'}, 'access': {'outside': 'tailscale'}}
 
-    def shown(self, backed_up, older, memory=False, updates=False):
+    def shown(self, backed_up, older, memory=False, updates=False, was_safe=False, safe=False):
         import docker_access
         import raspberry_pi
+        import ssh_access
         out = io.StringIO()
-        with patch.object(setup_config, 'load', return_value=self.CONFIG), patch.object(docker_access, 'session_is_older', return_value=older), \
+        with patch.object(setup_config, 'load', return_value=self.CONFIG), patch.object(docker_access, 'session_is_older', return_value=older), patch.object(ssh_access, 'is_on', return_value=safe), \
                 patch.object(raspberry_pi, 'waiting', return_value=memory), patch.object(raspberry_pi, 'RESTART', types.SimpleNamespace(exists=lambda: updates)), \
                 contextlib.redirect_stdout(out):
-            r.complete(backed_up)
+            r.complete(backed_up, was_safe)
         return out.getvalue()
+
+    def test_ssh_was_safe(self):
+        """Finding 118: the keys belong to a server, so a restore has to say that a password is enough again."""
+        self.assertIn("""
+  2. SSH was safe on the old server. Here a password is enough again:
+
+       mlsk ssh setup
+""", self.shown(True, True, was_safe=True))
+        self.assertNotIn('mlsk ssh setup', self.shown(True, True, was_safe=True, safe=True))
+        self.assertNotIn('mlsk ssh setup', self.shown(True, True))
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as folder, patch.object(r, 'marker', lambda: Path(folder) / 'restore.json'), contextlib.redirect_stdout(out):
+            self.assertEqual(r.main(['ssh']), 0)
+            (Path(folder) / 'restore.json').write_text('{"ssh": "safe"}')
+            self.assertEqual(r.main(['ssh']), 0)
+        self.assertEqual(out.getvalue(), '\nsafe\n')
 
     def test_the_new_sign_in_is_a_step_and_not_a_last_line(self):
         text = self.shown(True, True)

@@ -449,7 +449,7 @@ Potrjeno in v kodi 1. 1. 2027 (`src/ssh_access.py`, `src/cli/ssh.py`, `src/actin
 - `mlsk ssh` ob vsaki osebi pokaže zadnjo prijavo. Najnovejši čas se hrani posebej (`ssh-seen.json`), ker sistemski dnevnik ni trajen.
 - Vsak nov uporabnik SSH sproži obvestilo na Telegram in ntfy (`New SSH user on SERVER`), potrjeno 1. 1. 2027. Dodaten ključ je samo v zgodovini.
 - Omejitev: ukazi, ki sami od znotraj pokličejo `sudo` (`mlsk access`, nastavitev kopij), vprašajo za geslo računa namestitve, zato jih drug skrbnik brez njega ne konča. Enako velja za `install.sh` in posodobitev.
-- Seznam SSH ni v varnostni kopiji, ker velja za ta strežnik. Po obnovi na nov strežnik se `mlsk ssh setup` požene znova.
+- Seznam SSH ni v varnostni kopiji, ker velja za ta strežnik. Po obnovi na nov strežnik se `mlsk ssh setup` požene znova. Kopija si zapomni samo, ali je bil SSH zaščiten, in obnova na koncu nato spomni na ta ukaz.
 - mPanel: stanje z `--json`, stalen `id`, zgodovina in vrsta uporabnika (`admin`, pozneje `panel` s ključem samo za dovoljene ukaze). Stanje strežnik pošilja sam, brez SSH.
 
 Narejeno, oblika potrjena 1. 1. 2027: **uvoz oseb iz CSV** (`mlsk people import FILE`, `src/people_import.py`), za podjetja s seznamom v Excelu. Na napravi še ni preizkušeno.

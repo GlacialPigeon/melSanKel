@@ -143,7 +143,8 @@ def help_topic(name):
     command = next((c for c in registry.visible() if c.name == name), None)
     if command is not None and command.rows:
         _heading('mlsk ' + command.name)
-        _help_rows([(usage, description) for _, _, usage, description in sorted(command.rows, key=lambda r: (r[0], r[1]))])
+        rows = [(usage, description) for _, _, usage, description in sorted(command.rows, key=lambda r: (r[0], r[1]))]
+        _help_rows(rows, column=max(len(usage) for usage, _ in rows) + 2)
         options = _other_options(command)
         if options:
             print()

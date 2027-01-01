@@ -314,7 +314,8 @@ def prepare(source: str | None) -> int:
         if ask('type RESTORE to continue (Enter cancels)', optional=True, check=restore_word) != 'RESTORE':
             raise RuntimeError('Nothing was changed.')
         setup_config.save(target, config)
-        marker().write_text(json.dumps({'archive': archive.name, 'place': str(archive.parent), 'downloaded': str(archive.parent) if downloaded else ''}) + '\n')
+        marker().write_text(json.dumps({'archive': archive.name, 'place': str(archive.parent), 'downloaded': str(archive.parent) if downloaded else '',
+                                        'ssh': facts['host'].get('ssh', '')}) + '\n')
         marker().chmod(0o600)
         confirmed = True
         return 0
@@ -380,11 +381,12 @@ def facts() -> dict:
     return {'host': manifest['host'], 'apps': manifest['inventory'].get('apps', []), 'config': tomllib.loads((folder / CONFIG).read_text())}
 
 
-def complete(backed_up: bool) -> None:
+def complete(backed_up: bool, ssh_was_safe: bool = False) -> None:
     """The last screen: what applies now, and what is left to do."""
     import changes_report
     import docker_access
     import raspberry_pi
+    import ssh_access
     config = setup_config.load()
     connect = docker_access.reconnect(config['system']['username'], config['network']['host_ip'])
     older = docker_access.session_is_older()
@@ -405,6 +407,8 @@ def complete(backed_up: bool) -> None:
         steps.append(('Connect again, this SSH session has no access to Docker yet:', connect))
     if not backed_up:
         steps.append(('Make a first backup:', ['sudo mlsk backup now']))
+    if ssh_was_safe and not ssh_access.is_on():  # the keys belong to a server, so they are not in the backup
+        steps.append(('SSH was safe on the old server. Here a password is enough again:', ['mlsk ssh setup']))
     if not steps:
         return
     heading('STILL TO DO')
@@ -435,8 +439,11 @@ def main(argv=None) -> int:
         if action == 'finish' and len(argv) == 1:
             finish()
             return 0
-        if action == 'complete' and argv[1:] in (['backup'], ['no-backup']):
-            complete(argv[1] == 'backup')
+        if action == 'ssh' and len(argv) == 1:  # asked before `finish`, for `complete`
+            sys.stdout.write(state().get('ssh', '') + '\n')
+            return 0
+        if action == 'complete' and len(argv) == 3 and argv[1] in ('backup', 'no-backup') and argv[2] in ('safe', ''):
+            complete(argv[1] == 'backup', argv[2] == 'safe')
             return 0
         if action in ('unpack', 'facts', 'discard') and os.geteuid() == 0:
             if action == 'unpack' and len(argv) == 2:

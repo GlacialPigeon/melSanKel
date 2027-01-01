@@ -211,13 +211,19 @@ def _group() -> None:
     _run('groupadd', '--force', '--system', GROUP)
 
 
+def _shut(account: str) -> bool:
+    """An account that `remove_user` closed. It outlives an installation, the list does not (finding 124)."""
+    fields = _run('getent', 'shadow', account, check=False).strip().split(':')
+    return len(fields) > 7 and fields[7] == '1' and pwd.getpwnam(account).pw_shell.endswith('/nologin')
+
+
 def add_user(name: str, key: dict) -> tuple[dict, str | None]:
     """(the new user, the first password for sudo). No password for an account that was here before melSanKel: it has one."""
     state, account = load(), account_name(name)
     if not account:
         raise Refused('The name needs at least one letter')
-    closed = next((user for user in state['closed'] if user['account'] == account), None)
     there = exists(account)
+    closed = there and (any(user['account'] == account for user in state['closed']) or _shut(account))
     if there and not 1000 <= pwd.getpwnam(account).pw_uid < 60000:
         raise Refused(f'The name {account} belongs to the system. Choose another one')
     password = None
@@ -235,7 +241,7 @@ def add_user(name: str, key: dict) -> tuple[dict, str | None]:
             _join(account, group)
         add_key(account, key)
         _join(account, GROUP)  # the last one, it opens the door
-        user = _entry(state, name, account, not there)
+        user = _entry(state, name, account, not there or closed)
         save(state)
     except BaseException:
         if not there:

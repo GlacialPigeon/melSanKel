@@ -725,11 +725,11 @@ def cloudflare_check(ctx):
     results = []
     for host in hosts:
         if not way.opens(host):
-            results.append(Result('Cloudflare', host, FAIL, f'{host} does not open from outside. Look at: mlsk logs cloudflared'))
+            results.append(Result('Cloudflare', host, FAIL, 'does not open from outside. Look at: mlsk logs cloudflared'))
         elif way.leads_to_https(host) is False:
-            results.append(Result('Cloudflare', host, FAIL, f'http://{host} does not lead to https://. In Cloudflare choose your domain, SSL/TLS, Edge Certificates, and turn on Always Use HTTPS'))
+            results.append(Result('Cloudflare', host, FAIL, 'http:// does not lead to https://. In Cloudflare choose your domain, SSL/TLS, Edge Certificates, and turn on Always Use HTTPS'))
         else:
-            results.append(Result('Cloudflare', host, PASS, f'{host} opens from outside, only with https://', f'{len(hosts)} open service{"s" * (len(hosts) > 1)} answer{"s" * (len(hosts) == 1)} from outside'))
+            results.append(Result('Cloudflare', host, PASS, 'opens from outside, only with https://', f'{len(hosts)} open service{"s" * (len(hosts) > 1)} answer{"s" * (len(hosts) == 1)} from outside'))
     return results
 
 

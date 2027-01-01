@@ -17,7 +17,7 @@ def change(modules):
     for module in modules:
         try:
             if not services.is_running(module.ID):raise RuntimeError('It is not running')
-            with base.one_line(f'Changing the password of {module.LABEL}',f'{module.LABEL} has a new password'):service_password.change(base.ROOT,module)
+            with base.one_line(f'Changing the password of {module.LABEL}',f'{module.LABEL} has a new password',listed=len(modules)>1):service_password.change(base.ROOT,module)
             done.append(module)
         except service_password.PROBLEMS as error:
             _status('',f'{module.LABEL} keeps the old password: {service_reason(error)}','error')

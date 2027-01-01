@@ -402,11 +402,17 @@ def check_limits(ctx):
     return found
 
 
+def _somebody_signing_in(ctx, name):
+    """`user@1002.service` is the session of a person. While that person still has to choose a password, the system refuses to start it
+    (status 224, PAM), and the next sign-in puts it right. Nothing of the server is broken (finding 123)."""
+    return bool(re.fullmatch(r'user@\d+\.service', name)) and ctx.host.run(['systemctl', 'show', '--property=ExecMainStatus', '--value', name])[1].strip() == '224'
+
+
 def check_units(ctx):
     code, out = ctx.host.run(['systemctl', '--failed', '--no-legend', '--plain', '--no-pager'])
     if code != 0 and not out:
         return [Reading('units', 'units', 'System services', 'skipped', 'systemd does not answer')]
-    failed = [line.split()[0] for line in out.splitlines() if line.strip()]
+    failed = [name for name in (line.split()[0] for line in out.splitlines() if line.strip()) if not _somebody_signing_in(ctx, name)]
     if not failed:
         return [Reading('units', 'units', 'System services', 'ok', 'none has failed', lines=('none failed',))]
     important = [name for name in failed if name.startswith(('docker', 'containerd', 'melsankel-'))]

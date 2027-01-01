@@ -609,12 +609,13 @@ def local_usage(directory):
 
 
 def host_facts(cfg=None):
-    """What a restore compares with the device it runs on (40.6, 42.6 point 3)."""
+    """What a restore compares with the device it runs on (40.6, 42.6 point 3), and what it only mentions: whether SSH was safe."""
+    import ssh_access
     cfg=cfg or configured()
     system=cfg['system']
     return {'os_id':str(system.get('os_id','')),'os_version':str(system.get('os_version','')),
             'domain':str(cfg['domain']['name']),'username':str(system['username']),'uid':str(system.get('uid','')),
-            'lan_ip':str(cfg['network']['host_ip']),'architecture':str(system.get('architecture',''))}
+            'lan_ip':str(cfg['network']['host_ip']),'architecture':str(system.get('architecture','')),'ssh':'safe' if ssh_access.is_on() else ''}
 
 
 def estimate_size(root_dir=None, place=None):

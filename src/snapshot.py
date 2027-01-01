@@ -2,13 +2,13 @@
 """Developer tool (12.5): a snapshot of the server before the first installation, and the difference afterwards.
 
     bash install.sh snapshot            save the state of this server (before installing)
-    bash install.sh snapshot diff       compare the server now with that snapshot
+    bash install.sh snapshot diff       compare the server now with that snapshot (`--all`: and what is left out of it)
 
 After `uninstall` and `reset` the difference should be empty, apart from the named exceptions (the clone of the
 repository and the snapshot itself, the backups). Whatever else is listed was left behind by the installation.
 
 The snapshot is a local file in the clone (`.snapshots/`), readable by the installing user only. It holds names, sizes
-and times, package names, link names, firewall rules, listening ports and unit names; the only Tailscale values kept
+and times, account names, package names, link names, firewall rules, listening ports and unit names; the only Tailscale values kept
 are the two settings melSanKel changes. No file contents, no secrets.
 """
 from __future__ import annotations
@@ -24,6 +24,7 @@ import sys
 from pathlib import Path
 
 import packages
+from terminal_format import blank_line, columns, command_block, error, heading, output, status
 
 VERSION = 2
 FOLDER = '.snapshots'
@@ -125,6 +126,7 @@ def collect(user: str, home: str, *, command=run, tree=walk) -> dict:
         'units': dict(sorted((fields[0], fields[1]) for fields in (line.split() for line in command(
             ['systemctl', 'list-unit-files', '--no-legend', '--no-pager']).splitlines()) if len(fields) >= 2)),
         'files': tree((*TREES, os.path.join(home, '.config')), FILES),
+        'accounts': sorted(line.split(':')[0] for line in command(['getent', 'passwd']).splitlines() if ':' in line),
         'groups': groups,
         'group_docker': command(['getent', 'group', 'docker']).strip(),
         'tailscale': tailscale_settings(command(['tailscale', 'debug', 'prefs'])),
@@ -149,6 +151,9 @@ def _under(path: str, prefixes) -> bool:
 def compare(before: dict, after: dict, allowed=()) -> dict:
     """What is different. Every key is a list; an empty report means nothing was left behind."""
     report = {}
+    if 'accounts' in before:  # not in a snapshot from before 1 January 2027
+        report['Accounts added'] = sorted(set(after['accounts']) - set(before['accounts']))
+        report['Accounts removed'] = sorted(set(before['accounts']) - set(after['accounts']))
     a, b = before['packages']['installed'], after['packages']['installed']
     report['Packages added'] = sorted(f'{name} {b[name]}' for name in b.keys() - a.keys())
     report['Packages removed'] = sorted(f'{name} {a[name]}' for name in a.keys() - b.keys())
@@ -184,19 +189,51 @@ def compare(before: dict, after: dict, allowed=()) -> dict:
     return {name: lines for name, lines in report.items() if lines}
 
 
-def render(report: dict, allowed=()) -> str:
-    out = []
-    if not report:
-        out.append('No difference. Nothing of the installation is left on this server.')
-    for name, lines in report.items():
-        out.append(f'{name} ({len(lines)}):')
-        out.extend('  ' + line for line in lines[:200])
-        if len(lines) > 200:
-            out.append(f'  ... and {len(lines) - 200} more')
-    out.append('')
-    out.append('Not counted (named exceptions): ' + ', '.join(allowed))
-    out.append('Not counted (changes on their own): ' + ', '.join(NOISE) + ', login sessions, apt-listchanges.timer')
-    return '\n'.join(out)
+# What a person calls the parts of a report, for the line with everything that is as before.
+PARTS = (('accounts', 'Accounts'), ('packages', 'Packages'), ('files', 'Files'), ('network', 'Network links'), ('firewall', 'Firewall'),
+         ('ports', 'Listening ports'), ('services', 'Unit files'))
+SIZES = 'Files with another size'
+SHOWN = 200
+
+
+def show(report: dict, allowed=(), everything: bool = False, accounts: bool = True) -> None:
+    """What is different comes first. What is never counted is only named in one line, or it looks as if it was left behind (finding 117).
+
+    `accounts`: False for an older snapshot, which says nothing about them."""
+    if report:
+        heading('WHAT IS DIFFERENT SINCE THE SNAPSHOT')
+        for name, lines in report.items():
+            blank_line()
+            output(f'  {name} ({len(lines)}):')
+            if name == SIZES:
+                columns([(path, f'{old} -> {new}') for path, old, _, new in (line.rsplit(' ', 3) for line in lines[:SHOWN])], indent='    ')
+            else:
+                for line in lines[:SHOWN]:
+                    output('    ' + line)
+            if len(lines) > SHOWN:
+                output(f'    ... and {len(lines) - SHOWN} more')
+        same = [part for part, start in PARTS if not any(name.startswith(start) for name in report) and (accounts or part != 'accounts')]
+        if same:
+            blank_line()
+            output('  The same as before: ' + ', '.join(same))
+    else:
+        blank_line()
+        status('', 'Nothing of melSanKel is left on this server', 'success')
+    if not everything:
+        blank_line()
+        output('  Left out: your backups, this folder and what the system changes on its own.')
+        output('  See the whole list: bash install.sh snapshot diff --all')
+        return
+    heading('LEFT OUT')
+    output('  Yours, it stays:')
+    blank_line()
+    for path in allowed:
+        output('    ' + path)
+    blank_line()
+    output('  The system changes this on its own:')
+    blank_line()
+    for path in (*NOISE, 'login sessions', 'apt-listchanges.timer'):
+        output('    ' + path)
 
 
 def path_for(clone: str, name: str) -> Path:
@@ -219,37 +256,41 @@ def main(argv=None) -> int:
     parser.add_argument('action', nargs='?', choices=('diff',), help='diff: compare the server now with the snapshot')
     parser.add_argument('--name', default=DEFAULT_NAME, help='name of the snapshot (default: before)')
     parser.add_argument('--replace', action='store_true', help='overwrite an existing snapshot')
+    parser.add_argument('--all', action='store_true', help='diff: also list what is left out of the comparison')
     args = parser.parse_args(argv)
     if os.geteuid() != 0 or not os.environ.get('SUDO_USER'):
-        print('Run: bash install.sh snapshot', file=sys.stderr)
+        error('Run: bash install.sh snapshot')
         return 1
     account = pwd.getpwnam(os.environ['SUDO_USER'])
     clone = os.environ.get('MLSK_ROOT') or str(Path(__file__).resolve().parent.parent)
     try:
         target = path_for(clone, args.name)
     except ValueError as exc:
-        print(exc, file=sys.stderr)
+        error(str(exc))
         return 2
     if args.action != 'diff':
         if target.exists() and not args.replace:
-            print(f'A snapshot named {args.name} exists already: {target}\nUse --replace to take it again.', file=sys.stderr)
+            error(f'A snapshot named {args.name} exists already: {target}\nUse --replace to take it again.')
             return 1
         data = collect(account.pw_name, account.pw_dir)
         save(data, target, (account.pw_uid, account.pw_gid))
-        print(f'Snapshot saved: {len(data["packages"]["installed"])} packages, {len(data["files"])} files, '
-              f'{len(data["listening"])} listening ports.\nAfter the installation, uninstall and reset, compare with:\n  bash install.sh snapshot diff')
+        status('', f'Snapshot saved: {len(data["packages"]["installed"])} packages, {len(data["files"])} files, {len(data["listening"])} listening ports', 'success')
+        blank_line()
+        output('  After the installation, uninstall and reset, compare with:')
+        blank_line()
+        command_block('bash install.sh snapshot diff')
         return 0
     if not target.is_file() or target.is_symlink():
-        print(f'There is no snapshot named {args.name}. Take one before the installation: bash install.sh snapshot', file=sys.stderr)
+        error(f'There is no snapshot named {args.name}. Take one before the installation: bash install.sh snapshot')
         return 1
     before = json.loads(target.read_text())
     if before.get('version') != VERSION or before.get('user') != account.pw_name:
-        print('This snapshot was made by another version or for another user.', file=sys.stderr)
+        error('This snapshot was made by another version or for another user.')
         return 1
     after = collect(account.pw_name, account.pw_dir)
     allowed = exceptions(clone, account.pw_dir)
     report = compare(before, after, allowed)
-    print(render(report, allowed))
+    show(report, allowed, args.all, 'accounts' in before)
     return 1 if report else 0
 
 

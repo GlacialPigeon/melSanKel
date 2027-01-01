@@ -279,6 +279,12 @@ with tempfile.TemporaryDirectory(prefix='melsankel-watch-') as temp:
     assert readings_of(host)[0]['units'].state == 'warning'
     host.answers[('systemctl', '--failed')] = (0, 'melsankel-backup.service loaded failed failed Backup\n')
     assert readings_of(host)[0]['units'].state == 'critical'
+    # The session of somebody who still has to choose a password is no service of the server (finding 123).
+    host.answers[('systemctl', '--failed')] = (0, 'user@1002.service loaded failed failed User Manager for UID 1002\n')
+    host.answers[('systemctl', 'show')] = (0, '224\n')
+    assert readings_of(host)[0]['units'].state == 'ok'
+    host.answers[('systemctl', 'show')] = (0, '1\n')
+    assert readings_of(host)[0]['units'].state == 'warning'
     host.answers[('systemctl', '--failed')] = (0, '')
 
     # 7 restart loop: 3 restarts of one container within 10 minutes; over 30 minutes after the last one.

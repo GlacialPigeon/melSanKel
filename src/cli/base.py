@@ -52,11 +52,11 @@ def service_list(title):
         _LISTED=before;blank_line()
 
 @contextlib.contextmanager
-def one_line(doing,done):
-    """Several commands for one service that the person sees as one line."""
+def one_line(doing,done,listed=False):
+    """Several commands for one service that the person sees as one line. `listed`: others stand below it, each with its time."""
     global _MERGED
     with Progress(doing) as progress:
-        before,_MERGED,progress.listed=_MERGED,True,_LISTED
+        before,_MERGED,progress.listed=_MERGED,True,_LISTED or listed
         try:yield
         finally:_MERGED=before
         progress.done(True,done)

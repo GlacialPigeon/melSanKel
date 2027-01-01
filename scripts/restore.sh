@@ -66,6 +66,7 @@ done < <(python3 "$ROOT/src/install_status.py" restored "$channel")
 run watch-timer sudo bash "$ROOT/scripts/watch-timer.sh" "$ROOT"
 mark_step core-complete
 python3 "$ROOT/src/dns_upstream.py" repair "$ROOT" || true
+ssh_before="$(python3 "$ROOT/src/restore_install.py" ssh)"
 python3 "$ROOT/src/restore_install.py" finish
 trap - ERR
 msg ''
@@ -81,4 +82,4 @@ if [[ "$MLSK_CHOICE" == 1 ]]; then
 fi
 sudo mlsk selftest || true
 sudo mlsk internal changes-write || true
-python3 "$ROOT/src/restore_install.py" complete "$made"
+python3 "$ROOT/src/restore_install.py" complete "$made" "$ssh_before"

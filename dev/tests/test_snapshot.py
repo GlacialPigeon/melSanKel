@@ -23,13 +23,14 @@ OUTPUT = {
     "systemctl": "ssh.service enabled enabled\ncron.service enabled enabled\n",
     "id": "gregor adm sudo\n",
     "getent": "",
+    "getent passwd": "root:x:0:0:root:/root:/bin/bash\ngregor:x:1000:1000:,,,:/home/gregor:/bin/bash\n",
     "tailscale": json.dumps({"AdvertiseRoutes": None, "CorpDNS": True, "PrivateNodeKey": "never kept"}),
 }
 
 
 def fake_command(changes=None):
     values = {**OUTPUT, **(changes or {})}
-    return lambda args: values[args[0]]
+    return lambda args: values.get(' '.join(args)) or values[args[0]]
 
 
 def tree(files):
@@ -65,8 +66,44 @@ with tempfile.TemporaryDirectory() as temp:
 # Nothing changed: no difference, exit code 0 and the exceptions are named.
 allowed = snapshot.exceptions("/home/gregor/melsankel", "/home/gregor")
 report = snapshot.compare(before, take(), allowed)
-assert report == {} and "No difference" in snapshot.render(report, allowed)
-assert "/home/gregor/melsankel" in snapshot.render(report, allowed) and "/home/gregor/melSanKel_backups" in snapshot.render(report, allowed)
+
+
+def shown(*arguments):
+    """What a person sees, in a window of 120 columns."""
+    out = io.StringIO()
+    with patch.dict(os.environ, {"COLUMNS": "120", "NO_COLOR": "1", "LC_ALL": "C.UTF-8"}), contextlib.redirect_stdout(out):
+        snapshot.show(*arguments)
+    return out.getvalue()
+
+
+assert report == {}
+assert shown(report, allowed).strip("\n") == """  ✓ Nothing of melSanKel is left on this server
+
+  Left out: your backups, this folder and what the system changes on its own.
+  See the whole list: bash install.sh snapshot diff --all""", shown(report, allowed)
+whole = shown(report, allowed, True)
+assert "    /home/gregor/melsankel\n" in whole and "    /home/gregor/melSanKel_backups\n" in whole and "    /var/lib/apt/lists\n" in whole and "See the whole list" not in whole
+assert max(len(line) for line in whole.splitlines()) < 80, "one path on a line (finding 117)"
+
+# An account that stays after the removal: its name says what the sizes of six files do not.
+people = take({"getent passwd": OUTPUT["getent passwd"] + "drago:x:1001:1001:Drago:/home/drago:/usr/sbin/nologin\n"}, {**BASE_FILES, "/etc/hostname": [8, 1], "/etc/ssh": [0, 1], "/etc/passwd": [1285, 2], "/etc/group": [731, 2]})
+first = take(files={**BASE_FILES, "/etc/passwd": [1231, 1], "/etc/group": [717, 1]})
+assert shown(snapshot.compare(first, people, allowed), allowed).strip("\n").startswith("""WHAT IS DIFFERENT SINCE THE SNAPSHOT
+────────────────────────────────────
+
+  Accounts added (1):
+    drago
+
+  Files with another size (2):
+    /etc/group   717 -> 731
+    /etc/passwd  1231 -> 1285
+
+  The same as before: packages, network, firewall, ports, services
+
+  Left out: your backups"""), shown(snapshot.compare(first, people, allowed), allowed)
+older = {name: value for name, value in first.items() if name != "accounts"}
+assert "Accounts added" not in snapshot.compare(older, people, allowed)
+assert "The same as before: packages," in shown(snapshot.compare(older, people, allowed), allowed, False, False), "an older snapshot says nothing about accounts"
 
 # What Debian changes by itself is not a leftover (the list of the first clean removal on a test VM) ...
 UNITS = "ssh.service enabled enabled\ncron.service enabled enabled\n"
@@ -115,8 +152,8 @@ for name, lines in expected.items():
 assert "Files added" in report and not any("melSanKel_backups" in x or "melsankel" in x or "apt/lists" in x or "bash_history" in x
                                            for names in report.values() for x in names), "named exceptions and noise are not counted"
 assert "Packages removed" not in report
-text = snapshot.render(report, allowed)
-assert "Packages added (1):" in text and "  pigz 2.8" in text and "Not counted (named exceptions)" in text and "Not counted (changes on their own)" in text
+text = shown(report, allowed)
+assert "\n  Packages added (1):\n    pigz 2.8\n" in text and "The same as before: accounts\n" in text, text
 
 # Names and files
 assert snapshot.path_for("/c", "before") == Path("/c/.snapshots/before.json")
@@ -148,7 +185,7 @@ with tempfile.TemporaryDirectory() as temp:
     assert main()[0] == 1 and "--replace" in main()[2]
     assert main("--replace")[0] == 0
     code, out, err = main("diff", collected=before)
-    assert code == 0 and "No difference" in out, out
+    assert code == 0 and "Nothing of melSanKel is left on this server" in out, out
     code, out, err = main("diff", collected=after)
     assert code == 1 and "Packages added" in out
     foreign = json.loads(target.read_text())

@@ -64,6 +64,9 @@ def _how_to_make_a_key():
     print('     Enter a passphrase, so a stolen file is not enough. It is not shown while you type.')
     print('     If it asks whether to overwrite a key, answer n and use the one you have.');blank_line()
     print('  2. Show the public key and copy the whole line:');blank_line()
+    _show_public_part()
+
+def _show_public_part():
     columns([('Windows',r'type $env:USERPROFILE\.ssh\id_ed25519.pub'),('macOS, Linux','cat ~/.ssh/id_ed25519.pub')],indent='    ');blank_line()
 
 def _wait(account,since):
@@ -133,7 +136,7 @@ def setup():
     how=_wait(account,since)
     if how=='key' and ssh_access.keep():
         history.add('ssh.on');_report()
-        _status('',f'{account} signed in with the key','success')
+        blank_line();_status('',f'{account} signed in with the key','success')
         _status('','SSH is safe now','success');return
     ssh_access.go_back()
     _status('','The old settings are back, you sign in as before. '+('Nobody signed in with the key for 5 minutes. ' if how!='stopped' else '')+'Start again with:','warning')
@@ -166,8 +169,11 @@ def add(name):
     _status('',f'{name} will control the whole server, also all files and passwords on it.','warning')
     if _menu(f'Yes, add {name}','Cancel')==1:
         print('  Nothing was changed.');return
-    print(f'  {name} makes the key on their own computer and sends you only the public part:');blank_line()
+    print(f'  {name} makes the key on their own computer:');blank_line()
     _commands('ssh-keygen -t ed25519');blank_line()
+    print('  If it asks whether to overwrite a key, answer n and use the one that is there.')
+    print(f'  Then {name} shows the public part and sends you the whole line:');blank_line()
+    _show_public_part()
     key=_ask_key(f'Paste the public key of {name}',state,name=name);blank_line()
     try:user,password=ssh_access.add_user(name,key)
     except ssh_access.Refused as error:base.abort(str(error))

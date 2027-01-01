@@ -50,12 +50,15 @@ class System:
 
     def __init__(self):
         self.accounts, self.keys, self.log, self.ran = {'gregor': ['sudo', 'docker'], 'pi': []}, {'gregor': [], 'pi': []}, [], []
+        self.shadow = {}
         self.settings = dict(ssh_access.SETTINGS, authorizedkeysfile='.ssh/authorized_keys .ssh/authorized_keys2', port='22')
 
     def run(self, *command, text=None, check=True):
         self.ran.append(command)
         if command[0] == 'useradd':
             self.accounts[command[-1]], self.keys[command[-1]] = [], []
+        if command[:2] == ('getent', 'shadow'):
+            return f'{command[2]}:{self.shadow[command[2]]}\n' if command[2] in self.shadow else ''
         if command[0] == 'journalctl':
             return ''.join(line + '\n' for line in self.log)
         if command[0] == ssh_access.SSHD:
@@ -84,7 +87,7 @@ class Case(unittest.TestCase):
                      patch.object(ssh_access, '_run', system.run), patch.object(ssh_access, '_join', system.join), patch.object(ssh_access, '_lines', lambda account: list(system.keys[account])),
                      patch.object(ssh_access, '_write_keys', write), patch.object(ssh_access, 'exists', lambda account: account in system.accounts),
                      patch.object(ssh_access, 'others', lambda state: ['pi']), patch.object(ssh_access, 'installed', lambda: True), patch.object(ssh_access, 'effective', lambda account: dict(system.settings)),
-                     patch.object(ssh_access.pwd, 'getpwnam', lambda account: SimpleNamespace(pw_uid=1000 if account != 'daemon' else 1, pw_dir=known.pw_dir)),
+                     patch.object(ssh_access.pwd, 'getpwnam', lambda account: SimpleNamespace(pw_uid=1000 if account != 'daemon' else 1, pw_dir=known.pw_dir, pw_shell='/usr/sbin/nologin' if account == 'drago' else '/bin/bash')),
                      patch.object(ssh_access.change_journal, 'before_file'), patch.object(ssh_access.change_journal, 'after_file'), patch.object(ssh_access.change_journal, 'rollback_file'),
                      patch.object(command.history, 'add'), patch.object(command.history, 'actor', lambda: {'name': 'gregor'}), patch.object(command.platform, 'node', lambda: 'office'),
                      patch.object(command.notifications, 'notify', lambda *what, **_: self.told.append(what)), patch.object(command.time, 'sleep'), patch.object(command.catalogue, 'HOST', '192.0.2.20'), patch.object(command.catalogue, 'USER', 'gregor'),
@@ -130,7 +133,7 @@ class Setup(Case):
     def test_all_of_it(self):
         text = self.run_it(command.setup, '-----BEGIN OPENSSH PRIVATE KEY-----', public(1), self.signs_in)
         for part in ('ssh-keygen -t ed25519', 'Press Enter when it asks for the file.', '✗ The key: This is the private key', 'Turn it on. After that only these can sign in:  gregor\n     Not any more:  pi\n     Passwords and root are off.',
-                     '✓ It is on. Keep this window open', 'ssh gregor@192.0.2.20', '✓ gregor signed in with the key\n  ✓ SSH is safe now'):
+                     '✓ It is on. Keep this window open', 'ssh gregor@192.0.2.20', '\n\n  ✓ gregor signed in with the key\n  ✓ SSH is safe now'):
             self.assertIn(part, text)
         self.assertEqual(ssh_access.CONFIG.read_text(), ssh_access.TEXT)
         self.assertIsNone(ssh_access.load()['trial'])
@@ -183,6 +186,16 @@ class Users(Case):
         text = self.run_it(lambda: command.add('Drago'), '1', public(1), public(2))
         self.assertIn('! Drago will control the whole server, also all files and passwords on it.', text)
         self.assertLess(text.index('gregor uses this key'), text.index(r'ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\drago'))
+        self.assertIn("""  Drago makes the key on their own computer:
+
+    ssh-keygen -t ed25519
+
+  If it asks whether to overwrite a key, answer n and use the one that is there.
+  Then Drago shows the public part and sends you the whole line:
+
+    Windows       type $env:USERPROFILE\\.ssh\\id_ed25519.pub
+    macOS, Linux  cat ~/.ssh/id_ed25519.pub
+""", text)
         self.assertIn('If the key has a name of its own:  ssh -i FILE drago@192.0.2.20', text)
         self.assertIn('closes the window. Then Drago signs in again.', ' '.join(text.split()))
         self.assertRegex(text, r'First password for sudo:  (\w{4}-){3}\w{4}\n')
@@ -217,6 +230,21 @@ class Users(Case):
         self.assertEqual([user['name'] for user in ssh_access.load()['users']], ['gregor'])
         user, password = ssh_access.add_user('Drago', ssh_access.read_key(public(5)))
         self.assertTrue(password and user['id'] == before)
+
+    def test_an_account_that_an_earlier_installation_closed(self):
+        """Finding 124: the list is gone after a removal, the closed account is still there."""
+        self.ready()
+        self.system.accounts['drago'], self.system.keys['drago'] = [], []
+        self.system.shadow['drago'] = '!$y$x:20454:0:99999:7::1:'
+        text = self.run_it(lambda: command.add('Drago'), '1', public(2))
+        self.assertIn('First password for sudo:', text)
+        self.assertTrue(self.system.has('usermod', '--expiredate', '', '--shell', '/bin/bash', 'drago') and self.system.has('chage', '-d', '0', 'drago'))
+        self.assertTrue(ssh_access.find(ssh_access.load(), 'Drago')['made'])
+        # An account that somebody else made and uses keeps its password.
+        self.system.accounts['pia'], self.system.keys['pia'] = [], []
+        self.system.shadow['pia'] = '$y$x:20454:0:99999:7:::'
+        self.assertIn('The account was here already, so it keeps its password for sudo.', ' '.join(self.run_it(lambda: command.add('Pia'), '1', public(3)).split()))
+        self.assertFalse(self.system.has('usermod', '--expiredate', '', '--shell', '/bin/bash', 'pia'))
 
     def test_only_one_key(self):
         self.ready('Drago')

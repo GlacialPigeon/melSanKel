@@ -82,6 +82,7 @@ Path('/usr/local/bin/mlsk').write_text(f'#!/usr/bin/env bash\nexec /usr/bin/pyth
 os.chmod('/usr/local/bin/mlsk', 0o755)
 import change_journal
 import ssh_access
+import watch
 assert with_password('nina') and with_password('root')
 ok('everybody signs in with a password before')
 
@@ -152,6 +153,9 @@ drago.sendline(PASSWORD)
 drago.expect('[Rr]etype new password:')
 drago.sendline(PASSWORD)
 if drago.expect([r'\$ ', pexpect.EOF]):  # SSH closes the window after the change on some systems
+    print('failed after the first sign-in:', run('systemctl', 'list-units', '--failed', '--plain', '--no-legend').strip() or 'nothing')
+    reading = watch.check_units(SimpleNamespace(host=watch.Host(STACKS)))[0]  # a person who has to choose a password is no failed service (123)
+    assert 'user@' not in reading.detail, reading
     drago = window('drago-example', 'drago')
     drago.expect(r'\$ ')
 ok('Drago signs in with his key and chooses his own password')
@@ -237,3 +241,15 @@ assert ssh_access.undo() == []
 assert not ssh_access.is_on() and not ssh_access.STATE.exists() and with_password('root') and with_password('drago-example')
 assert subprocess.run(['getent', 'group', ssh_access.GROUP], capture_output=True).returncode
 ok('after the removal SSH is as it was')
+
+# --- the same person after a new installation: the list is gone, the closed account is still there (124)
+public = ssh_access.read_key(key('drago').with_suffix('.pub').read_text().strip())
+user, _ = ssh_access.add_user('Drago Example', public)
+ssh_access.remove_user(user, False)
+assert with_key('drago-example', 'drago').returncode != 0
+ssh_access.STATE.unlink()
+_, password = ssh_access.add_user('Drago Example', public)
+assert password
+run('chage', '-d', '1', '-M', '-1', 'drago-example')
+assert with_key('drago-example', 'drago').returncode == 0
+ok('an account that an earlier installation closed opens again')
