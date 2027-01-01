@@ -1,6 +1,6 @@
 """Who types the command, and for which account it runs.
 
-The settings and files of melSanKel belong to the account of the installation. Another administrator of the server (`mlsk ssh users`) has
+The settings and files of melSanKel belong to the account of the installation. Another administrator of the server (`mlsk ssh`) has
 an account of his own, so his command goes on as that account, and the history still gets his name."""
 from __future__ import annotations
 

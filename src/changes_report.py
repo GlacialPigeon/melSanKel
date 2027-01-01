@@ -45,7 +45,7 @@ WHY = {
     '/etc/containerd/config.toml': 'Docker keeps its data on the disk you chose',
     '/etc/systemd/system/docker.service.d/melsankel-storage.conf': 'Docker starts only when that disk is there',
     '/etc/systemd/system/containerd.service.d/melsankel-storage.conf': 'Docker starts only when that disk is there',
-    str(ssh_access.CONFIG): 'SSH accepts only keys, and only from the people in mlsk ssh users',
+    str(ssh_access.CONFIG): 'SSH accepts only keys, and only from the people in mlsk ssh',
     '/usr/local/bin/mlsk': 'the command mlsk',
     '/etc/bash_completion.d/mlsk': 'the Tab key completes the commands of mlsk',
     '/etc/melsankel-config-path': 'the command mlsk finds your settings',
@@ -193,7 +193,7 @@ def security(config, events, found, names) -> list[str]:
     if ssh:
         made = ssh_access.staying()
         lines += _point('SSH accepts only keys, root and passwords are off', ['New accounts, they stay after the uninstall: ' + ', '.join(made)] if made else (),
-                        'you turned it on with mlsk ssh setup', 'Everybody in mlsk ssh users can do everything on this server')
+                        'you turned it on with mlsk ssh setup', 'Everybody in mlsk ssh can do everything on this server')
     return [*lines, '  Not changed: ' + ('' if ssh else 'SSH, ') + 'sudo rules, firewall rules', '']
 
 
@@ -259,6 +259,13 @@ def write(config: dict) -> Path:
     finally:
         Path(temp).unlink(missing_ok=True)
     return path
+
+
+def again(config: dict) -> None:
+    """After a change that the person wants to see at once, while the file is kept. As root."""
+    path, _ = place(config)
+    if path.is_file() and not path.is_symlink() and os.geteuid() == 0:
+        write(config)
 
 
 def refresh(config: dict) -> None:

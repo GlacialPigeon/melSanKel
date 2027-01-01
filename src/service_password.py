@@ -9,6 +9,7 @@ import subprocess
 
 import backup_manager
 import catalogue
+import file_owner
 import history
 import plugins
 import vault_sync
@@ -27,6 +28,7 @@ def change(root, module) -> None:
     with backup_manager.operation_lock():  # not in the middle of a backup
         module.change_password(new)
         mark.touch(mode=0o600)
+        file_owner.as_folder(mark, mark)
     history.add('service.password', root=root, name=module.LABEL)
 
 

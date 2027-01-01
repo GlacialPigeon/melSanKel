@@ -37,7 +37,7 @@ SETTINGS = {'permitrootlogin': 'no', 'passwordauthentication': 'no', 'kbdinterac
             'authenticationmethods': 'publickey', 'allowgroups': GROUP}
 TEXT = f"""\
 # Made by melSanKel: mlsk ssh setup
-# Only the people in `mlsk ssh users` can sign in, and only with a key.
+# Only the people in `mlsk ssh` can sign in, and only with a key.
 PermitRootLogin no
 PubkeyAuthentication yes
 PasswordAuthentication no
@@ -277,13 +277,27 @@ def remove_user(user: dict, keep_working: bool) -> None:
             for group in GROUPS:
                 _run('gpasswd', '-d', account, group, check=False)
             _run('loginctl', 'disable-linger', account, check=False)
-            _run('loginctl', 'terminate-user', account, check=False)
-            _run('pkill', '-KILL', '-u', account, check=False)
+            _end_everything(account)
         else:
             _end_sessions(account)
     state['users'] = [one for one in state['users'] if one['id'] != user['id']]
     state['closed'].append(user)
     save(state)
+
+
+def _end_everything(account: str) -> None:
+    """The system ends the sessions. Only what is still there afterwards is stopped hard: that would also hit the manager of the
+    sessions, and the system then counts it as a failed service."""
+    unit = f'user@{pwd.getpwnam(account).pw_uid}.service'
+    _run('loginctl', 'terminate-user', account, check=False)
+    for _ in range(20):
+        if not _run('pgrep', '-u', account, check=False).strip():
+            break
+        time.sleep(0.5)
+    else:
+        _run('pkill', '-KILL', '-u', account, check=False)
+        time.sleep(1)
+    _run('systemctl', 'reset-failed', unit, check=False)
 
 
 def _end_sessions(account: str) -> None:

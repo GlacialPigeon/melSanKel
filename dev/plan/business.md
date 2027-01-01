@@ -436,17 +436,17 @@ Zamisel lastnika 31. 12. 2026, za narediti: **varna prijava prek SSH**, tudi od 
 Potrjeno in v kodi 1. 1. 2027 (`src/ssh_access.py`, `src/cli/ssh.py`, `src/acting.py`), P18 uspel na AMD64 in ARM64, na napravi še ni preizkušeno:
 
 - Uporabniki SSH imajo svoj seznam, ločen od `mlsk people`. Iz njega ne nastane račun v nobeni storitvi, vloga `it` ne da dostopa SSH.
-- Ukazi: `mlsk ssh`, `mlsk ssh setup`, `mlsk ssh users`, `mlsk ssh users add NAME`, `mlsk ssh users remove NAME`.
-- Prijava `root` je vedno onemogočena, brez vprašanja. Prijava z geslom se izklopi šele po uspešnem preizkusu ključa; brez potrditve se v 5 minutah vse vrne.
+- Ukazi: `mlsk ssh` (stanje in seznam), `mlsk ssh setup`, `mlsk ssh add NAME`, `mlsk ssh remove NAME`.
+- Prijava `root` je vedno onemogočena, brez vprašanja. Prijava z geslom se izklopi na preizkušnjo: ko se oseba v novem oknu prijavi s ključem, program to zazna in potrdi sam; brez prijave se v 5 minutah vse vrne.
 - V 1.0 je vsak uporabnik SSH polni skrbnik (`sudo` in `docker`). Program to pove pred dodajanjem.
 - `remove` odstrani ključ, zaklene račun in prekine odprte prijave, datoteke ostanejo. Zadnjega skrbnika in sebe ni mogoče odstraniti.
 - Zasebni ključ ostane na računalniku osebe, program ga nikoli ne shrani. Začetno geslo za `sudo` se pokaže enkrat, ob prvi prijavi ga oseba zamenja.
 - `add` za osebo s seznama doda še en ključ. `remove` pri več ključih vpraša, ali gre ves dostop ali samo en ključ (ukraden računalnik).
-- Brez dejanske nove prijave s ključem zaklepa ni mogoče potrditi. Vrnitev po 5 minutah dela tudi po ponovnem zagonu strežnika.
+- Vrnitev po 5 minutah dela tudi po ponovnem zagonu strežnika.
 - Drug skrbnik uporablja `mlsk` s svojim računom: ukaz teče kot račun namestitve, v zgodovini je ime osebe. Ukaz vpraša za njegovo geslo `sudo`.
 - Račun namestitve se lahko odstrani samo kot prijava; melSanKel z njim dela naprej.
 - Odstranitev melSanKel vrne nastavitve SSH. Novi računi ostanejo in so izpisani pod `Stays`.
-- `mlsk ssh users` ob vsaki osebi pokaže zadnjo prijavo. Najnovejši čas se hrani posebej (`ssh-seen.json`), ker sistemski dnevnik ni trajen.
+- `mlsk ssh` ob vsaki osebi pokaže zadnjo prijavo. Najnovejši čas se hrani posebej (`ssh-seen.json`), ker sistemski dnevnik ni trajen.
 - Vsak nov uporabnik SSH sproži obvestilo na Telegram in ntfy (`New SSH user on SERVER`), potrjeno 1. 1. 2027. Dodaten ključ je samo v zgodovini.
 - Omejitev: ukazi, ki sami od znotraj pokličejo `sudo` (`mlsk access`, nastavitev kopij), vprašajo za geslo računa namestitve, zato jih drug skrbnik brez njega ne konča. Enako velja za `install.sh` in posodobitev.
 - Seznam SSH ni v varnostni kopiji, ker velja za ta strežnik. Po obnovi na nov strežnik se `mlsk ssh setup` požene znova.

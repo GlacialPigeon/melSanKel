@@ -74,7 +74,7 @@ class Case(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.root, self.system, self.told = Path(folder.name), System(), []
+        self.root, self.system, self.told, self.changed = Path(folder.name), System(), [], []
         system = self.system
 
         def write(account, lines):
@@ -89,7 +89,8 @@ class Case(unittest.TestCase):
                      patch.object(command.history, 'add'), patch.object(command.history, 'actor', lambda: {'name': 'gregor'}), patch.object(command.platform, 'node', lambda: 'office'),
                      patch.object(command.notifications, 'notify', lambda *what, **_: self.told.append(what)), patch.object(command.time, 'sleep'), patch.object(command.catalogue, 'HOST', '192.0.2.20'), patch.object(command.catalogue, 'USER', 'gregor'),
                      patch.object(command.acting, 'person', lambda: 'gregor'), patch.object(command.access, 'chosen', lambda config: []), patch.object(command.setup_config, 'load', dict),
-                     patch.object(command.service_password, 'modules', lambda slugs: [SimpleNamespace(ID='pihole')]), patch.object(base, 'apps', list),
+                     patch.object(command.service_password, 'modules', lambda slugs: [SimpleNamespace(ID='pihole', LABEL='Pi-hole')]), patch.object(command, '_report'),
+                     patch.object(command.passwords, 'change', lambda modules: self.changed.append([module.ID for module in modules]) or modules), patch.object(base, 'save_in_vaultwarden'), patch.object(base, 'apps', list),
                      patch.dict(os.environ, {'COLUMNS': '80', 'NO_COLOR': '1', 'LC_ALL': 'C.UTF-8'})):
             item.start()
             self.addCleanup(item.stop)
@@ -121,49 +122,38 @@ class Case(unittest.TestCase):
 
 
 class Setup(Case):
+    def signs_in(self):
+        """`Turn it on`, and then the sign-in in the other window."""
+        self.sign_in()
+        return '1'
+
     def test_all_of_it(self):
-        def again():
-            self.sign_in()
-            return '1'
-
-        def first():
-            self.sign_in()
-            return public(1)
-
-        def on():
-            self.system.log.clear()
-            return '1'
-        text = self.run_it(command.setup, first, on, '1', again)
-        for part in ('ssh-keygen -t ed25519', 'ssh gregor@192.0.2.20', '✓ gregor signed in with the key', 'From now on only these can sign in:  gregor\n    Not any more:  pi\n    Passwords and root are off.',
-                     'There was no new sign-in yet', '✓ SSH is safe now'):
+        text = self.run_it(command.setup, '-----BEGIN OPENSSH PRIVATE KEY-----', public(1), self.signs_in)
+        for part in ('ssh-keygen -t ed25519', 'Press Enter when it asks for the file.', '✗ The key: This is the private key', 'Turn it on. After that only these can sign in:  gregor\n     Not any more:  pi\n     Passwords and root are off.',
+                     '✓ It is on. Keep this window open', 'ssh gregor@192.0.2.20', '✓ gregor signed in with the key\n  ✓ SSH is safe now'):
             self.assertIn(part, text)
         self.assertEqual(ssh_access.CONFIG.read_text(), ssh_access.TEXT)
         self.assertIsNone(ssh_access.load()['trial'])
         ssh_access.change_journal.after_file.assert_called_once()
         self.assertIn('It is on already', self.run_it(command.setup))
 
-    def test_a_key_that_is_there_cancel_and_back(self):
+    def test_cancel_and_back(self):
         self.system.keys['gregor'] = [public(1)]
-        self.sign_in()
         self.assertIn('Nothing was changed', self.run_it(command.setup, '1', '2'))
         self.assertFalse(ssh_access.is_on())
-        self.assertIn('The old settings are back', self.run_it(command.setup, '1', '1', '2'))
-        self.assertFalse(ssh_access.is_on())
+        with patch.object(command.time, 'sleep', side_effect=KeyboardInterrupt):
+            self.assertIn('The old settings are back, you sign in as before. Start again with:', ' '.join(self.run_it(command.setup, '1', '1', stops=True).split()))
+        self.assertFalse(ssh_access.is_on() or ssh_access.load()['trial'])
         ssh_access.change_journal.rollback_file.assert_called_once()
 
-    def test_too_late(self):
+    def test_nobody_signs_in(self):
         self.system.keys['gregor'] = [public(1)]
-        self.sign_in()
-
-        def late():
-            ssh_access.CONFIG.unlink()
-            return '1'
-        self.assertIn('There was no answer for 5 minutes', self.run_it(command.setup, '1', '1', late, stops=True))
+        with patch.object(command.time, 'sleep', lambda _: ssh_access.CONFIG.unlink()):
+            self.assertIn('Nobody signed in with the key for 5 minutes.', ' '.join(self.run_it(command.setup, '1', '1', stops=True).split()))
         self.assertIsNone(ssh_access.load()['trial'])
 
     def test_another_setting_that_wins(self):
         self.system.keys['gregor'] = [public(1)]
-        self.sign_in()
         self.system.settings['permitrootlogin'] = 'yes'
         self.assertIn('wins over the safe one: permitrootlogin yes', ' '.join(self.run_it(command.setup, '1', '1', stops=True).split()))
         self.assertFalse(ssh_access.is_on())
@@ -192,12 +182,14 @@ class Users(Case):
         self.ready()
         text = self.run_it(lambda: command.add('Drago'), '1', public(1), public(2))
         self.assertIn('! Drago will control the whole server, also all files and passwords on it.', text)
-        self.assertIn('gregor uses this key', text)
+        self.assertLess(text.index('gregor uses this key'), text.index(r'ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\drago'))
+        self.assertIn('If the key has a name of its own:  ssh -i FILE drago@192.0.2.20', text)
+        self.assertIn('closes the window. Then Drago signs in again.', ' '.join(text.split()))
         self.assertRegex(text, r'First password for sudo:  (\w{4}-){3}\w{4}\n')
         self.assertEqual(self.system.accounts['drago'], ['sudo', 'docker', ssh_access.GROUP])
         self.assertTrue(self.system.has('chage', '-d', '0', 'drago'))
         self.assertNotIn('First password', self.run_it(lambda: command.add('drago'), public(3)))
-        self.assertEqual(self.told, [('warning', 'New SSH user on office', 'Drago, added by gregor. Controls the whole server.\nNot expected? Check it on the server: mlsk ssh users')])
+        self.assertEqual(self.told, [('warning', 'New SSH user on office', 'Drago, added by gregor. Controls the whole server.\nNot expected? Check it on the server: mlsk ssh')])
         self.assertEqual(len(self.system.keys['drago']), 2)
         data = ssh_access.as_data()
         self.assertEqual([(user['account'], user['type'], len(user['keys'])) for user in data['users']], [('gregor', 'admin', 1), ('drago', 'admin', 2)])
@@ -215,11 +207,13 @@ class Users(Case):
         self.ready('Drago')
         before = ssh_access.find(ssh_access.load(), 'Drago')['id']
         self.assertIn('Nothing was changed', self.run_it(lambda: command.remove('Drago'), '2'))
-        text = self.run_it(lambda: command.remove('Drago'), '1')
+        text = self.run_it(lambda: command.remove('Drago'), '1', '2')
+        self.assertIn('New passwords for Pi-hole?', text)
         self.assertIn('mlsk password change pihole', text)
         self.assertEqual(self.system.keys['drago'], [])
-        for wanted in (('usermod', '--lock'), ('usermod', '--expiredate', '1'), ('gpasswd', '-d', 'drago', 'sudo'), ('loginctl', 'terminate-user', 'drago')):
+        for wanted in (('usermod', '--lock'), ('usermod', '--expiredate', '1'), ('gpasswd', '-d', 'drago', 'sudo'), ('loginctl', 'terminate-user', 'drago'), ('systemctl', 'reset-failed', 'user@1000.service')):
             self.assertTrue(self.system.has(*wanted), wanted)
+        self.assertFalse(self.system.has('pkill'), 'nothing was left that has to be stopped hard')
         self.assertEqual([user['name'] for user in ssh_access.load()['users']], ['gregor'])
         user, password = ssh_access.add_user('Drago', ssh_access.read_key(public(5)))
         self.assertTrue(password and user['id'] == before)
@@ -234,7 +228,8 @@ class Users(Case):
     def test_the_account_of_the_installation(self):
         self.ready('Drago')
         with patch.object(command.acting, 'person', lambda: 'drago'):
-            self.assertIn('melSanKel itself goes on working with this account', self.run_it(lambda: command.remove('gregor'), '1'))
+            self.assertIn('melSanKel itself goes on working with this account', self.run_it(lambda: command.remove('gregor'), '1', '1'))
+            self.assertEqual(self.changed, [['pihole']])
             self.assertIn('You cannot remove yourself', self.run_it(lambda: command.remove('Drago'), stops=True))
         self.assertTrue(self.system.has('usermod', '--lock', 'gregor'))
         self.assertFalse(self.system.has('usermod', '--expiredate') or self.system.has('gpasswd', '-d', 'gregor', 'docker'))
