@@ -98,7 +98,8 @@ def _say_wrong(arguments, message):
                 blank_line()
             print('  All commands: mlsk help')
         else:
-            unknown = re.search(r"invalid choice: '(.*?)' \(choose|unrecognized arguments: (.*)", message, re.DOTALL)
+            # Python 3.15 puts `, maybe you meant 'add'?` between the word and the choices.
+            unknown = re.search(r"invalid choice: '(.*?)'(?: \(choose|, maybe )|unrecognized arguments: (.*)", message, re.DOTALL)
             _status('', f'mlsk {name} ' + (f'does not know "{unknown[1] or unknown[2]}"' if unknown else 'needs more than that'
                                             if 'arguments are required' in message or 'expected one argument' in message else f'cannot be used like this: {message}'), 'error')
             if command.rows:

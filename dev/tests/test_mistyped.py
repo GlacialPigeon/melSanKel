@@ -52,6 +52,14 @@ class Mistyped(unittest.TestCase):
         self.assertIn('mlsk status ', self.say('stauts')[1])
         self.assertEqual(self.say('xyzzy')[1], '  ✗ There is no command "xyzzy".\n\n  All commands: mlsk help\n')
 
+    def test_a_newer_python_says_it_in_other_words(self):
+        for message in ("argument action: invalid choice: 'ad', maybe you meant 'add'? (choose from 'setup', 'add', 'remove')",
+                        "argument action: invalid choice: 'ad' (choose from setup, add, remove)", "argument action: invalid choice: 'ad' (choose from 'setup', 'add')"):
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+                main._say_wrong(['ssh', 'ad'], message)
+            self.assertIn(' mlsk ssh does not know "ad"\n', err.getvalue())
+
     def test_the_other_words_lead_to_something_and_are_no_command(self):
         names = {command.name for command in registry.visible()}
         for command in registry.visible():
