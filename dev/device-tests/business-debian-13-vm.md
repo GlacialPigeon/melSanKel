@@ -302,6 +302,9 @@ Koda `25551ca` (program enak kot `4cf4d98`), od čistega Checkpointa. Druga dome
 | 119 | `mlsk ssh setup`: med `Without a sign-in it goes back ...` in izidom manjka prazna vrstica | najdeno 1. 1. 2027 (izpis lastnika); v dogovoru |
 | 120 | `selftest --all`, Cloudflare: naslov storitve je v vrstici dvakrat | najdeno 1. 1. 2027 (izpis lastnika); predlog: desno samo `opens from outside, only with https://`; v dogovoru |
 | 121 | `mlsk help IME` v širokem oknu: razlage se začnejo šele v 50. stolpcu, čeprav so ukazi kratki | najdeno 1. 1. 2027 (izpis lastnika); predlog: stolpec po najdaljšem ukazu, samo pri pomoči za en ukaz; v dogovoru |
+| 122 | `mlsk ssh add`: novi skrbnik, ki ključ že ima, dobi vprašanje `Overwrite (y/n)?`; program tega ne omeni in ne pove, kako ključ pokaže (`mlsk ssh setup` oboje ima). Z `y` bi izgubil svoj ključ | najdeno 1. 1. 2027 (lastnik); besedilo je v dogovoru |
+| 123 | Ob prvi prijavi novega skrbnika pride `A system service failed`, `user@1002.service`. Domneva: geslo je treba zamenjati, zato systemd za to sejo ne zažene njegovega `user@`, pri naslednji prijavi pa ga. Morda je bil to tudi del 108 | najdeno 1. 1. 2027 (sporočilo lastnika); vzrok preveri v `journalctl -u user@1002.service`, nato predlog: zavrnjena prijava osebe ne šteje kot okvara strežnika |
+| 124 | `mlsk ssh add IME` po odstranitvi in novi namestitvi: če je zaprt račun od prej še na strežniku (`drago`), ga program ne prepozna, ker je bil seznam zaprtih izbrisan; napiše `can sign in`, račun pa ostane zaprt | najdeno 1. 1. 2027 v kodi (`ssh_access.add_user`), na napravi ni preizkušeno; predlog: zaprt račun prepozna po računu samem (potekel, brez lupine) in ga spet odpre z novim geslom |
 
 Izpis 30. 12. 2026: popravki 2, 3 in 4 (diska na seznamu, `Ctrl+C`, GiB) in popravka 1 in 2 iz datoteke Raspberry Pi (več številk, shranjeni dodatki) delajo. Korak začetnih vprašanj je končan, namestitev se začne na `fb8081b`.
 
