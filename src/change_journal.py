@@ -142,6 +142,12 @@ def same_folder(path: Path, seal: dict) -> bool:
         return False
 
 
+def not_recognised(events: list[dict]) -> list[str]:
+    """The folders that are there, but are not the ones that were sealed."""
+    seals = {e["path"]: e for e in events if e.get("kind") == "managed_dir_sealed"}
+    return [Path(path).name for path, seal in seals.items() if Path(path).is_dir() and not same_folder(Path(path), seal)]
+
+
 def _event_for(path: Path, kind: str) -> dict | None:
     return next((e for e in _effective(_events()) if e.get("kind") == kind and e.get("path") == str(path)), None)
 

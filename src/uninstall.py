@@ -92,6 +92,23 @@ def replaced_folders(plan: list[dict]) -> list[str]:
             if item.get("kind")=="managed_dir" and item.get("status")=="PRESERVED_NOT_OWNED" and os.path.isdir(item["path"])]
 
 
+class NotRecognised(RuntimeError):
+    """Said before anything is asked: the removal would take Docker away under services that it does not touch."""
+    commands=('bash install.sh report',)
+
+    def __init__(self):
+        super().__init__("melSanKel does not recognise its own folders, and their services are running.\nNothing was changed. Make a report and send it to us:")
+
+
+def refuse_unknown_folders(root: Path, details: dict, read=None) -> None:
+    replaced=set(replaced_folders(details["tracked_file_changes"]))
+    if not replaced or not shutil.which('docker'):
+        return
+    ok,listed=(read or _read)(['docker','ps','--format','{{.Label "com.docker.compose.project.working_dir"}}'])
+    if ok and replaced & {Path(line).name for line in listed.splitlines() if Path(line).parent==root}:
+        raise NotRecognised()
+
+
 def _project_list(root: Path, owned: list[Path]) -> list[Path]:
     result=[]
     for path in owned:
@@ -673,6 +690,7 @@ def remove(json_output: bool = False, over_tailscale: bool = False) -> dict:
     root=Path(config["paths"]["stacks_dir"]).resolve()
     details=describe(root,storage_available=storage_available,config=config)
     details["storage_error"]=storage_error
+    refuse_unknown_folders(root,details)
     local=details.get('backup_path')
     if local and any(Path(p)==Path(local) or Path(p) in Path(local).parents for p in details['tracked_directories']):
         raise RuntimeError("The local backup folder "+local+" lies inside a folder that is removed. Move the backups elsewhere first. Nothing was changed.")
@@ -909,6 +927,7 @@ def run_cli(dry_run: bool = False, json_output: bool = False, over_tailscale: bo
             return 1
         if dry_run:
             result=describe(root,storage_available=storage_available,config=config)
+            if not json_output:refuse_unknown_folders(root,result)
         else:
             result=remove(json_output=json_output,over_tailscale=over_tailscale)
         if json_output:
@@ -924,6 +943,8 @@ def run_cli(dry_run: bool = False, json_output: bool = False, over_tailscale: bo
         return 0 if dry_run or result["status"]=="COMPLETE" else 1
     except (OSError,RuntimeError,ValueError,PermissionError) as e:
         _error(str(e))
+        if getattr(e,'commands',None):
+            blank_line(file=sys.stderr);command_block(*e.commands,file=sys.stderr)
         return 1
 
 

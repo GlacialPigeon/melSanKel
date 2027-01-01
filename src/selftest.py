@@ -474,6 +474,10 @@ def removal_check(ctx):
     if missing:
         return Result('Removal', 'records', FAIL, 'missing in the journal: ' + '; '.join(missing)
                       + '. Without them the removal cannot take everything back')
+    import change_journal
+    unknown = change_journal.not_recognised(events)
+    if unknown:
+        return Result('Removal', 'folders', FAIL, 'melSanKel does not recognise its own folders: ' + ', '.join(unknown) + '. The removal would leave them. Make a report: bash install.sh report')
     return Result('Removal', 'records', PASS, f'{len(events)} records; the removal can take back the packages, Tailscale settings and folders', f'{len(events)} changes are recorded and can be taken back', lines=(f'{len(events)} changes are recorded', 'packages, Tailscale settings and folders can be taken back'))
 
 

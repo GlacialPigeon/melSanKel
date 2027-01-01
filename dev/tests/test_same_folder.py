@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'src'))
+sys.path[:0] = [str(Path(__file__).resolve().parents[2] / 'src'), str(Path(__file__).parent)]
 import change_journal as journal
 import uninstall
 
@@ -56,6 +56,24 @@ class SameFolder(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 journal.create_managed_dir(str(self.app))
             self.born[str(self.app)] = 1001
+
+    def test_the_removal_stops_before_it_asks_and_selftest_says_it(self):
+        self.seal()
+        details, running = {'tracked_file_changes': journal.plan()}, lambda _: (True, f'{self.app}\n/home/ana/blog\n\n')
+        uninstall.refuse_unknown_folders(self.root, details, running)
+        self.assertEqual(journal.not_recognised(journal._events()), [])
+        self.born[str(self.app)] = 3000
+        details = {'tracked_file_changes': journal.plan()}
+        with patch.object(uninstall.shutil, 'which', lambda _: '/usr/bin/docker'):
+            uninstall.refuse_unknown_folders(self.root, details, lambda _: (True, '/home/ana/blog\n'))
+            with self.assertRaises(uninstall.NotRecognised) as raised:
+                uninstall.refuse_unknown_folders(self.root, details, running)
+        self.assertIn('Nothing was changed.', str(raised.exception))
+        import selftest
+        from _sample_config import sample_config
+        checked = selftest.removal_check(selftest.Context(sample_config(), self.root, journal_events=lambda: [*journal._events(), {'kind': 'apt_baseline'}]))
+        self.assertEqual(checked.status, selftest.FAIL)
+        self.assertIn('vaultwarden', checked.detail)
 
     def test_another_number_of_the_folder(self):
         self.seal()
