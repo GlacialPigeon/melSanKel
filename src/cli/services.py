@@ -449,7 +449,7 @@ def _run_repair(a):
     elif a.service=='files':repair_files()
     else:repair_dns()
 
-@registry.command('updates', docker=True, rows=[('ACCOUNTS AND SERVICES', 370, 'mlsk updates', "List the updates that What's Up Docker found, with their kind (major, minor, patch, digest)")])
+@registry.command('updates', docker=True, rows=[('ACCOUNTS AND SERVICES', 369, 'mlsk updates', "List the updates that What's Up Docker found, with their kind (major, minor, patch, digest)")])
 def _run_updates(a):
     updates()
 

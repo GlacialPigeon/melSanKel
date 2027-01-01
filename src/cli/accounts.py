@@ -1,5 +1,6 @@
 """mlsk people apply, confirm, remove and delete: the accounts of the people on the list (src/accounts.py, src/vault_people.py)."""
 import os, platform
+from collections import Counter
 from terminal_format import blank_line, columns, command_block as _commands, display_width, status as _status, web_address
 from terminal_format import output as print
 import access
@@ -71,6 +72,22 @@ def _prepare(modules):
     for module in modules:
         with base.no_line(f'Preparing the groups of {module.LABEL}'):module.Accounts().prepare()
 
+MANY=10  # with more people than this the plan is shown as numbers
+
+def _show_plan(plan,listed,state,short):
+    """What `mlsk people apply` will do. Who loses access is always there by name."""
+    def rows(part):
+        if not short or len(part)<=MANY:return [(listed[key]['name'],_names(value)) for key,value in part.items()]
+        count=Counter(service for value in part.values() for service in value)
+        return [(_label(service),f'{many} '+('person' if many==1 else 'people')) for service,many in count.items()]
+    sections=[]
+    if plan.missing:sections.append(('These accounts are missing:',rows(plan.missing)))
+    if plan.changes:sections.append(('These accounts change:',rows(plan.changes)))
+    if plan.leaving:sections.append(('These people are not on the list any more and lose access:',[(state[key]['name'],_names(state[key]['services'])) for key in plan.leaving]))
+    for number,(title,lines) in enumerate(sections):
+        if number:blank_line()
+        print('  '+title);blank_line();columns(lines)
+
 def apply():
     data,state=people.load(base.ROOT),accounts.load(base.ROOT)
     if not data['people'] and not state:base.abort('Nobody is on the list yet. Add the people first:','mlsk people')
@@ -85,14 +102,11 @@ def apply():
         _status('','Everybody on the list has their accounts','success');return
     if not _new_owners(plan):
         print('  Nothing was changed.');return
-    listed=_by_id(data);sections=[]
-    if plan.missing:sections.append(('These accounts are missing:',[(listed[key]['name'],_names(value)) for key,value in plan.missing.items()]))
-    if plan.changes:sections.append(('These accounts change:',[(listed[key]['name'],_names(value)) for key,value in plan.changes.items()]))
-    if plan.leaving:sections.append(('These people are not on the list any more and lose access:',[(state[key]['name'],_names(state[key]['services'])) for key in plan.leaving]))
-    for number,(title,rows) in enumerate(sections):
-        if number:blank_line()
-        print('  '+title);blank_line();columns(rows)
-    if _choose('Create them' if not plan.changes and not plan.leaving else 'Do it','Cancel')==2:
+    listed=_by_id(data);many=max(len(plan.missing),len(plan.changes))>MANY
+    _show_plan(plan,listed,state,many)
+    do='Create them' if not plan.changes and not plan.leaving else 'Do it'
+    while many and (answer:=_choose(do,'Show everybody','Cancel'))==2:_show_plan(plan,listed,state,False)
+    if many and answer==3 or not many and _choose(do,'Cancel')==2:
         print('  Nothing was changed.');return
     with _opened() as (env,server):
         vault=vault_people.Vault(env,server);_organization(vault);_prepare(modules)

@@ -110,6 +110,7 @@ people:
 |---|---|
 | `mlsk people` | meni: osebe, skupine, pravice |
 | `mlsk people edit` | ves seznam v urejevalniku besedila, za veliko oseb naenkrat |
+| `mlsk people import FILE` | doda veliko oseb naenkrat iz CSV, na primer iz Excela |
 | `mlsk people apply` | pokaže razlike, po potrditvi jih izvede; ponovljivo |
 | `mlsk people confirm` | potrdi člane, ki so sprejeli vabilo |
 | `mlsk people remove NAME` | zapre dostope in izpiše gesla, ki jih je treba zamenjati |
@@ -432,7 +433,14 @@ Zamisel lastnika 31. 12. 2026, za zdaj se ne dela: **osebe v botu za Telegram**,
 
 Zamisel lastnika 31. 12. 2026, za narediti: **varna prijava prek SSH**, tudi od zunaj prek domene in brez odprtih vrat (Cloudflare Tunnel, pred njim Cloudflare Access). Program vodi skozi izdelavo zasebnega in javnega ključa, zasebni ključ se lahko shrani v Vaultwarden. Nato izklopi prijavo `root` in prijavo z geslom; prijavi se lahko samo določen račun. Dostop se lahko da tudi osebi `it`. Pogoji: vsaka oseba ima svoj ključ (skupnega ključa ni mogoče odvzeti eni osebi); prijava z geslom se izklopi šele, ko prijava s ključem dokazano dela, sicer se sprememba sama vrne; `uninstall` vse vrne; do računa v skupini `docker` ali s `sudo` pride celoten strežnik, kar program pove (povezano z B42).
 
-Za narediti, lastnik 31. 12. 2026 potrdil, da je ideja dobra: **uvoz oseb iz CSV** (`mlsk people import DATOTEKA`), za podjetja s seznamom v Excelu. Stolpci ime, e-naslov, vloga, skupine; predogled pred spremembo, preverjanje in izpis vseh napak naenkrat kot pri `mlsk people edit`. Skupina, ki že obstaja, ni napaka in obdrži svoje pravice; skupine, ki je še ni, uvoz pokaže v predogledu in jo po potrditvi ustvari z običajnimi pravicami (potrjeno 31. 12. 2026). Gradi se po testih na napravah, predvidoma pred 1.0.
+Narejeno, oblika potrjena 1. 1. 2027: **uvoz oseb iz CSV** (`mlsk people import FILE`, `src/people_import.py`), za podjetja s seznamom v Excelu. Na napravi še ni preizkušeno.
+
+- Stolpci `name,email,roles,groups,manages`, obvezna sta samo `name` in `email`, brez vloge je oseba `user`. Ločilo je vejica, podpičje ali tabulator. Prebere UTF-8, UTF-16 in Windows-1250.
+- Več skupin ali storitev v eni celici loči vejica, podpičje ali `|`, ne presledek, ker ima ime skupine lahko presledek (`Project North`).
+- Predogled kaže številke, da je kratek tudi pri 50 osebah. Po imenu so vedno izpisani samo novi `owner` in `it`. `Show everybody` pokaže vse.
+- Ena napačna vrstica pomeni, da se ne uvozi nič. Izpiše prvih 10 napak s številko vrstice.
+- Oseba z istim e-naslovom ostane, kot je. Nova skupina dobi običajne pravice, obstoječa obdrži svoje.
+- `mlsk people apply` pri več kot 10 osebah prav tako pokaže številke. Kdor izgubi dostop, je vedno izpisan po imenu.
 
 Potrjeno 31. 12. 2026 (najdba 31, B41): **domena, ki je že v rabi.** Med vprašanji nov korak: domena je samo za strežnik (kot zdaj, `DOMENA` in `*.DOMENA`) ali pa že ima spletno stran ali pošto. V drugem primeru melSanKel nikoli ne spremeni zapisa za samo domeno in ne naredi `*.DOMENA`, ampak zapis za vsako storitev posebej (`nextcloud.DOMENA`). Pred prvo spremembo pogleda, ali katero od imen že obstaja, in takrat nič ne spremeni. Pi-hole odgovarja samo za ta imena (zdaj `address=/DOMENA/` prevzame vsa, tudi spletno stran in poštni strežnik). Nova aplikacija potrebuje svoj zapis; žeton za to je že v Nginx Proxy Manager zaradi podaljševanja certifikata. Mailpit dobi `mailpit.DOMENA` namesto `mail.DOMENA` v obeh primerih. Poddomena, kot je `server.example.com`, ne ustreza, ker brezplačni certifikat Cloudflare za dostop od zunaj ne pokrije imen dve ravni pod domeno.
 

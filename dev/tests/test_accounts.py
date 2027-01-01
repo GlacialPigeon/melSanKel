@@ -216,6 +216,16 @@ class Create(Case):
         self.assertEqual(file.stat().st_mode & 0o777, 0o600)
         self.assertIn('✓ Everybody on the list has their accounts', self.run_it('apply'))
 
+    def test_many_people_are_shown_as_numbers(self):
+        self.save(ANA, *({'id': f'p-x{n}', 'name': f'Person {n}', 'email': f'p{n}@example.com', 'groups': []} for n in range(11)))
+        text = self.run_it('apply', '2', '3')
+        first, everybody = text.split('[2] Show everybody', 1)
+        self.assertIn('  Vaultwarden  12 people\n  Nextcloud    12 people\n', first)
+        self.assertNotIn('Person 7', first)
+        self.assertIn('Person 7', everybody)
+        self.assertIn('Nothing was changed.', everybody)
+        self.assertEqual(self.cloud.log, [])
+
     def test_cancel_changes_nothing(self):
         self.assertIn('Nothing was changed.', self.run_it('apply', '2'))
         self.assertEqual((self.cloud.log, self.documents.log, self.vault.people), ([], [], {}))

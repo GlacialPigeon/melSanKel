@@ -1,10 +1,11 @@
 """mlsk people: the list of people, one at a time in a menu or all together in a file (src/people.py)."""
 import copy, os, shlex, shutil, subprocess, sys, tempfile
 from pathlib import Path
-from terminal_format import blank_line, columns, display_width, heading as _heading, status as _status
+from terminal_format import blank_line, columns, command_block as _commands, display_width, heading as _heading, status as _status
 from terminal_format import output as print
 import interaction
 import people
+import people_import
 import plugins
 import cli.registry as registry
 import cli.base as base
@@ -302,12 +303,76 @@ def edit():
     except EOFError:return
     finally:copy_of.unlink(missing_ok=True)
 
+WRONG=10  # so many lines of what is wrong are shown
+
+def _wrong(found):
+    """What has to be put right in the file, the first lines of it."""
+    lines=len({line for line,_ in found if line})
+    _status('','Nothing was imported.'+('' if not lines else ' 1 line needs a correction:' if lines==1 else f' {lines} lines need a correction:'),'error')
+    blank_line()
+    columns([(f'Line {line}' if line else 'File',text) for line,text in found[:WRONG]],indent='    ')
+    if len(found)>WRONG:print(f'    and {len(found)-WRONG} more')
+    blank_line();print('  Correct the file and import it again.')
+
+def _rights_of(person):
+    """What stands beside somebody who gets more than the services."""
+    if 'owner' in person['roles']:return person['email']
+    chosen=[plugins.get('services',slug).LABEL for slug in person.get('manages',[])]
+    return person['email']+'  '+(', '.join(chosen) or 'no services chosen')
+
+def _preview(found):
+    """Short for five hundred people too: numbers, and by name only who gets more rights."""
+    n=len(found);print('  1 person in the file' if n==1 else f'  {n} people in the file');blank_line()
+    rows=[('New',str(len(found.new)))]
+    if found.known:rows.append(('Already there',f'{len(found.known)}, not changed'))
+    if found.members():rows+=[('',''),('Groups',', '.join(f'{name} {many}' for name,many in found.members().items()))]
+    if found.groups:rows.append(('New groups',', '.join(found.groups)))
+    columns(rows)
+    special=found.with_rights()
+    if special:
+        blank_line();print('  Please check these, they get more rights:');blank_line()
+        width=max(display_width(person['name']) for person in special)
+        columns([(('Owner  ' if 'owner' in person['roles'] else 'IT     ')+person['name']+' '*(width-display_width(person['name'])),_rights_of(person)) for person in special],indent='    ')
+
+def import_file(name):
+    """Many people at once from a table. Nothing changes before the answer, and nothing at all when one line is wrong."""
+    if not name:
+        print('  Save the list in Excel as CSV UTF-8, copy it to this server and import it:');blank_line()
+        print('    mlsk people import people.csv');blank_line()
+        print('  The file looks like this. Only name and email are needed:');blank_line()
+        for line in ('name,email,roles,groups','Ana Example,ana@example.com,owner,Accounting','Bor Example,bor@example.com,user,"Sales, Accounting"'):print('    '+line)
+        return
+    data=_load()
+    try:found=people_import.read(data,os.path.expanduser(name))
+    except FileNotFoundError:base.abort(f'There is no file {name}. Look at the files here with:','ls')
+    except OSError as error:base.abort(f'{name} cannot be read: {error.strerror or error}')
+    _heading('IMPORT')
+    if found.wrong:
+        _wrong(found.wrong);raise SystemExit(1)
+    _preview(found)
+    if not found.new:
+        blank_line();print('  Everybody in the file is on the list already. Nothing was changed.');return
+    n=len(found.new)
+    try:
+        while (answer:=_menu('Add 1 person' if n==1 else f'Add {n} people','Show everybody','Cancel'))==1:
+            blank_line();_list(found.new)
+            if found.known:
+                blank_line();print('  Already there, not changed:');blank_line()
+                columns([(person['name'],person['email']) for person in found.known])
+    except EOFError:answer=2
+    blank_line()
+    if answer==2:
+        print('  Nothing was changed.');return
+    if not _save(found.data,'1 person is added to the list' if n==1 else f'{n} people are added to the list'):raise SystemExit(1)
+    blank_line();print('  Create their accounts:');blank_line();_commands('mlsk people apply')
+
 def _setup(q):
-    q.add_argument('action',nargs='?',choices=['edit','apply','confirm','remove','delete','history']);q.add_argument('name',nargs='*')
+    q.add_argument('action',nargs='?',choices=['edit','import','apply','confirm','remove','delete','history']);q.add_argument('name',nargs='*')
     q.add_argument('--all',action='store_true');q.add_argument('--json',action='store_true')
 
-@registry.command('people',setup=_setup,rows=[('ACCOUNTS AND SERVICES',371,'mlsk people','The list of people for mail and accounts: add, change, remove'),
-                                              ('ACCOUNTS AND SERVICES',372,'mlsk people edit','The whole list in a text editor, for many people at once'),
+@registry.command('people',setup=_setup,rows=[('ACCOUNTS AND SERVICES',370,'mlsk people','The list of people for mail and accounts: add, change, remove'),
+                                              ('ACCOUNTS AND SERVICES',371,'mlsk people edit','The whole list in a text editor, for many people at once'),
+                                              ('ACCOUNTS AND SERVICES',372,'mlsk people import FILE','Adds many people at once from a CSV file, for example from Excel'),
                                               ('ACCOUNTS AND SERVICES',373,'mlsk people apply','Creates and changes the accounts of the people on the list'),
                                               ('ACCOUNTS AND SERVICES',374,'mlsk people confirm','Gives the shared passwords to those who accepted the invitation'),
                                               ('ACCOUNTS AND SERVICES',375,'mlsk people remove NAME','Takes the access away, the files stay'),
@@ -320,5 +385,6 @@ def _run_people(a):
     if a.all or a.json:base.abort('This is only for the history:','mlsk people history --all')
     if not sys.stdin.isatty():base.abort('Run this in an interactive terminal:','mlsk people')
     if a.action in (None,'edit'):return edit() if a.action else show()
+    if a.action=='import':return import_file(' '.join(a.name).strip())
     import cli.accounts as accounts
     accounts.run(a.action,' '.join(a.name).strip() or None)
