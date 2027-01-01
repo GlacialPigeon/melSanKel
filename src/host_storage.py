@@ -78,7 +78,7 @@ def additional_disks(exclude_path):
         result.append({'path':path,'transport':disk.get('tran') or '',
                        'model':(disk.get('model') or '').strip(),'size':int(disk.get('size') or 0),
                        'read_only':bool(disk.get('ro')),'stable_id':stable_id(path,False),
-                       'partitions':partitions})
+                       'fstype':disk.get('fstype') or '','partitions':partitions})
     return result
 
 
@@ -147,6 +147,11 @@ def _system_disk_warnings(system):
         _status('  !',warning,'warning')
 
 
+def without_partitions(disk):
+    """A file system can lie on the whole disk. Without a word about it such a disk looks empty (finding 67)."""
+    return f"{disk['fstype']} without partitions, it may hold data" if disk.get('fstype') else 'no partitions'
+
+
 def connection(transport):
     """How a disk is connected, written as people know it: `USB`, `SATA`, `NVMe`."""
     return {'nvme':'NVMe'}.get(transport,transport.upper() if transport in ('usb','sata','ata','sas','mmc') else transport)
@@ -196,7 +201,7 @@ def choose(model=''):
                 mounts=', '.join(part['mountpoints']) or 'not mounted'
                 print(f"      {_color(part['path'], 'cyan')} · {part['fstype']} · {mounts}")
             if not disk['partitions']:
-                print('      no partitions')
+                print('      '+without_partitions(disk))
         print('\n  Select disk for Docker data?')
         options=(('1','Use system disk'),('2','Use external disk'))
         for number,label in options:print(f'    [{number}] {label}')
@@ -234,7 +239,7 @@ def choose(model=''):
                     candidates.append({'path':disk['path'],'fstype':'no partitions',
                                        'persistent':False,'read_only':disk['read_only'],
                                        'uuid':'','source':disk['path'],'device':whole,
-                                       'kind':'whole_disk','label':label,
+                                       'kind':'whole_disk','label':label,'shown':without_partitions(disk),
                                        'display_size':disk['size'],'display_device':disk['path']})
         candidates.extend({**item,'device':None,'label':item['path']} for item in disks
                           if item['source'].split('[')[0] not in represented)
@@ -260,7 +265,7 @@ def choose(model=''):
         is_ready=item['fstype']=='ext4' and item['persistent'] and not item['read_only'] and item['uuid']
         size=item.get('display_size') or (item['device']['size'] if item.get('device') else 0)
         capacity=f" · {size/1024**3:.1f} GiB" if size else ''
-        print(f"    [{n}] {item['label']} · {item['fstype']}{capacity} · {'ready' if is_ready else 'needs preparation'}")
+        print(f"    [{n}] {item['label']} · {item.get('shown') or item['fstype']}{capacity} · {'ready' if is_ready else 'needs preparation'}")
     print()
     value=_disk_number(candidates)
     selected=candidates[int(value)-1]
@@ -283,7 +288,7 @@ def choose(model=''):
         _heading('SELECTED DISK')
         print(f"    Device       {part['path']}")
         print(f"    Size         {size_gib:.1f} GiB")
-        print('    Partitions   None detected')
+        print('    Partitions   '+('None detected' if selected['shown']=='no partitions' else selected['shown']))
         if size_gib and size_gib<64:
             _heading('CAPACITY NOTE')
             print(f'    {size_gib:.1f} GiB may fill quickly with Docker images and app data.')

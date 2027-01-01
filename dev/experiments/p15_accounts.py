@@ -258,15 +258,11 @@ nextcloud.occ('group:removeuser', own, 'eva')
 print('INFO  Eva is not in the group any more: her links answer', [link(item['token'], secret) for item in links], 'Dan sees', projects(), flush=True)
 nextcloud.occ('group:adduser', own, 'eva')
 print('INFO  Eva is in the group again:', [link(item['token'], secret) for item in links], projects(), flush=True)
-before = welcomed('eva@example.com')
-nextcloud.occ('config:app:set', 'core', 'newUser.sendEmail', '--value=no')
-nextcloud.Accounts().create('fay', {'name': 'Fay', 'email': 'fay@example.com'}, accounts.new_password())
-time.sleep(3)
-print('INFO  messages of Nextcloud to somebody new:', before, 'and turned off:', welcomed('fay@example.com'), flush=True)
-nextcloud.occ('user:delete', 'fay')
+assert not welcomed('eva@example.com') and not welcomed('dan@example.com'), 'the password is in Vaultwarden, so Nextcloud sends no message of its own'
 said = nextcloud.Accounts().close('eva')
 print('INFO  Eva leaves:', said, [link(item['token'], secret) for item in links], flush=True)
-assert said == ["{name}'s 2 links for people outside are deleted. Whoever still needs one makes a new one."] and nextcloud.Accounts().close('eva') == []
+other = "Dan Example has a link for people outside to {name}'s folder Project X. It works until the files of {name} are given to somebody else."
+assert said == ["{name}'s 2 links for people outside are deleted. Whoever still needs one makes a new one.", other] and nextcloud.Accounts().close('eva') == [other]
 assert projects() == SEEN and [link(item['token'], secret) == 200 for item in links] == [False, False, True], (projects(), 'the others go on, and so does the link that somebody else made')
 nextcloud.Accounts().delete('eva', 'ana.example')
 after = [link(item['token'], secret) for item in links]

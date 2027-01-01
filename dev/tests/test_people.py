@@ -242,6 +242,30 @@ class TheFile(unittest.TestCase):
         self.assertEqual(data['groups']['accounting'], {'files': 'edit', 'documents': 'edit', 'passwords': 'none'})
 
 
+class Many(Case):
+    """Finding 113: with many people nobody is listed unasked."""
+    def setUp(self):
+        super().setUp()
+        people.save(self.root, {'groups': {'Sales': {}, 'Warehouse': {}}, 'people': [ANA, {'name': 'Žiga Čuček', 'email': 'z@example.com', 'groups': ['Sales']},
+                                *({'name': f'Person {n}', 'email': f'p{n}@example.com', 'groups': ['Warehouse']} for n in range(18))]})
+        quiet = patch.object(command, '_accounts_line')
+        quiet.start()
+        self.addCleanup(quiet.stop)
+
+    def test_the_menu_and_the_search(self):
+        text = self.menu('2', 'xyz', 'person', 'zig', '1', '5', '5', '6')
+        self.assertIn('\n  20 people: Warehouse 18, Sales 1\n\n  [1] Add a person\n', text)
+        self.assertIn('✗ Nobody on the list has "xyz" in the name or the address', text)
+        self.assertIn('18 people have that. Type more of the name.', text)
+        self.assertIn('\n  [1] Žiga Čuček, z@example.com\n  [2] Go back\n', text)
+        before, everybody = text.split('What do you want to change?')
+        self.assertNotIn('Person 7', before)
+        self.assertIn('Person 7', everybody)
+
+    def test_enter_goes_back(self):
+        self.assertIn('[5] Show everybody', self.menu('2', '', '6'))
+
+
 class Numbers(Case):
     def test_more_numbers(self):
         for typed, wanted in (('3 1', ['1', '3']), ('1,3', ['1', '3']), ('2', ['2']), ('4', ['4'])):

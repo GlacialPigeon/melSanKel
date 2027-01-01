@@ -90,13 +90,26 @@ class Generated(unittest.TestCase):
     def test_the_links_of_somebody_who_leaves(self):
         for out, code, expected in (('deleted=0', 0, []), ('deleted=1', 0, ["{name}'s link for people outside is deleted. Whoever still needs one makes a new one."]),
                                     ('deleted=3', 0, ["{name}'s 3 links for people outside are deleted. Whoever still needs one makes a new one."]), ('', 1, None), ('An error', 0, None)):
-            with patch.object(module, 'occ') as occ, patch.object(module.subprocess, 'run', return_value=subprocess.CompletedProcess([], code, out, '')) as run:
+            with patch.object(module, 'occ') as occ, patch.object(module, '_links_to', return_value=[]), patch.object(module.subprocess, 'run', return_value=subprocess.CompletedProcess([], code, out, '')) as run:
                 if expected is None:
                     self.assertRaises(RuntimeError, module.Accounts().close, 'bor')
                 else:
                     self.assertEqual(module.Accounts().close('bor'), expected)
                 occ.assert_called_once_with('user:disable', 'bor')
                 self.assertIn('LEAVER=bor', run.call_args[0][0])
+
+    def test_the_links_of_others_to_the_files_of_somebody_who_leaves(self):
+        """Finding 115: the link of a colleague goes on, and nobody knew why."""
+        for out, expected in (('LINKS [["Drago {x}","folder","Projekt X"]]', ["Drago {{x}} has a link for people outside to {name}'s folder Projekt X. It works until the files of {name} are given to somebody else."]),
+                              ('LINKS []', []), ('An error', [])):
+            with patch.object(module.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, out, '')):
+                self.assertEqual(module._links_to('laura'), expected)
+        self.assertIn("Drago {x} has a link for people outside to Laura's folder", "Drago {{x}} has a link for people outside to {name}'s folder".format(name='Laura'))
+
+    def test_nextcloud_sends_no_message_of_its_own(self):
+        with patch.object(module, 'occ') as occ, patch.object(module, 'people_changed'):
+            module.Accounts().prepare()
+        occ.assert_called_once_with('config:app:set', 'core', 'newUser.sendEmail', '--value=no')
 
     def test_a_group_with_a_new_name_keeps_its_folder(self):
         import people

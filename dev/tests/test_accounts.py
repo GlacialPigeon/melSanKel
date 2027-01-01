@@ -1,4 +1,5 @@
 """The accounts of the people on the list: created, changed, confirmed, closed and given away. With real containers: dev/experiments/p15_accounts.sh."""
+import base64
 import contextlib
 import io
 import json
@@ -204,7 +205,8 @@ class Create(Case):
     def test_everything_for_everybody_and_nothing_the_second_time(self):
         text = self.run_it('apply', '1')
         self.assertIn('  These accounts are missing:\n\n  Ana Example  Vaultwarden, Nextcloud, Paperless\n  Bor Žagar    Vaultwarden, Nextcloud, Paperless\n\n  [1] Create them\n  [2] Cancel\n', text)
-        self.assertIn('  ✓ The accounts of Ana Example are ready\n  ✓ The accounts of Bor Žagar are ready\n', text)
+        self.assertIn('  ✓ The accounts of Ana Example are ready (1 of 2)\n  ✓ The accounts of Bor Žagar are ready (2 of 2)\n', text)
+        self.assertNotIn('This can take', text)
         self.assertIn('Then confirm them with: mlsk people confirm', text)
         self.assertEqual(set(self.cloud.users), {'admin', 'ana.example', 'bor.zagar'}, 'the administrator with the same address is not taken over')
         self.assertEqual(self.vault.people['ana@example.com']['spec'], {'email': 'ana@example.com', 'owner': True, 'it': False, 'groups': {'accounting': 'edit'}})
@@ -269,6 +271,13 @@ class Create(Case):
             text = self.run_it('apply', '1', '1')
         self.assertIn('Vaultwarden needs an organization for the shared passwords.', text)
         self.assertIn('https://mailpit.example.com', text)
+        answers = [[], [], [{'id': 'o', 'name': 'Company'}]]
+        self.save(ANA, BOR, {'id': 'p-3', 'name': 'Cene', 'email': 'cene@example.com', 'groups': []}, {'id': 'p-4', 'name': 'Dan', 'email': 'dan@example.com', 'groups': []}, {'id': 'p-5', 'name': 'Eva', 'email': 'eva@example.com', 'groups': []})
+        with patch.object(self.vault, 'organizations', lambda: answers.pop(0)):
+            text = self.run_it('apply', '1', '1', '1')
+        self.assertEqual(text.count('✗ There is no organization in the account ana@example.com yet'), 1, 'not before the person said that it is done')
+        self.assertIn('This can take up to 3 minutes.', text)
+        self.assertIn('The accounts of Eva are ready (3 of 3)', text)
         self.vault.found = [{'id': 'a', 'name': 'One'}, {'id': 'b', 'name': 'Two'}]
         self.vault.people['ana@example.com']['status'] = 1
         self.assertIn('[2] Two', self.run_it('confirm', '2', '2', '2'))
@@ -724,10 +733,8 @@ class Organization(unittest.TestCase):
                 answer = '{"userEmail": "ana@example.com"}'
             elif args[:2] == ['list', 'org-collections']:
                 answer = json.dumps(self.collections)
-            elif args == ['encode']:
-                answer = input_text
             elif args[0] == 'create':
-                self.made.append((args[1], json.loads(input_text)))
+                self.made.append((args[1], json.loads(base64.b64decode(input_text))))
                 answer = json.dumps({'id': f'new{len(self.made)}'})
             elif args[:2] == ['list', 'items']:
                 answer = json.dumps([{'name': 'Bank', 'collectionIds': ['c1']}, {'name': 'Nextcloud', 'collectionIds': ['new1']}, {'name': 'Hidden', 'collectionIds': ['theirs']}])
@@ -776,7 +783,7 @@ class Organization(unittest.TestCase):
 
         def cli(args, env, input_text=None, ok=True):
             if args[0] == 'move':
-                calls.append((args, json.loads(input_text)))
+                calls.append((args, json.loads(base64.b64decode(input_text))))
             answer = {('list', 'folders'): [{'id': 'f', 'name': 'melSanKel'}], ('list', 'items'): items}.get(tuple(args))
             return before(args, env, input_text) if answer is None else SimpleNamespace(stdout=json.dumps(answer), returncode=0)
         with patch.object(vault_people, 'cli', cli):

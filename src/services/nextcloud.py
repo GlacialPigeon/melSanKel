@@ -233,6 +233,24 @@ echo 'deleted=' . $count;
 """
 
 
+# The links that somebody else made to what belongs to this person. They go on until the files get another owner (115).
+LINKS_TO = r"""require '/var/www/html/lib/base.php';
+$manager = \OCP\Server::get(\OCP\Share\IManager::class);
+$people = \OCP\Server::get(\OCP\IUserManager::class);
+$found = [];
+foreach ([\OCP\Share\IShare::TYPE_LINK, \OCP\Share\IShare::TYPE_EMAIL] as $type) {
+    foreach ($manager->getSharesBy(getenv('LEAVER'), $type, null, true, -1, 0) as $share) {
+        $by = $share->getSharedBy();
+        if ($by !== getenv('LEAVER') && $share->getShareOwner() === getenv('LEAVER')) {
+            $user = $people->get($by);
+            $found[] = [$user ? $user->getDisplayName() : $by, $share->getNodeType(), ltrim($share->getTarget(), '/')];
+        }
+    }
+}
+echo 'LINKS ' . json_encode($found);
+"""
+
+
 SHOW_AS = r"""require '/var/www/html/lib/base.php';
 $group = \OCP\Server::get(\OCP\IGroupManager::class)->get(getenv('GROUP_ID'));
 echo !$group || $group->getDisplayName() === getenv('GROUP_NAME') || $group->setDisplayName(getenv('GROUP_NAME')) ? 'named=1' : 'named=0';
@@ -253,6 +271,18 @@ def _delete_links(user) -> int:
     return _php(LINKS_OF, 'The links for people outside could not be deleted', LEAVER=user)
 
 
+def _links_to(user) -> list[str]:
+    """What the others have to know about, with `{name}` for the person who leaves. It is only said, so a problem here stops nothing."""
+    done = subprocess.run(['docker', 'exec', '-e', f'LEAVER={user}', '-u', str(WEB), 'mlsk-' + ID, 'php', '-r', LINKS_TO], capture_output=True, text=True)
+    try:
+        found = json.loads(done.stdout.rsplit('LINKS ', 1)[1])
+    except (IndexError, ValueError):
+        return []
+    safe = lambda text: str(text).replace('{', '{{').replace('}', '}}')
+    return [f"{safe(who)} has a link for people outside to {{name}}'s {'folder' if kind == 'folder' else 'file'} {safe(what)}. It works until the files of {{name}} are given to somebody else."
+            for who, kind, what in found]
+
+
 def _show_as(group, name) -> None:
     if not _php(SHOW_AS, 'The group could not get its new name', GROUP_ID=group, GROUP_NAME=name):
         raise RuntimeError('The group could not get its new name')
@@ -270,6 +300,8 @@ class Accounts:
     def prepare(self):
         import cli.base as base
         people_changed(base.ROOT)
+        # Nextcloud would send a message of its own with `Set your password`, and then the password in Vaultwarden is not right any more (111).
+        occ('config:app:set', 'core', 'newUser.sendEmail', '--value=no')
 
     def create(self, user, spec, password):
         _with_password(password, 'user:add', '--password-from-env', '--display-name', spec['name'], '--email', spec['email'], user)
@@ -298,7 +330,7 @@ class Accounts:
         occ('user:disable', user)
         count = _delete_links(user)
         what = "{name}'s link for people outside is" if count == 1 else f"{{name}}'s {count} links for people outside are"
-        return [what + ' deleted. Whoever still needs one makes a new one.'] if count else []
+        return ([what + ' deleted. Whoever still needs one makes a new one.'] if count else []) + _links_to(user)
 
     def delete(self, user, to=None):
         """With `to`, that person gets the files in a folder of their own."""

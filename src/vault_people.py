@@ -12,7 +12,7 @@ from pathlib import Path
 
 import certificates
 import plugins
-from vault_sync import FOLDER, PREFIX, REPOSITORY, cli
+from vault_sync import FOLDER, PREFIX, REPOSITORY, cli, encoded
 
 OWNER, MEMBER = 0, 2
 INVITED, ACCEPTED, CONFIRMED = 0, 1, 2
@@ -45,7 +45,7 @@ class Vault:
         self.token = token_of(env['BITWARDENCLI_APPDATA_DIR'])
         self.email = json.loads(cli(['status'], env).stdout).get('userEmail', '')
         self.organization, self._collections = None, None
-        self._services = {}
+        self._services, self._empty = {}, set()  # collections that were made just now
         self.names = {}  # {the name of a group inside the services: the one of today}
 
     def call(self, method, path, body=None):
@@ -74,8 +74,7 @@ class Vault:
         self.organization = organization['id']
 
     def _make(self, kind, value):
-        encoded = cli(['encode'], self.env, input_text=json.dumps(value, ensure_ascii=False)).stdout.strip()
-        return json.loads(cli(['create', kind, '--organizationid', self.organization], self.env, input_text=encoded + '\n').stdout)
+        return json.loads(cli(['create', kind, '--organizationid', self.organization], self.env, input_text=encoded(value)).stdout)
 
     def collection(self, key: str, name: str) -> str:
         """The id of one of our collections; it is made when it is not there."""
@@ -85,6 +84,7 @@ class Vault:
         if PREFIX + key not in self._collections:
             made = self._make('org-collection', {'organizationId': self.organization, 'name': name, 'externalId': PREFIX + key, 'groups': [], 'users': []})
             self._collections[PREFIX + key] = made['id']
+            self._empty.add(made['id'])
         return self._collections[PREFIX + key]
 
     def wanted(self, person, spec) -> list[dict]:
@@ -118,10 +118,10 @@ class Vault:
         mine = [item for item in json.loads(cli(['list', 'items'], self.env).stdout)
                 if folder and item.get('folderId') == folder and not item.get('organizationId') and REPOSITORY in (item.get('notes') or '')]
         if mine:
-            where = cli(['encode'], self.env, input_text=json.dumps([self.collection(SERVER, 'Server')])).stdout.strip()
+            where = encoded([self.collection(SERVER, 'Server')])
             cli(['sync'], self.env)  # the CLI moves an entry only to a collection that it knows
             for item in mine:
-                cli(['move', item['id'], self.organization], self.env, input_text=where + '\n')
+                cli(['move', item['id'], self.organization], self.env, input_text=where)
             cli(['sync'], self.env)
         return len(mine)
 
@@ -131,7 +131,7 @@ class Vault:
     def password_for(self, person, name, address, user, new) -> str:
         """The first password of an account waits in the collection of the person. One from an interrupted run is used again."""
         collection = self.collection('person-' + person['id'], person['name'])
-        there = next((item for item in self.items(collection) if item.get('name') == name), None)
+        there = next((item for item in self.items(collection) if item.get('name') == name), None) if collection not in self._empty else None
         if there and there['login'].get('username') == user:
             return there['login']['password']
         if there:
@@ -206,8 +206,7 @@ class Vault:
         collection = self.collection('group-' + key, name)
         found = json.loads(cli(['get', 'org-collection', collection, '--organizationid', self.organization], self.env).stdout)
         if found['name'] != name:
-            text = cli(['encode'], self.env, input_text=json.dumps({**found, 'name': name})).stdout.strip()
-            cli(['edit', 'org-collection', collection, '--organizationid', self.organization], self.env, input_text=text + '\n')
+            cli(['edit', 'org-collection', collection, '--organizationid', self.organization], self.env, input_text=encoded({**found, 'name': name}))
 
     def remove(self, member) -> None:
         self.call('DELETE', f'/organizations/{self.organization}/users/{member["id"]}')

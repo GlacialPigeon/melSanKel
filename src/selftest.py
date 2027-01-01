@@ -618,7 +618,7 @@ def vault_check(ctx):
     except OSError:
         return Result('Vaultwarden', 'registration', SKIPPED, 'Vaultwarden is not set up yet')
     if values.get('SIGNUPS_ALLOWED') != 'true':
-        return Result('Vaultwarden', 'registration', PASS, 'closed; only you can add people (mlsk vault signups open)', 'new accounts are closed', lines=('new accounts are closed', 'Add people: sudo mlsk vault signups open'))
+        return Result('Vaultwarden', 'registration', PASS, 'closed; only you can add people (mlsk people)', 'new accounts are closed', lines=('new accounts are closed', 'Add people: mlsk people'))
     until = vault_admin.read_window(ctx.stacks)
     if until is not None and until > ctx.clock():
         return Result('Vaultwarden', 'registration', PASS, 'open for new accounts until ' + time.strftime('%H:%M', time.localtime(until)))

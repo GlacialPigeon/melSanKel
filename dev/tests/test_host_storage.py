@@ -161,4 +161,18 @@ with patch.object(host_storage,'block_devices',return_value=[{'path':'/dev/sdb',
     with redirect_stdout(output):host_storage.choose()
     assert '/dev/sdb · 60.0 GiB · Virtual Disk\n' in output.getvalue() and 'unknown' not in output.getvalue(),output.getvalue()
 
+
+# A file system on the whole disk, without partitions, is not an empty disk (finding 67).
+for fstype,shown,detected in (('ext4','ext4 without partitions, it may hold data','ext4 without partitions, it may hold data'),('','no partitions','None detected')):
+    with patch.object(host_storage,'describe',return_value=system), patch.object(host_storage,'external_mounts',return_value=[]), \
+         patch.object(host_storage,'block_devices',return_value=[{'type':'disk','path':'/dev/sdd','size':64*1024**3,'model':'Old disk','tran':'sata','fstype':fstype or None}]), \
+         patch.object(host_storage,'command',return_value=''), patch.object(host_storage.shutil,'which',return_value=None), \
+         patch.object(host_storage.shutil,'disk_usage',return_value=SimpleNamespace(free=220*1024**3)), patch('builtins.input',side_effect=['2','1']):
+        output=StringIO()
+        with redirect_stdout(output):
+            try:host_storage.choose()
+            except RuntimeError as error:assert 'No stable device ID' in str(error)
+        assert f'      {shown}\n' in output.getvalue() and f'/dev/sdd · Old disk · {shown} · 64.0 GiB' in output.getvalue(),output.getvalue()
+    assert host_storage.without_partitions({'fstype':fstype})==shown
+
 print('HOST STORAGE TEST OK: disk selection, explicit format confirmation, pending ext4 plan, and no-disk default')

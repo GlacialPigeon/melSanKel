@@ -4,6 +4,7 @@
 Master password and BW_SESSION are never written to disk or printed. Only
 always-on application accounts are imported; not fake login placeholders.
 """
+import base64
 import contextlib
 import itertools
 import json
@@ -35,15 +36,16 @@ def cli(args, env, input_text=None, ok=True):
         raise RuntimeError('Bitwarden CLI command failed: '+args[0]+'. Check login, certificate or connectivity.')
     return proc
 
+def encoded(value):
+    """The same as `bw encode`, without starting the CLI for it: that takes seconds on a small server, several times for every person (110)."""
+    return base64.b64encode(json.dumps(value,ensure_ascii=False).encode()).decode()+'\n'
+
 def create(kind, data, env):
-    raw=json.dumps(data,ensure_ascii=False)
-    encoded=cli(['encode'],env,input_text=raw).stdout.strip()
     # bw supports stdin as in the documented: bw encode | bw create item
-    return json.loads(cli(['create',kind],env,input_text=encoded+'\n').stdout)
+    return json.loads(cli(['create',kind],env,input_text=encoded(data)).stdout)
 
 def edit_item(item, env):
-    encoded=cli(['encode'],env,input_text=json.dumps(item,ensure_ascii=False)).stdout.strip()
-    cli(['edit','item',item['id']],env,input_text=encoded+'\n')
+    cli(['edit','item',item['id']],env,input_text=encoded(item))
 
 def logins(slug, name, values, read_env, root):
     """[(entry name, (user, password))] of one service. The service file says how (src/services/)."""

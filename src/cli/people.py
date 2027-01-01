@@ -3,6 +3,7 @@ import copy, os, shlex, shutil, subprocess, sys, tempfile
 from pathlib import Path
 from terminal_format import blank_line, columns, command_block as _commands, display_width, heading as _heading, status as _status
 from terminal_format import output as print
+import choose_person
 import interaction
 import people
 import people_import
@@ -115,9 +116,7 @@ def _add(data):
 
 def _who(data,question):
     """The chosen person, or None."""
-    print('  '+question)
-    selected=_menu(*(f"{person['name']}, {person['email']}" for person in data['people']),'Go back')
-    return data['people'][selected] if selected<len(data['people']) else None
+    return choose_person.choose(data['people'],question)
 
 def _change(data):
     person=_who(data,'Who do you want to change?')
@@ -261,8 +260,12 @@ def show():
         data=_load()
         _heading('PEOPLE')
         if data['people']:
-            _list(data['people']);_accounts_line(data)
-            actions=(('Add a person',_add),('Change a person',_change),('Remove a person',_remove),('Groups',_group_menu),('Go back',None))
+            many=len(data['people'])>choose_person.FEW
+            if many:print('  '+choose_person.counted(data['people'],data['groups']))
+            else:_list(data['people'])
+            _accounts_line(data)
+            actions=(('Add a person',_add),('Change a person',_change),('Remove a person',_remove),('Groups',_group_menu),
+                     *([('Show everybody',lambda data:_list(data['people']))] if many else []),('Go back',None))
         else:
             print('  Nobody is on the list yet. The list is optional. Mail and the accounts in Nextcloud, Paperless and Vaultwarden need it.')
             actions=(('Add a person',_add),('Add a group',_add_group),('Go back',None))

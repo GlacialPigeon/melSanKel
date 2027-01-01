@@ -8,6 +8,7 @@ import accounts
 import accounts_work
 import app_registry
 import catalogue
+import choose_person
 import history
 import interaction
 import mail_relay
@@ -44,12 +45,15 @@ def _modules():
 
 def _organization(vault):
     """The organization for the shared passwords. Only an owner can make one, in the browser."""
+    asked=False
     while True:
         found=vault.organizations()
         if len(found)==1:return vault.use(found[0])
         if found:
             print('  Which organization is for the people on the list?')
             return vault.use(found[_choose(*(item['name'] for item in found))-1])
+        if asked:
+            _status('',f'There is no organization in the account {vault.email} yet','error');blank_line()
         print('  Vaultwarden needs an organization for the shared passwords.')
         print('  Open Vaultwarden. On the left, under My vault, choose New organization and name it as your company.')
         web_address(vault.server)
@@ -57,6 +61,7 @@ def _organization(vault):
         print('  [1] Done, check it');print('  [2] Cancel');blank_line()
         answer=interaction.choice(('1','2'));blank_line()
         if answer=='2':raise SystemExit(1)
+        asked=True
 
 def _opened():
     return vault_sync.opened('melSanKel needs the main Vaultwarden account for this, the one from the installation.')
@@ -73,6 +78,7 @@ def _prepare(modules):
         with base.no_line(f'Preparing the groups of {module.LABEL}'):module.Accounts().prepare()
 
 MANY=10  # with more people than this the plan is shown as numbers
+LONG=3   # from so many people on it says how long it takes: about a minute for each on a small server
 
 def _show_plan(plan,listed,state,short):
     """What `mlsk people apply` will do. Who loses access is always there by name."""
@@ -114,7 +120,9 @@ def apply():
         if moved:_status('','The logins of the server are in the collection Server, only owners see it','success')
         for key in plan.leaving:_not_own(vault,state[key])
         work=_work(vault,modules,data,state)
-        problems,known=_show(work.apply(plan,existing));_change_logins(env,known)
+        total=len({*plan.missing,*plan.changes})
+        if total>=LONG:print(f'  This can take up to {total} minutes. Every person gets a line here when it is done.');blank_line()
+        problems,known=_show(work.apply(plan,existing),total);_change_logins(env,known)
     if work.invited:
         blank_line()
         if mail_relay.saved(base.ROOT).get('sender'):
@@ -176,12 +184,13 @@ def _tell_owners(listed):
         try:notifications.notify('warning','New owner on '+platform.node(),f"{person['name']}, {person['email']}, added by {history.actor()['name']}.\nNot expected? Check it on the server: mlsk people",strict=False)
         except (OSError,RuntimeError,ValueError,KeyError):pass
 
-def _show(events):
+def _show(events,total=1):
     """Every event of the work as a line. Returns for how many people something is left to do, and the logins of the server that somebody may remember."""
-    wrong,closed,known=set(),[],set()
+    wrong,closed,known,done=set(),[],set(),0
     for event in events:
         known.update(event.get('logins',[]))
-        if event['event']=='ready':_status('',f'The accounts of {event["person"]["name"]} are ready','success')
+        if event['event']=='ready':
+            done+=1;_status('',f'The accounts of {event["person"]["name"]} are ready'+(f' ({done} of {total})' if total>1 else ''),'success')
         elif event['event']=='failed':
             wrong.add(event['person']['id']);_status('',f'{event["person"]["name"]}, {_label(event["service"])}: {event["reason"]}','error')
         elif event['event']=='owners':_tell_owners(event['people'])
@@ -244,9 +253,8 @@ def _find(entries,name,question):
         base.abort(f'{name} is not there. The names are: '+', '.join(entry['name'] for entry in entries) if entries else 'There is nobody.')
     if not entries:
         print('  There is nobody.');return None
-    print('  '+question)
-    picked=_choose(*(f"{entry['name']}, {entry['email']}" for entry in entries),'Go back')
-    return entries[picked-1] if picked<=len(entries) else None
+    picked=choose_person.choose(entries,question);blank_line()
+    return picked
 
 def rename_group(key,name):
     """The name in Vaultwarden, where only a person can change it. The other services follow when the list is saved."""

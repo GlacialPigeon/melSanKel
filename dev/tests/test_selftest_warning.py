@@ -122,7 +122,7 @@ class HostWarnings(unittest.TestCase):
 """)
         _, everything, plain = self.run_main(found=[
             *found, R('NPM', 'unknown name over HTTP', PASS, 'goes to HTTPS, which answers 404', selftest.NOT_FOUND),
-            R('Vaultwarden', 'registration', PASS, 'closed', 'closed', lines=('new accounts are closed', 'Add people: sudo mlsk vault signups open')),
+            R('Vaultwarden', 'registration', PASS, 'closed', 'closed', lines=('new accounts are closed', 'Add people: mlsk people')),
             R('Notifications', 'ntfy info', PASS, 'sent', 'info', lines=('info sent',)), R('Notifications', 'ntfy critical', PASS, 'sent', 'critical', lines=('critical sent',))],
             options=['--all'])
         self.assertEqual(everything.split('SELFTEST')[1].split('\n', 2)[2], """
@@ -140,7 +140,7 @@ class HostWarnings(unittest.TestCase):
 
   Services
     ✓ Vaultwarden           new accounts are closed
-                            Add people: sudo mlsk vault signups open
+                            Add people: mlsk people
 
   Your applications
     ✓ Notes                 running
