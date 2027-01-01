@@ -37,6 +37,7 @@ RANK = {'ok': 0, 'info': 1, 'warning': 2, 'critical': 3}
 LEVEL = {'warning': 'warning', 'critical': 'critical', 'info': 'info'}
 DAY = 86400
 REMIND_AFTER = DAY               # a critical state that stays is mentioned again after this long
+LOGINS_WAIT = 3600               # so long a new password may wait for its place in Vaultwarden
 RESTART_CALM = 30 * 60           # no restart for this long: the loop is over
 SMART_FORMAT = 2  # another number: the saved answers have an old text and are read again
 SMART_EVERY = 6 * 3600           # the disk is not woken up every five minutes
@@ -75,6 +76,7 @@ TEXT = {
     'signups': ('Vaultwarden still accepts new accounts', 'Vaultwarden still accepts new accounts', 'Vaultwarden registration is closed'),
     'smart': ('A disk reports first errors', 'A disk is failing', 'The disk reports no errors any more'),
     'wud': ("What's Up Docker was updated", "What's Up Docker was updated", ''),
+    'vault-logins': ('New passwords are not in Vaultwarden yet', 'New passwords are not in Vaultwarden yet', 'The new passwords are in Vaultwarden'),
     'mail': ('Mail could not be sent', 'Mail could not be sent', 'No new mail errors'),
     'scans': ('A scan is waiting', 'A scan is waiting', 'No scan is waiting any more'),
     'computers': ('A computer has no new backup', 'A computer has no new backup', 'The computer has a new backup'),
@@ -864,6 +866,17 @@ def check_signups(ctx):
                     'new accounts are allowed until ' + datetime.datetime.fromtimestamp(until).strftime('%H:%M') + '; the window closes by itself')]
 
 
+def check_vault_logins(ctx):
+    """melSanKel made a new password, and nobody signed in to Vaultwarden to save it there (130)."""
+    import app_registry
+    import vault_sync
+    waiting = vault_sync.not_saved(ctx.host.root, app_registry.names(ctx.host.root))
+    late = [name for name, since in waiting.items() if ctx.now - since > LOGINS_WAIT]
+    if not late:
+        return [Reading('vault-logins', 'vault-logins', 'New passwords', 'ok', 'all are in Vaultwarden' if not waiting else 'made just now: ' + ', '.join(waiting))]
+    return [Reading('vault-logins', 'vault-logins', 'New passwords', 'warning', ', '.join(late) + '.', advice='Save them: mlsk vault sync')]
+
+
 def disk_of(host, path) -> str:
     """The whole disk that holds a folder, such as /dev/sda, or ''."""
     code, out = host.run(['findmnt', '-no', 'SOURCE', '--target', path])
@@ -1006,7 +1019,7 @@ def check_services(ctx):
 
 
 CHECKS = (check_disk_and_inodes, check_temperature, check_memory, check_limits, check_units, check_restarts, check_io_errors,
-          check_backup, check_backup_copies, check_release, check_certificate, check_time, check_reboot, check_tailscale, check_address, check_tailscale_key, check_split_dns, check_sleep, check_ntfy, check_signups, check_smart, check_wud_update, check_mail, check_services, check_apps)
+          check_backup, check_backup_copies, check_release, check_certificate, check_time, check_reboot, check_tailscale, check_address, check_tailscale_key, check_split_dns, check_sleep, check_ntfy, check_signups, check_vault_logins, check_smart, check_wud_update, check_mail, check_services, check_apps)
 
 
 def collect(ctx):

@@ -397,7 +397,7 @@ def host_check(ctx):
         results.append(Result('Host', 'timer', FAIL, f'the host checks last ran {watch.minutes_ago(age)} (every 5 minutes expected). Look at: systemctl status melsankel-watch.timer'))
     else:
         results.append(Result('Host', 'timer', PASS, f'ran {watch.minutes_ago(age)}', 'every 5 minutes', lines=(f'last run {watch.minutes_ago(age)}',)))
-    open_alerts = watch.open_alerts(state)
+    open_alerts = [alert for alert in watch.open_alerts(state) if alert[0] != 'vault-logins']  # it stands at Vaultwarden
     for level, status in (('critical', FAIL), ('warning', WARNING)):
         names = [key for key, kind, _, _ in open_alerts if kind == level]
         if names:
@@ -623,6 +623,15 @@ def vault_check(ctx):
     if until is not None and until > ctx.clock():
         return Result('Vaultwarden', 'registration', PASS, 'open for new accounts until ' + time.strftime('%H:%M', time.localtime(until)))
     return Result('Vaultwarden', 'registration', FAIL, 'new accounts are allowed without an end time. Run: mlsk vault signups close')
+
+
+@check('Vaultwarden')
+def vault_logins_check(ctx):
+    """melSanKel made new passwords and nobody signed in to save them there (130). Nothing is said when all are saved."""
+    import app_registry
+    import vault_sync
+    unsaved = ', '.join(vault_sync.not_saved(ctx.stacks, app_registry.names(ctx.stacks)))
+    return [Result('Vaultwarden', 'new passwords', WARNING, f'not saved there yet: {unsaved}. Save them: mlsk vault sync')] if unsaved else []
 
 
 @check('Mailpit')

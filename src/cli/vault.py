@@ -4,9 +4,10 @@ from terminal_format import blank_line, heading as _heading, literal, status as 
 from terminal_format import output as print, command_block as _commands
 import compose_files
 from catalogue import read_env
+import interaction
 from interaction import ask
 from setup_config import load as load_setup
-from vault_sync import sync as vault_sync
+from vault_sync import save_later as vault_save_later, sign_in as vault_sign_in, sync as vault_sync
 import backup_manager
 import history
 import notifications
@@ -275,6 +276,24 @@ def _run_vault(a):
         elif a.state=='off' and a.minutes is None:vault_push_off()
         else:base.abort('Use one of:','sudo mlsk vault push','sudo mlsk vault push off')
     else:vault_sync(base.ROOT,base.apps(),read_env)
+
+def _setup_vault_open(q):
+    q.add_argument('answer',type=int);q.add_argument('number',choices=['one','more'])
+
+@registry.command('vault-open', internal=True, setup=_setup_vault_open)
+def _run_vault_open(a):
+    """For src/vault_session.py: the session goes to the command that asked for it."""
+    what='new password' if a.number=='one' else 'new passwords'
+    try:session=vault_sign_in(f'Sign in to Vaultwarden first, so that the {what} can be saved there.')
+    except (interaction.Paused,KeyboardInterrupt,EOFError):  # the command that asked says what follows
+        print();raise SystemExit(3)
+    with os.fdopen(a.answer,'w') as answer:answer.write(session)
+
+@registry.command('vault-save', internal=True)
+def _run_vault_save(a):
+    session=os.environ.pop('BW_SESSION','')
+    if not session:raise SystemExit('Run: mlsk vault sync')
+    vault_save_later(base.ROOT,base.apps(),read_env,session)
 
 def _run_expire(expire):
     """For the timer of a window. While a backup runs nothing is restarted: the periodic check does it afterwards."""

@@ -194,10 +194,9 @@ def _new_passwords(user):
     names=[module.LABEL for module in modules]
     blank_line();_status('',f"{user['name']} could see every password on this server.",'warning')
     blank_line();print('  New passwords for '+' and '.join(', '.join(names).rsplit(', ',1))+'?')
-    if _menu('Change them now (recommended)','I will do it myself')==1:
+    if _menu('Change them now (recommended)','I will do it myself')==1 or passwords.change_and_save(modules) is None:
         print('  Do it soon, and only with these commands, because melSanKel uses the passwords too:');blank_line()
-        _commands(*(f'mlsk password change {module.ID}' for module in modules));return
-    if passwords.change(modules):base.save_in_vaultwarden('The new passwords')
+        _commands(*(f'mlsk password change {module.ID}' for module in modules))
 
 def remove(name):
     state=ssh_access.load();user=_find(state,name);account=user['account']

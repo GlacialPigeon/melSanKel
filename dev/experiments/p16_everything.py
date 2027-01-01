@@ -163,6 +163,24 @@ def people():
     say('OK    Bor has a file in Nextcloud and a scan in Paperless')
 
 
+def new_passwords():
+    """The sign-in to Vaultwarden comes before the change (130). Once as the person, and once as root, as in `mlsk ssh remove`."""
+    def now():
+        return server.run('grep ^FTLCONF_webserver_api_password= /opt/stacks/pihole/.env').partition('=')[2].strip().strip('"\'')
+    for command in ('mlsk password change pihole', 'sudo mlsk password change pihole'):
+        before = now()
+        screen = server.typed(command, RULES)
+        places = [screen.find(words) for words in ('Sign in to Vaultwarden first, so that the new password can be saved there.', 'Pi-hole has a new password', 'Changed in Vaultwarden: Pi-hole')]
+        assert server.code == 0 and -1 not in places and places == sorted(places), places
+        assert now() != before
+        ana.bw('logout', ok=False)
+        ana.session = None
+        ana.sign_in()
+        assert now() in [item['login']['password'] for item in json.loads(ana.bw('list', 'items')) if item['name'] == 'Pi-hole' and item.get('login')]
+    assert not server.run('ls /opt/stacks/*/.new-password 2>/dev/null; true').strip()
+    say('OK    a new password is in Vaultwarden at once')
+
+
 def backup():
     server.typed('sudo mlsk selftest', RULES)
     server.typed('sudo mlsk backup now', RULES)
@@ -355,7 +373,7 @@ def new_server():
 
 
 failed = []
-for part in (people, backup, overview, same_server, without_the_disk, broken_app, removal, new_server):
+for part in (people, new_passwords, backup, overview, same_server, without_the_disk, broken_app, removal, new_server):
     try:
         part()
     except Exception:  # the next part can still say something

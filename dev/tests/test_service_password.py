@@ -77,10 +77,9 @@ class Case(unittest.TestCase):
 
     def test_the_command(self):
         for given, chosen in ((['Pi-hole'], 'pihole'), (['uptime-kuma'], 'uptime-kuma'), (["What's", 'Up', 'Docker'], 'wud')):
-            with patch.object(command, 'change', side_effect=lambda modules: [*modules]) as change, patch.object(base, 'save_in_vaultwarden') as save:
+            with patch.object(command, 'change_and_save', side_effect=lambda modules: [*modules]) as change:
                 command._run_password(SimpleNamespace(action='change', service=given))
             self.assertEqual([module.ID for module in change.call_args[0][0]], [chosen])
-            save.assert_called_once()
         with self.assertRaises(SystemExit), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             command._run_password(SimpleNamespace(action='change', service=['nextcloud']))
         screen = io.StringIO()
@@ -88,6 +87,48 @@ class Case(unittest.TestCase):
             command._run_password(SimpleNamespace(action='change', service=[]))
         self.assertIn('  [1] Pi-hole\n', screen.getvalue())
         self.assertIn('  [7] Cancel\n', screen.getvalue())
+
+    def flow(self, sessions, answers='', saved=True, modules=('Pi-hole', 'Beszel'), terminal=True):
+        """(what came back, what happened in which order, the screen)"""
+        happened, screen, answers = [], io.StringIO(), [*answers]
+        sessions, modules = [*sessions], [SimpleNamespace(ID=name.lower(), LABEL=name) for name in modules]
+        with patch.object(command.vault_session, 'sign_in', lambda one: happened.append('sign in') or (sessions.pop(0) if sessions else '')), \
+                patch.object(command.vault_session, 'save', lambda session: happened.append(('save', session)) or bool(session) and saved), \
+                patch.object(command, 'change', lambda chosen: happened.append('change') or chosen), patch.object(command, 'choice', lambda _: answers.pop(0)), \
+                patch.object(command.sys, 'stdin', SimpleNamespace(isatty=lambda: terminal)), contextlib.redirect_stdout(screen):
+            done = command.change_and_save(modules)
+        self.assertEqual(answers, [])
+        return done and len(done), happened, ' '.join(screen.getvalue().split())
+
+    def test_the_sign_in_comes_first(self):
+        """Finding 130: whoever stopped at the sign-in had the new passwords on the server and the old ones in Vaultwarden."""
+        self.assertEqual(self.flow(['S']), (2, ['sign in', 'change', ('save', 'S')], ''))
+        done, happened, text = self.flow(['', 'S'], '1')
+        self.assertEqual((done, happened), (2, ['sign in', 'sign in', 'change', ('save', 'S')]))
+        self.assertIn('You are not signed in to Vaultwarden. No password was changed yet. [1] Sign in again [2] Change them anyway, and save them in Vaultwarden later [3] I will do it myself', text)
+        done, happened, text = self.flow([''], '2')
+        self.assertEqual((done, happened), (2, ['sign in', 'change', ('save', '')]))
+        self.assertTrue(text.endswith('The new passwords are not in Vaultwarden yet. Save them with: mlsk vault sync'), text)
+        self.assertEqual(self.flow([''], '3')[:2], (None, ['sign in']))
+        self.assertIn('The new password is not in Vaultwarden yet. Save it with: mlsk vault sync', self.flow(['S'], saved=False, modules=['Pi-hole'])[2])
+        self.assertIn('[2] Change it anyway, and save it in Vaultwarden later [3] Cancel', self.flow([''], '3', modules=['Pi-hole'])[2])
+        self.assertEqual(self.flow([], terminal=False)[1], ['sign in', 'change', ('save', '')], 'a script is not asked')
+
+    def test_stopped_in_the_middle(self):
+        history.installed(self.root, '1')
+
+        def stopped(_new):
+            raise KeyboardInterrupt
+        first, second, third = (SimpleNamespace(ID=name, LABEL=name, change_password=how) for name, how in (('pihole', lambda _new: None), ('wud', stopped), ('beszel', lambda _new: self.fail('it goes on'))))
+        screen = io.StringIO()
+        with contextlib.redirect_stdout(screen):
+            self.assertEqual(command.change([first, second, third]), [first])
+        self.assertIn('mlsk password change wud\n    mlsk password change beszel\n', screen.getvalue())
+
+    def test_what_waits_for_vaultwarden(self):
+        self.assertEqual(vault_sync.not_saved(self.root, {}), {})
+        vault_sync.new_password(self.root, 'pihole').touch()
+        self.assertEqual([*vault_sync.not_saved(self.root, {'pihole': 'Pi-hole'})], ['Pi-hole'])
 
     def test_kuma(self):
         sent = []

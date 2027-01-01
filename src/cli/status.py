@@ -5,6 +5,7 @@ import app_registry
 import backup_settings
 import disk_forecast
 import server_status
+import vault_sync
 import watch
 import wud_api
 import cli.registry as registry
@@ -62,7 +63,9 @@ def show(as_json=False):
     wrong=[(f'{names.get(slug,slug)} is not running. Look at: mlsk logs {slug}','warning') for slug in stopped]
     wrong+=[(text+' '+', '.join(commands),'warning') for text,commands in
             final_summary.service_reasons(base.ROOT,states,[slug for slug in states if slug not in stopped])]
-    wrong+=[(f'{watch.alert_heading(key,level)}. '+detail.replace('\n',' '),{'critical':'error'}.get(level,'warning')) for key,level,_,detail in alerts]
+    wrong+=[(f'{watch.alert_heading(key,level)}. '+detail.replace('\n',' '),{'critical':'error'}.get(level,'warning')) for key,level,_,detail in alerts if key!='vault-logins']
+    unsaved=vault_sync.not_saved(base.ROOT,names)  # said at once, the checks wait an hour with it
+    if unsaved:wrong.append(('New passwords are not in Vaultwarden yet: '+', '.join(unsaved)+'. Save them: mlsk vault sync','warning'))
     if not server_status.checks_run(state,time.time()):
         wrong.append(('The checks of the server do not run. Look at: mlsk doctor','warning') if state.get('last_run') else
                      ('The checks of the server have not run yet. They start ten minutes after the installation','info'))

@@ -246,6 +246,12 @@ class Users(Case):
         self.assertIn('The account was here already, so it keeps its password for sudo.', ' '.join(self.run_it(lambda: command.add('Pia'), '1', public(3)).split()))
         self.assertFalse(self.system.has('usermod', '--expiredate', '', '--shell', '/bin/bash', 'pia'))
 
+    def test_passwords_that_the_person_changes_later(self):
+        """Finding 130: no sign-in to Vaultwarden, and nothing was changed."""
+        self.ready('Drago')
+        with patch.object(command.passwords, 'change_and_save', lambda modules: None):
+            self.assertIn('Do it soon, and only with these commands', ' '.join(self.run_it(lambda: command.remove('Drago'), '1', '1').split()))
+
     def test_only_one_key(self):
         self.ready('Drago')
         ssh_access.add_key('drago', ssh_access.read_key(public(7, comment='old laptop')))

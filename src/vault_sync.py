@@ -65,6 +65,13 @@ def new_password(root, slug):
     """The mark of a service that starts from nothing: an older entry in Vaultwarden has the password of the one that was deleted."""
     return root/slug/'.new-password'
 
+def not_saved(root, names) -> dict:
+    """{service: since when} for every new password that is not in Vaultwarden yet. `names`: {identifier: name}."""
+    found={}
+    for mark in sorted(Path(root).glob('*/.new-password')):
+        with contextlib.suppress(OSError):found[names.get(mark.parent.name,mark.parent.name)]=mark.stat().st_mtime
+    return found
+
 ATTEMPTS = 3  # then the way out is offered; Vaultwarden itself blocks an address after about ten
 
 
@@ -141,9 +148,8 @@ def _sign_in(server, env):
         env.pop('BW_MASTER_PASSWORD',None)
 
 
-@contextlib.contextmanager
-def opened(*reason):
-    """The environment for the Bitwarden CLI with an open vault. `reason`: what it is for, as sentences."""
+def _environment():
+    """(the environment for the Bitwarden CLI, the address of Vaultwarden), or a sentence why it cannot be used now."""
     if os.geteuid()==0:raise SystemExit('Run Vaultwarden CLI as a regular user, WITHOUT sudo.')
     catalogue.configure(load_setup())
     if not shutil.which('bw'):
@@ -161,30 +167,54 @@ def opened(*reason):
             if response.status!=200:raise RuntimeError('Vaultwarden API is not ready.')
     except (OSError,ssl.SSLError,RuntimeError) as exc:
         raise SystemExit('Vaultwarden cannot be reached at '+server+' from this server. Check that the name resolves to this server, that Pi-hole is running and that the certificate is valid (mlsk doctor shows all three). Detail: '+str(exc)) from None
-    try:
-        blank_line()
-        for text in reason:print('  '+text)
-        print('  Your master password is used only for this sign-in and is not kept.')
-        blank_line()
-        env['BW_SESSION']=_sign_in(server,env)
-        yield env,server
-    finally:
-        env.pop('BW_SESSION',None)
-        # Do not invalidate unrelated CLI logins; this is isolated local config.
-        cli(['lock'],env,ok=False)
+    return env,server
 
+def _ask(env, server, *reason):
+    blank_line()
+    for text in reason:print('  '+text)
+    print('  Your master password is used only for this sign-in and is not kept.')
+    blank_line()
+    return _sign_in(server,env)
+
+def _lock(env):
+    env.pop('BW_SESSION',None)
+    # Do not invalidate unrelated CLI logins; this is isolated local config.
+    cli(['lock'],env,ok=False)
+
+@contextlib.contextmanager
+def opened(*reason):
+    """The environment for the Bitwarden CLI with an open vault. `reason`: what it is for, as sentences."""
+    env,server=_environment()
+    try:
+        env['BW_SESSION']=_ask(env,server,*reason)
+        yield env,server
+    finally:_lock(env)
+
+
+def sign_in(*reason) -> str:
+    """Only the session, for `save_later`: the sign-in comes before something that cannot wait for it (130)."""
+    return _ask(*_environment(),*reason)
+
+def save_later(root, apps, read_env, session):
+    """What `sync` does, in the session of `sign_in`."""
+    env,_=_environment()
+    env['BW_SESSION']=session
+    try:_report(root,apps,read_env,env)
+    finally:_lock(env)
 
 def sync(root, apps, read_env):
-    with opened('melSanKel needs your Vaultwarden account to save the logins of the core services there.') as (env,_):
-        with Progress('Saving the logins') as progress:
-            saved,changed=_save(root,apps,read_env,env,progress);shared=_server_collection(env)
-            progress.clear()
-        if saved:
-            status('',f"Saved in Vaultwarden, in the {'collection Server' if shared else 'folder '+FOLDER}:",'success')
-            print('    '+', '.join(saved))
-        if changed:status('','Changed in Vaultwarden: '+', '.join(changed),'success')
-        if not saved and not changed:
-            status('','The logins of all services are in Vaultwarden already','success')
+    with opened('melSanKel needs your Vaultwarden account to save the logins of the core services there.') as (env,_):_report(root,apps,read_env,env)
+
+def _report(root, apps, read_env, env):
+    with Progress('Saving the logins') as progress:
+        saved,changed=_save(root,apps,read_env,env,progress);shared=_server_collection(env)
+        progress.clear()
+    if saved:
+        status('',f"Saved in Vaultwarden, in the {'collection Server' if shared else 'folder '+FOLDER}:",'success')
+        print('    '+', '.join(saved))
+    if changed:status('','Changed in Vaultwarden: '+', '.join(changed),'success')
+    if not saved and not changed:
+        status('','The logins of all services are in Vaultwarden already','success')
 
 def save_changed(root, apps, read_env, env):
     """The same inside a session that is open already, without a word. Returns the names of the entries with a new password."""

@@ -194,6 +194,24 @@ def _remember(blank, stream=None):
             os.close(state)
 
 
+@contextlib.contextmanager
+def same_screen(owner=None):
+    """What the environment of another program of melSanKel needs: then it knows whether the last line is blank, and so does this one
+    afterwards. `owner`: the account it runs as."""
+    if _state_path():
+        yield {}
+        return
+    import tempfile
+    with tempfile.NamedTemporaryFile('w+', prefix='mlsk-screen-') as file:
+        file.write('1' if _last_blank else '0')
+        file.flush()
+        if owner is not None:
+            os.chown(file.name, owner, -1)
+        yield {'MLSK_OUT_STATE': file.name}
+        with open(file.name) as after:
+            _remember(after.read(1) == '1')
+
+
 def _writable(text, stream):
     """What this terminal cannot show becomes a question mark. A letter such as č must not end a command."""
     encoding = getattr(stream, 'encoding', None) or 'utf-8'
