@@ -223,11 +223,11 @@ def _setup(q):
     q.add_argument('action',nargs='?',choices=['setup','users']);q.add_argument('what',nargs='?',choices=['add','remove']);q.add_argument('name',nargs='*')
     q.add_argument('--json',action='store_true')
 
-@registry.command('ssh',setup=_setup,rows=[('ACCOUNTS AND SERVICES',380,'mlsk ssh','Who can sign in to this server with SSH, and whether it is safe'),
-                                           ('ACCOUNTS AND SERVICES',381,'mlsk ssh setup','Sign in with a key. Passwords and root are turned off'),
-                                           ('ACCOUNTS AND SERVICES',382,'mlsk ssh users','Everybody who can sign in to this server'),
-                                           ('ACCOUNTS AND SERVICES',383,'mlsk ssh users add NAME','A new administrator of the server, or one more key'),
-                                           ('ACCOUNTS AND SERVICES',384,'mlsk ssh users remove NAME','Takes the access to the server away, the files stay')])
+@registry.command('ssh',setup=_setup,rows=[('ACCOUNTS AND SERVICES',351,'mlsk ssh','Who can sign in to this server with SSH, and whether it is safe'),
+                                           ('ACCOUNTS AND SERVICES',352,'mlsk ssh setup','Sign in with a key. Passwords and root are turned off'),
+                                           ('ACCOUNTS AND SERVICES',353,'mlsk ssh users','Everybody who can sign in to this server'),
+                                           ('ACCOUNTS AND SERVICES',354,'mlsk ssh users add NAME','A new administrator of the server, or one more key'),
+                                           ('ACCOUNTS AND SERVICES',355,'mlsk ssh users remove NAME','Takes the access to the server away, the files stay')])
 def _run_ssh(a):
     base.require_root();_need_ssh();_tidy()
     if a.json:

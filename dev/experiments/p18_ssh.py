@@ -1,9 +1,6 @@
 """See p18_ssh.sh. Runs as root. Mia installed melSanKel, Drago gets access to the server."""
-import json
 import os
 import pwd
-import re
-import shutil
 import socket
 import subprocess
 import sys

@@ -21,6 +21,7 @@ import access
 import backup_settings
 import change_journal as journal
 import plugins
+import ssh_access
 
 NAME = 'melSanKel-changes.txt'
 WIDTH = 80
@@ -44,7 +45,7 @@ WHY = {
     '/etc/containerd/config.toml': 'Docker keeps its data on the disk you chose',
     '/etc/systemd/system/docker.service.d/melsankel-storage.conf': 'Docker starts only when that disk is there',
     '/etc/systemd/system/containerd.service.d/melsankel-storage.conf': 'Docker starts only when that disk is there',
-    '/etc/ssh/sshd_config.d/00-melsankel.conf': 'SSH accepts only keys, and only from the people in mlsk ssh users',
+    str(ssh_access.CONFIG): 'SSH accepts only keys, and only from the people in mlsk ssh users',
     '/usr/local/bin/mlsk': 'the command mlsk',
     '/etc/bash_completion.d/mlsk': 'the Tab key completes the commands of mlsk',
     '/etc/melsankel-config-path': 'the command mlsk finds your settings',
@@ -188,7 +189,12 @@ def security(config, events, found, names) -> list[str]:
                         'Every port that it opens is open in your network')
     for way in access.chosen(config):
         lines += _point(way.SECURITY[0], (), *way.SECURITY[1:])
-    return [*lines, '  Not changed: SSH, sudo rules, firewall rules', '']
+    ssh = ssh_access.is_on()
+    if ssh:
+        made = ssh_access.staying()
+        lines += _point('SSH accepts only keys, root and passwords are off', ['New accounts, they stay after the uninstall: ' + ', '.join(made)] if made else (),
+                        'you turned it on with mlsk ssh setup', 'Everybody in mlsk ssh users can do everything on this server')
+    return [*lines, '  Not changed: ' + ('' if ssh else 'SSH, ') + 'sudo rules, firewall rules', '']
 
 
 def text(config: dict, events: list[dict], found: list[dict], system: str, schedule: str, names: dict, home: str, now: float, backups: str = '') -> str:

@@ -227,13 +227,20 @@ class Complete(unittest.TestCase):
         for path in (prepare_storage.FSTAB_PATH, raspberry_pi.CMDLINE):
             self.assertIn(str(path), report.WHY)
 
+    def test_ssh_when_it_was_made_safe(self):
+        with patch.object(report.ssh_access, 'is_on', lambda: True), patch.object(report.ssh_access, 'staying', lambda: ['drago']):
+            text = '\n'.join(report.security({}, [], [], {}))
+        self.assertIn('SSH accepts only keys', text)
+        self.assertIn('uninstall: drago', text)
+        self.assertIn('Not changed: sudo rules, firewall rules', text)
+
     def test_ssh_sudo_and_the_firewall_are_really_not_changed(self):
         touched = re.compile(r'sshd_config|/etc/ssh/|sudoers|\bufw (?:allow|deny|enable|disable)|\biptables -|\bnft (?:add|insert)|firewall-cmd --')
         for file in (*(ROOT / 'scripts').glob('*.sh'), *(ROOT / 'src').rglob('*.py')):
             found = [line for line in file.read_text(encoding='utf-8').splitlines() if touched.search(line)]
             if file.name == 'host_checks.py':  # the command that it tells the person
                 found = [line for line in found if 'sudo ufw allow 53' not in line]
-            if file.name != 'snapshot.py':  # it only looks
+            if file.name not in ('snapshot.py', 'ssh_access.py'):  # one only looks, the other is `mlsk ssh`, which the report tells about
                 self.assertEqual(found, [], file.name)
 
     def test_every_service_with_an_open_port_or_docker_says_why(self):
