@@ -34,7 +34,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 
 - Debian VM in ta VM zaradi pomnilnika gostitelja ne tečeta hkrati. Naslov naj bo drug kot pri Debian VM, bot za Telegram nov.
 - Pomnilnik naj bo stalen (Dynamic Memory izklopljen): preveri `dynamic_memory()` iz najdbe 96 in opozorilo o pomnilniku pri dodatkih (84).
-- UrBackup z diskom 250 GB: cela slika diska C računalnika `ServisPC` (zasedenih 61 GB od 200 GB). Pred tem na računalniku odstrani program prejšnjega strežnika (133). Če so navidezni diski na istem disku C, slike ne delaj tja: program bi kopiral disk, na katerega hkrati piše.
+- UrBackup z diskom 250 GB: cela slika diska C računalnika `ServisPC` (zasedenih 61 GB od 200 GB). Pred tem na računalniku odstrani program prejšnjega strežnika (133). Navidezni diski so na D, zato slika diska C ne vsebuje VM in se ne piše nanj (lastnik, 1. 1. 2027). Pred sliko preveri prosti prostor na D, ker so diski dinamični.
 - Na VM preveri še 117, 118, 130 (obvestilo po eni uri), 132, 134 in 137, `mlsk ssh` in uvoz oseb.
 - Odprto iz P7: ali Nginx Proxy Manager zasebni ključ potrdila izpiše v svoj dnevnik (samo način brez domene).
 
