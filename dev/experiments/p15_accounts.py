@@ -244,6 +244,26 @@ end = datetime.date.fromisoformat(links[0]['expiration'][:10]) - datetime.date.t
 assert 29 <= end.days <= 31, links[0]['expiration']
 assert [link(item['token'], secret) for item in links] == [200, 200, 200] and link(links[0]['token'], 'wrong') in (401, 403)
 print('OK    Nextcloud: a link for somebody outside needs a password and ends by itself', flush=True)
+
+
+def welcomed(address):
+    """How many messages Nextcloud itself sent to somebody new."""
+    with urllib.request.urlopen('http://127.0.0.1:8025/api/v1/messages?limit=500', timeout=30) as answer:
+        return sum(address in [one['Address'] for one in item['To']] and 'account was created' in item['Subject'] for item in json.load(answer)['messages'])
+
+
+# Somebody who stays, but is not in the group any more: what becomes of the own link and of the folder that was shared from there?
+own = nextcloud._own_group(GROUP)
+nextcloud.occ('group:removeuser', own, 'eva')
+print('INFO  Eva is not in the group any more: her links answer', [link(item['token'], secret) for item in links], 'Dan sees', projects(), flush=True)
+nextcloud.occ('group:adduser', own, 'eva')
+print('INFO  Eva is in the group again:', [link(item['token'], secret) for item in links], projects(), flush=True)
+before = welcomed('eva@example.com')
+nextcloud.occ('config:app:set', 'core', 'newUser.sendEmail', '--value=no')
+nextcloud.Accounts().create('fay', {'name': 'Fay', 'email': 'fay@example.com'}, accounts.new_password())
+time.sleep(3)
+print('INFO  messages of Nextcloud to somebody new:', before, 'and turned off:', welcomed('fay@example.com'), flush=True)
+nextcloud.occ('user:delete', 'fay')
 said = nextcloud.Accounts().close('eva')
 print('INFO  Eva leaves:', said, [link(item['token'], secret) for item in links], flush=True)
 assert said == ["{name}'s 2 links for people outside are deleted. Whoever still needs one makes a new one."] and nextcloud.Accounts().close('eva') == []
