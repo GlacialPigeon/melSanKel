@@ -318,6 +318,8 @@ def removal():
     subprocess.run('ssh ' + ' '.join(SSH) + ' "tar -C ~ -cf - melSanKel_backups" > /tmp/vm/backups.tar', shell=True, check=True)
     say('INFO  the backups: ' + subprocess.run(['du', '-h', '/tmp/vm/backups.tar'], capture_output=True, text=True).stdout.split()[0])
     say('INFO  volumes: ' + server.run('''docker volume ls --format '{{.Name}} {{.Labels}}'; docker ps -a --no-trunc --format '{{.Names}} {{.Mounts}}' | grep -E '[0-9a-f]{64}' '''))
+    # A start can give the disks other names. Then the numbers of the devices in the records are not right any more; an older record has no time.
+    server.run(r'''sudo sed -i -E 's/"device": [0-9]+/"device": 99999/; /nextcloud|_lab/s/"born": [0-9]+, //' /var/lib/melsankel/changes.jsonl; sudo grep -c '"device": 99999' /var/lib/melsankel/changes.jsonl''')
     screen = server.typed('cd melSanKel && bash install.sh uninstall', [(r'(?i)type the host name', 'office-server'), *RULES])
     say('INFO  left: ' + server.run('ls -la /opt/stacks 2>&1; command -v docker age restic node bw mlsk; ls /etc/systemd/system | grep -i melsankel; ls ~; true'))
     assert 'melSanKel IS REMOVED' in screen and 'This also deletes the files in Nextcloud, the documents in Paperless and the backups of the computers in UrBackup.' in ' '.join(screen.split())

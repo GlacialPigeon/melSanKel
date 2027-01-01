@@ -110,6 +110,38 @@ def _effective(events: list[dict]) -> list[dict]:
     return kept
 
 
+def _born(path: Path) -> int:
+    """When the folder was made, in seconds; 0 when the file system does not know it. It never changes, also when the folder is renamed."""
+    try:
+        return int(subprocess.run(["stat", "-c", "%W", "--", str(path)], capture_output=True, text=True, check=True, timeout=30).stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0
+
+
+def _identity(path: Path) -> dict:
+    found = path.stat()
+    return {"device": found.st_dev, "inode": found.st_ino, "born": _born(path)}
+
+
+def same_folder(path: Path, seal: dict) -> bool:
+    """Whether this is still the folder that was sealed, and not another one in its place.
+
+    The number of the device alone does not say it: with more than one disk the system can give them other names after every start,
+    and then every folder would look replaced. What stays is the number of the folder on its disk and the time when it was made."""
+    found = path.stat()
+    if found.st_ino != seal["inode"]:
+        return False
+    if found.st_dev == seal["device"]:
+        return True
+    born = _born(path)
+    if seal.get("born"):
+        return born == seal["born"]
+    try:  # a seal from before the time was written: the folder was made before it was sealed
+        return 0 < born <= datetime.datetime.fromisoformat(seal["when"]).timestamp() + 1
+    except (KeyError, ValueError):
+        return False
+
+
 def _event_for(path: Path, kind: str) -> dict | None:
     return next((e for e in _effective(_events()) if e.get("kind") == kind and e.get("path") == str(path)), None)
 
@@ -360,16 +392,14 @@ def create_stacks_root() -> None:
         events=_events()
         seals=[e for e in events if e.get("kind")=="root_created" and e.get("path")==str(p)]
         if seals:
-            st=p.stat()
-            if (st.st_dev,st.st_ino)!=(seals[-1]["device"],seals[-1]["inode"]):
+            if not same_folder(p,seals[-1]):
                 raise RuntimeError("Managed root directory identity changed.")
         return
     if p.parent.is_symlink():
         raise RuntimeError("The parent of the melSanKel data folder is a symbolic link.")
     _append({"kind":"root_create","path":str(p),"status":"planned"})
     p.mkdir(mode=0o755)
-    st=p.stat()
-    _append({"kind":"root_created","path":str(p),"device":st.st_dev,"inode":st.st_ino})
+    _append({"kind":"root_created","path":str(p),**_identity(p)})
 
 
 def only_user_data(root: Path) -> bool:
@@ -425,8 +455,7 @@ def create_managed_dir(path: str) -> None:
         seals = [e for e in events if e.get("kind")=="managed_dir_sealed" and e.get("path")==str(p)]
         if not seals or p.is_symlink() or not p.is_dir():
             raise RuntimeError(f"Existing directory ownership is unverified: {p}")
-        st = p.stat()
-        if (st.st_dev,st.st_ino)!=(seals[-1]["device"],seals[-1]["inode"]):
+        if not same_folder(p, seals[-1]):
             raise RuntimeError(f"Directory identity changed: {p}")
         return
     record_managed_dir(str(p))
@@ -441,9 +470,7 @@ def seal_managed_dir(path: str) -> None:
         raise RuntimeError("Directory was not recorded before creation.")
     if not p.is_dir() or p.is_symlink():
         raise RuntimeError("Managed directory is missing or is a symbolic link.")
-    entry = p.stat()
-    _append({"kind": "managed_dir_sealed", "path": str(p),
-             "device": entry.st_dev, "inode": entry.st_ino})
+    _append({"kind": "managed_dir_sealed", "path": str(p), **_identity(p)})
 
 
 def plan() -> list[dict]:
@@ -472,9 +499,7 @@ def plan() -> list[dict]:
         if e.get("kind") == "managed_dir":
             seals = [x for x in events if x.get("kind")=="managed_dir_sealed" and x.get("path")==e["path"]]
             p = Path(e["path"])
-            verified = bool(seals) and p.is_dir() and not p.is_symlink() and (
-                p.stat().st_dev, p.stat().st_ino
-            ) == (seals[-1]["device"], seals[-1]["inode"])
+            verified = bool(seals) and p.is_dir() and not p.is_symlink() and same_folder(p, seals[-1])
             result.append({"kind": "managed_dir", "path": e["path"],
                            "status": "REQUIRES_EXPLICIT_DATA_CONFIRMATION" if verified else "PRESERVED_NOT_OWNED"})
         elif e.get("kind") in ("group_change", "package_change", "ip_forward", "kernel_options"):

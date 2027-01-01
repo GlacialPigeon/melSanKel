@@ -79,9 +79,7 @@ def _owned_directories(root: Path) -> list[Path]:
         seals=[x for x in events if x.get("kind")=="managed_dir_sealed" and x.get("path")==str(p)]
         if not seals or not p.is_dir():
             continue
-        marker=seals[-1]
-        current=p.stat()
-        if (current.st_dev,current.st_ino)!=(marker["device"],marker["inode"]):
+        if not journal.same_folder(p,seals[-1]):
             continue
         if p not in allowed:
             allowed.append(p)
@@ -837,9 +835,7 @@ def _carry_out(config: dict, root: Path, details: dict, storage_available: bool,
     if storage_available and root.is_dir() and not root.is_symlink():
         roots=[e for e in journal._events() if e.get("kind")=="root_created" and e.get("path")==str(root)]
         if roots:
-            marker=roots[-1]
-            current=root.stat()
-            if (current.st_dev,current.st_ino)==(marker["device"],marker["inode"]):
+            if journal.same_folder(root,roots[-1]):
                 try:
                     root.rmdir()  # Never remove an external file or remaining user data.
                     results.append({"path":str(root),"status":"REMOVED_EMPTY_ROOT"})
