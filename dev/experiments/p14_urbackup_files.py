@@ -132,3 +132,14 @@ item = module.api(STACKS).computers()[0]
 print('INFO  removed and kept:', item['name'], 'online', item['online'], '| on the disk:', bool(list(place.glob('*/*/documents/one.txt'))))
 command.show()
 assert not item['online'] and list(place.glob('*/*/documents/one.txt'))
+
+# Removed with its backups, and added again on the same day: UrBackup still has the name (132).
+builtins.input = lambda _prompt='': '2'
+command.remove('Reception PC')
+server = module.api(STACKS)
+assert server.computers() == [] and [item['name'] for item in server.leaving()] == ['Reception PC'] and server.add('Reception PC') is None
+builtins.input = lambda _prompt='': '1'
+command.add('Reception PC')
+server = module.api(STACKS)
+assert [item['name'] for item in server.computers()] == ['Reception PC'] and server.leaving() == []
+print('OK    a computer that waited to be deleted is back')

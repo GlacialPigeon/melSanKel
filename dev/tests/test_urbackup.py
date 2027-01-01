@@ -35,15 +35,24 @@ class Api:
     """What the real one does, in memory."""
 
     def __init__(self, items=(), **status):
-        self.items, self.changed, self.removed, self.state = [dict(item) for item in items], [], [], status
+        self.items, self.gone, self.changed, self.removed, self.state = [dict(item) for item in items], [], [], [], status
 
     def computers(self):
         return self.items
+
+    def leaving(self):
+        return self.gone
+
+    def keep(self, number):
+        self.items += [item for item in self.gone if item['id'] == number]
+        self.gone = [item for item in self.gone if item['id'] != number]
 
     def call(self, _action, **_values):
         return self.state
 
     def add(self, name):
+        if name in [item['name'] for item in self.gone]:
+            return None
         self.items.append({'id': 9, 'name': name})
         return 9, 'key-1'
 
@@ -171,18 +180,43 @@ class Files(unittest.TestCase):
             text, code, _ = self.go(command.add, typed=['Reception/1', 'Reception'])
             self.assertIsNone(code, text)
             address = f'https://urbackup.{catalogue.DOMAIN}/x?a=download_client&clientid=9&authkey=key-1&os=windows'
-            self.assertIn('  ✓ Reception can be backed up now\n\n  1. On that computer, open this address and install the program:\n\n     ' + address + '\n\n  2. The first backup starts by itself. It can take hours.\n', text)
+            self.assertIn('  2. Open this address and install the program:\n\n     ' + address + '\n\n  3. The first backup starts by itself. It can take hours.\n', text)
+            self.assertIn('✓ Reception can be backed up now On that computer: 1. If UrBackup is installed there already, uninstall it first. Otherwise it stays with its old server. 2. Open', ' '.join(text.split()))
             self.assertIn('The disk of this server has no room for the whole disk C.', ' '.join(text.split()))
             self.assertIn(f'not here or in the program on the computer: https://urbackup.{catalogue.DOMAIN}', ' '.join(text.split()))
             self.assertIn('Reception', module.listed(base.ROOT))
             with patch.object(base, 'read_env', lambda _path: {'BACKUP_PLACE': '/mnt/backup'}):
                 self.assertIn('and once a week the whole disk C, so you can bring back Windows too.', ' '.join(self.go(command.add, 'Till')[0].split()))
-            text, _, _ = self.go(command.add, 'reception')
-        self.assertEqual(api.changed[-1][0], 9, 'once more with a new key')
-        self.assertIn('authkey=' + api.changed[-1][1]['internet_authkey'], text)
-        self.assertIn('does not work any more', text)
+            # Finding 134: a new link ends the connection of a computer that works, so it is asked first.
+            before = len(api.changed)
+            text, _, _ = self.go(command.add, 'reception', typed=['2'])
+            self.assertIn('  Reception is on the list already, no backup yet.\n  With a new link the program that is on it now stops working.\n\n  [1] Make a new link\n  [2] Cancel\n', text)
+            self.assertTrue(text.endswith('  Nothing was changed.\n') and len(api.changed) == before)
+            text, _, _ = self.go(command.add, 'reception', typed=['1'])
+            self.assertEqual(api.changed[-1][0], 9, 'once more with a new key')
+            self.assertIn('authkey=' + api.changed[-1][1]['internet_authkey'], text)
+            # One that was removed, with its backups kept, comes back without a question: its key does not work anyway.
+            module.save_list(base.ROOT, {**module.listed(base.ROOT), 'Reception': {'added': 1, 'kept': True}})
+            self.assertIn('can be backed up now', self.go(command.add, 'Reception')[0])
+            self.assertNotIn('kept', module.listed(base.ROOT)['Reception'])
         with patch.object(module, 'api', lambda _root: api), patch.object(module, 'program_ready', lambda _root: False):
             self.assertEqual(self.go(command.add, 'Office')[1], 1)
+
+    def test_a_computer_that_waits_to_be_deleted(self):
+        """Finding 132: UrBackup deletes it during the night. Until then the name is taken, and the list does not show it."""
+        api = Api()
+        api.gone = [{'id': 4, 'name': 'ServisPC', 'lastbackup': 5}]
+        with patch.object(module, 'api', lambda _root: api), patch.object(module, 'program_ready', lambda _root: True):
+            text, code, _ = self.go(command.add, 'servispc', typed=['2'])
+            self.assertEqual((code, len(api.gone), api.changed), (None, 1, []))
+            self.assertIn('  ServisPC is being removed, its backups are deleted during the night.\n\n  [1] Keep it and its backups, and back it up again\n  [2] Cancel\n', text)
+            text, code, _ = self.go(command.add, 'servispc', typed=['1'])
+            self.assertEqual((code, api.gone, [item['name'] for item in api.items], api.changed[-1][0]), (None, [], ['ServisPC'], 4))
+            self.assertIn('clientid=4&authkey=' + api.changed[-1][1]['internet_authkey'], text)
+            with patch.object(api, 'add', lambda _name: None):
+                text, code, _ = self.go(command.add, 'Other')
+            self.assertEqual(code, 1)
+            self.assertIn('UrBackup did not add Other', text)
 
     def test_the_list_and_removing(self):
         api = Api([{'id': 1, 'name': 'Reception', 'lastbackup': 0}, {'id': 2, 'name': 'Office-2', 'lastbackup': 0}])
@@ -190,6 +224,7 @@ class Files(unittest.TestCase):
             api.items[0]['lastbackup'] = 100 * DAY - 3 * 3600
             text = self.go(command.show)[0]
             self.assertIn('  Office-2   no backup yet\n  Reception  last backup 3 h ago\n', text)
+            self.assertIn('Does the program on a computer say "Unknown client"? It belongs to another server. Add the computer here and follow the steps.', ' '.join(text.split()))
             text = self.go(command.remove, 'reception', typed=['1'])[0]
             self.assertIn('  What happens to the backups of Reception?\n\n  [1] Keep them\n  [2] Delete them\n  [3] Cancel\n', text)
             self.assertEqual((api.removed, api.changed[0][0]), ([], 1))
@@ -239,7 +274,9 @@ class Client(unittest.TestCase):
                       'settings': {'saved_ok': True} if values.get('sa') == 'general_save' else {'settings': {'one': {'value': True}, 'two': 'x', 'list': [1]}}}[action]
             return contextlib.nullcontext(types.SimpleNamespace(read=lambda: json.dumps(answer).encode()))
         api = urbackup_api.UrBackup(1, 'operator', 'secret', opener)
-        self.assertEqual([item['name'] for item in api.computers()], ['A'])
+        self.assertEqual(([item['name'] for item in api.computers()], [item['name'] for item in api.leaving()]), (['A'], ['B']))
+        api.keep(2)
+        self.assertEqual({key: seen[-1][1].get(key) for key in ('remove_client', 'stop_remove_client')}, {'remove_client': '2', 'stop_remove_client': 'true'})
         self.assertNotIn('secret', json.dumps(seen))
         api.change_settings(two='y')
         self.assertEqual({key: seen[-1][1].get(key) for key in ('one', 'two', 'sa', 'ses', 'list')}, {'one': 'true', 'two': 'y', 'sa': 'general_save', 'ses': 's1', 'list': None})

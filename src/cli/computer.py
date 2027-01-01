@@ -25,17 +25,28 @@ def show():
     _heading('COMPUTERS')
     rows=[]
     for item in sorted(module.api(base.ROOT).computers(),key=lambda item:item['name'].casefold()):
-        last=max(int(item.get('lastbackup') or 0),int(item.get('lastbackup_image') or 0))
-        if known.get(item['name'],{}).get('kept'):text='removed, its backups are kept'
-        else:text=f'last backup {format_age(now-last)}' if last else 'no backup yet'
+        text='removed, its backups are kept' if known.get(item['name'],{}).get('kept') else _last(item,now)
         if item.get('processes') and not known.get(item['name'],{}).get('kept'):text+=', a backup is running'
         rows.append((item['name'],text))
     if rows:columns(rows)
     else:print('  There are no computers yet.')
     blank_line();print('  Add one:');blank_line();command_block('mlsk computer add')
+    # UrBackup writes about such a computer only in a log that is off, so it cannot be named here (131).
+    blank_line();print('  Does the program on a computer say "Unknown client"? It belongs to another server. Add the computer here and follow the steps.')
 
 def _name_problem(text):
     return None if NAME.fullmatch(text) else 'letters, numbers, spaces, dots and dashes are allowed, at most 63.'
+
+def _last(item,now):
+    last=max(int(item.get('lastbackup') or 0),int(item.get('lastbackup_image') or 0))
+    return f'last backup {format_age(now-last)}' if last else 'no backup yet'
+
+def _go_on(*labels):
+    for number,label in enumerate(labels,1):print(f'  [{number}] {label}')
+    blank_line()
+    chosen=interaction.choice(('1','2'));blank_line()
+    if chosen=='2':print('  Nothing was changed.')
+    return chosen=='1'
 
 def _link(number,key):
     query=urllib.parse.urlencode({'a':'download_client','clientid':number,'authkey':key,'os':'windows'})
@@ -46,23 +57,37 @@ def add(name=None):
     if name and _name_problem(name):base.abort('Name of the computer: '+_name_problem(name))
     name=name or interaction.ask('name of the computer',check=_name_problem)
     blank_line()
+    api=module.api(base.ROOT);known=module.listed(base.ROOT);there=_find(api.computers(),name);leaving=None if there else _find(api.leaving(),name)
+    backed_up=bool(there) and not known.get(there['name'],{}).get('kept')
+    if leaving:
+        print(f"  {leaving['name']} is being removed, its backups are deleted during the night.");blank_line()
+        if not _go_on('Keep it and its backups, and back it up again','Cancel'):return
+    elif backed_up:
+        print(f"  {there['name']} is on the list already, {_last(there,time.time())}.")
+        print('  With a new link the program that is on it now stops working.');blank_line()
+        if not _go_on('Make a new link','Cancel'):return
     with base.no_line('Waiting for the program for the computers'):
         ready=module.program_ready(base.ROOT)
     if not ready:base.abort('UrBackup has not downloaded the program for the computers yet. Check the internet connection, then try again.')
-    api=module.api(base.ROOT);known=module.listed(base.ROOT);there=_find(api.computers(),name)
+    if leaving:api.keep(leaving['id']);there=leaving
     if there:
-        # Also for a computer that was set up again: a new key, so an old copy of the program is of no use.
+        # A new key, so an old copy of the program is of no use.
         name,number,key=there['name'],there['id'],secrets.token_hex(10)
         api.change_computer(number,internet_authkey=key)
-    else:number,key=api.add(name)
+    else:
+        made=api.add(name)
+        if not made:base.abort(f'UrBackup did not add {name}. Look at:','mlsk logs urbackup')
+        number,key=made
     known[name]={'added':int(time.time())}
     module.save_list(base.ROOT,known)
-    if not there:history.add('computer.added',name=name)
+    if not backed_up:history.add('computer.added',name=name)
     _status('',f'{name} can be backed up now','success');blank_line()
-    print('  1. On that computer, open this address and install the program:');blank_line()
+    print('  On that computer:');blank_line()
+    # The program takes new settings only when it has none of its own, and the removal in Windows deletes them (133).
+    print('  1. If UrBackup is installed there already, uninstall it first. Otherwise it stays with its old server.')
+    print('  2. Open this address and install the program:');blank_line()
     command_block(_link(number,key),indent='     ')
-    blank_line();print('  2. The first backup starts by itself. It can take hours.')
-    if there:blank_line();print('  The program that was on it before does not work any more.')
+    blank_line();print('  3. The first backup starts by itself. It can take hours.')
     blank_line()
     if base.read_env(base.ROOT/SERVICE/'.env').get('BACKUP_PLACE')!=module.SERVER:
         print('  It backs up the files of the users (C:\\Users) and once a week the whole disk C, so you can bring back Windows too.')

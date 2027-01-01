@@ -40,6 +40,14 @@ class UrBackup:
         """The computers as UrBackup lists them; those it is deleting are left out."""
         return [item for item in self.login().call('status').get('status', []) if item.get('id') != '-' and str(item.get('delete_pending', '0')) != '1']
 
+    def leaving(self):
+        """Those that were removed with their backups. UrBackup deletes them during the night, and until then the name is taken (132)."""
+        return [item for item in self.login().call('status').get('status', []) if item.get('id') != '-' and str(item.get('delete_pending', '0')) == '1']
+
+    def keep(self, number):
+        """One of `leaving` stays after all, with the backups that it still has."""
+        self.login().call('status', remove_client=number, stop_remove_client='true')
+
     def add(self, name):
         """(id, key), or None when it is there already."""
         answer = self.login().call('add_client', clientname=name)

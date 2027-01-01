@@ -152,7 +152,7 @@ def state(root):
     parts = []
     parts.append('Installation steps:\n' + _indent(run(['python3', str(Path(root) / 'src/phase_state.py'), 'status'])))
     parts.append('mlsk doctor:\n' + _indent(run(['mlsk', 'doctor', '--all'], timeout=60) if _has('mlsk') else '(not installed yet)'))
-    parts.append('mlsk watch:\n' + _indent('(not available in this version)'))
+    parts.append('mlsk watch:\n' + _indent(run(['mlsk', 'watch', '--all'], timeout=120) if _has('mlsk') else '(not installed yet)'))
     parts.append('Containers:\n' + _indent(run(['docker', 'ps', '-a', '--format',
                                                 '{{.Names}}\t{{.Status}}\t{{.Image}}'])))
     parts.append('Tailscale:\n' + _indent(tailscale_summary()))
