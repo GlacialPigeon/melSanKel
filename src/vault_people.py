@@ -107,9 +107,8 @@ class Vault:
             raise VaultError(f'The login of {label} is not in Vaultwarden. Save it with mlsk vault sync, then try again')
         own = self.collection('service-' + slug, label)
         if own not in item['collectionIds']:
-            text = cli(['encode'], self.env, input_text=json.dumps([*item['collectionIds'], own])).stdout.strip()
+            self.call('PUT', f'/ciphers/{item["id"]}/collections-admin', {'collectionIds': [*item['collectionIds'], own]})  # nothing in it is encrypted
             cli(['sync'], self.env)
-            cli(['edit', 'item-collections', item['id'], '--organizationid', self.organization], self.env, input_text=text + '\n')
         self._services[slug] = own
         return own
 

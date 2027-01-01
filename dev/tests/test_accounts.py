@@ -764,18 +764,17 @@ class Organization(unittest.TestCase):
         items, calls, before = [{'id': 'i1', 'name': 'Pi-hole', 'collectionIds': ['s']}, {'id': 'i2', 'name': 'Beszel', 'collectionIds': ['s']}], [], vault_people.cli
 
         def cli(args, env, input_text=None, ok=True):
-            if args[0] == 'edit':
-                calls.append((args[:3], json.loads(input_text)))
             return SimpleNamespace(stdout=json.dumps(items), returncode=0) if args[:2] == ['list', 'items'] else before(args, env, input_text)
         spec = {'owner': False, 'it': False, 'groups': {}, 'manages': ['pihole']}
         with patch.object(vault_people, 'cli', cli):
             rights = self.vault.wanted(BOR, spec)
-            self.assertEqual(calls, [(['edit', 'item-collections', 'i1'], ['s', 'new2'])], 'it stays in Server too')
+            calls += [item[1:3] for item in self.sent if item[0] == 'PUT']
+            self.assertEqual(calls, [('/ciphers/i1/collections-admin', {'collectionIds': ['s', 'new2']})], 'it stays in Server too')
             self.assertEqual(rights[-1], {'id': 'new2', **vault_people.RIGHTS['view']})
             self.assertEqual(self.made[1][1]['externalId'], 'melsankel-service-pihole')
             items[0]['collectionIds'] = ['s', 'new2']
             self.vault.wanted(BOR, spec)
-            self.assertEqual(len(calls), 1)
+            self.assertEqual(len([item for item in self.sent if item[0] == 'PUT']), 1)
             member = {'type': 2, 'collections': rights}
             self.assertEqual(self.vault.lost(BOR, member, {**spec, 'manages': []}), ([], ['Pi-hole']))
             self.assertEqual(self.vault.known_passwords(BOR, member), ([], ['Pi-hole']))
