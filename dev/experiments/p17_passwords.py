@@ -37,7 +37,7 @@ with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
 config = sample_config()
 config['network']['host_ip'] = here
 config['system'].update(architecture=os.uname().machine, uid=1001, gid=1001)
-config['extras'] = {'services': 'urbackup'}
+config['extras'] = {'services': 'urbackup', 'urbackup_place': 'server'}
 setup_config.save(Path(os.environ['MLSK_CONFIG']), {**config, 'notifications': {'channel': 'ntfy'}, 'images': {'mode': 'verified'}})
 catalogue.render(STACKS)
 base.apply_runtime()
