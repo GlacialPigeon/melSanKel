@@ -148,19 +148,20 @@ def _leads_here():
     domain,address=catalogue.DOMAIN,catalogue.HOST
     while True:
         with Progress('Checking the domain') as progress:
-            found=domain_address.wait(domain,address,domain_address.routers(catalogue.ROUTER))
+            found,name=domain_address.wait(domain,address,domain_address.routers(catalogue.ROUTER))
             progress.clear()
+        if not shared_domain.saved():name=domain  # every name below it leads here, so the domain says it better than the one that was tried
         if found==domain_address.OK:
-            _status('',f'Checked with the DNS of your network: {domain} leads to {address}','success')
+            _status('',f'Checked with the DNS of your network: {name} leads to {address}','success')
             return
         if found==domain_address.UNKNOWN:
-            _status('',f'It could not be checked whether {domain} leads to this server, because no DNS server answers','warning')
+            _status('',f'It could not be checked whether {name} leads to this server, because no DNS server answers','warning')
             return
         if found==domain_address.MISSING:
-            _status('',f'{domain} does not lead to {address} yet','error')
+            _status('',f'{name} does not lead to {address} yet','error')
             proxy.choose('Check again')
             continue
-        _status('',f'Your router does not pass on the address of {domain}','error')
+        _status('',f'Your router does not pass on the address of {name}','error')
         print('  Many routers block names that lead to a device at home (DNS rebind protection).')
         print(f'  In the router, add {domain} to the exceptions.')
         if proxy.choose('Done, check it','My router cannot do this')==2:

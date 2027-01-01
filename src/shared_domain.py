@@ -47,6 +47,12 @@ def _known(root) -> list[str]:
         return []
 
 
+def names_now() -> list[str]:
+    """Those that have a record already."""
+    import cli.base as base
+    return _known(base.ROOT)
+
+
 def remember(root, hosts) -> None:
     path = Path(root) / NAMES
     path.write_text(json.dumps(sorted(hosts)))

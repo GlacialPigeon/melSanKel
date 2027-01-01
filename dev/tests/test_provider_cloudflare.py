@@ -142,7 +142,7 @@ class Screens(unittest.TestCase):
         import answers
         with patch.object(proxy, 'Npm', Client), patch.object(catalogue, 'PROVIDER', 'cloudflare'), patch.object(catalogue, 'DOMAIN', 'example.com'), \
                 patch.object(cloudflare, 'token_problem', lambda _t, _d: problems.pop(0)), patch.object(cloudflare, 'set_address', lambda *_a: ''), \
-                patch.object(domain_address, 'state', lambda *_a, **_k: leads.pop(0) if len(leads) > 1 else leads[0]), patch.object(domain_address, 'PAUSE', 90), patch.object(domain_address.time, 'sleep', lambda _s: None), patch.object(answers, 'lookup', lambda *_a, **_k: None), \
+                patch.object(domain_address, 'look', lambda domain, *_a, **_k: (leads.pop(0) if len(leads) > 1 else leads[0], domain)), patch.object(domain_address, 'PAUSE', 90), patch.object(domain_address.time, 'sleep', lambda _s: None), patch.object(answers, 'lookup', lambda *_a, **_k: None), \
                 patch('getpass.getpass', lambda _p: tokens.pop(0)), patch('builtins.input', lambda _p='': typed.pop(0)), \
                 patch.dict(os.environ, {'COLUMNS': '80', 'LC_ALL': 'C.UTF-8', 'NO_COLOR': '1'}), \
                 contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):

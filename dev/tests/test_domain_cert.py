@@ -17,7 +17,7 @@ from _sample_config import sample_config
 from unittest.mock import patch as config_patch
 import plugins
 # The domain leads to this server already; what happens before that: test_domain_address.py
-patch.object(domain_address,'state',lambda *_a,**_k:domain_address.OK).start()
+patch.object(domain_address,'look',lambda domain,*_a,**_k:(domain_address.OK,domain)).start()
 patch.object(plugins.get('providers','duckdns'),'set_address',lambda *_a,**_k:'').start()
 with config_patch.object(cli_base,'load_setup',side_effect=lambda:sample_config()):
     cli_base.apply_runtime()

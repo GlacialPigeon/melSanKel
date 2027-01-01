@@ -15,6 +15,7 @@ import dns_upstream
 PUBLIC = ('1.1.1.1', '9.9.9.9')
 OK, BLOCKED, MISSING, UNKNOWN = 'ok', 'blocked', 'missing', 'unknown'
 WAIT, PAUSE = 90, 5  # seconds: a new record needs a moment
+NAMES = 4             # so many names are asked for before the router is blamed
 
 
 def read(data: bytes, identifier: int) -> set[str] | None:
@@ -75,33 +76,63 @@ def new_name(domain: str) -> str:
     return 'proxy.' + domain if shared_domain.saved() else random_name(domain)
 
 
+def _names(domain: str) -> list[str]:
+    """The names to ask for. In a domain that is used for something else too, those of the services, because nothing else leads here."""
+    import shared_domain
+    first = new_name(domain)
+    return [first, *(name for name in shared_domain.names_now() if name != first)][:NAMES] if shared_domain.saved() else [first]
+
+
+def _outside(name: str, address: str, asker) -> set[str] | None:
+    """What the internet knows about a name; None when this network lets nobody be asked. One server may still remember that it did not exist."""
+    answers = []
+    for server in PUBLIC:
+        if (found := asker(server, name)) is not None:
+            answers.append(found)
+            if address in found:
+                break
+    return answers[-1] if answers else None
+
+
 def public(domain: str, asker=ask) -> set[str] | None:
-    """What the internet knows about the domain; None when this network lets nobody be asked."""
     name = new_name(domain)
     return next((found for server in PUBLIC if (found := asker(server, name)) is not None), None)
 
 
+def look(domain: str, address: str, routers, *, asker=ask) -> tuple[str, str]:
+    """(the state, the name that says it). `routers`: the DNS servers that this network gives to its devices.
+
+    The router is only asked for a name that the internet knows already. Otherwise it remembers for up to an hour that the name does
+    not exist, and that looks as if it held the address back. For the same reason one name alone is no proof (97)."""
+    names, near = _names(domain), [server for server in dict.fromkeys(routers) if server != address]
+    known, answered = None, False
+    for number, name in enumerate(names):
+        found = _outside(name, address, asker)
+        if number == 0:
+            known = found
+            if found is not None and address not in found:
+                return MISSING, name
+        elif not found or address not in found:
+            continue
+        answers = [answer for server in near if (answer := asker(server, name)) is not None]
+        if any(address in answer for answer in answers):
+            return OK, name
+        answered = answered or bool(answers)
+    return (BLOCKED if answered and known else UNKNOWN), names[0]  # nobody can be asked from here: nothing is claimed
+
+
 def state(domain: str, address: str, routers, *, asker=ask) -> str:
-    """`routers`: the DNS servers that this network gives to its devices."""
-    name, known = new_name(domain), public(domain, asker)
-    near = [found for server in dict.fromkeys(routers) if server != address and (found := asker(server, name)) is not None]
-    if any(address in found for found in near):
-        return OK
-    if known is not None and address not in known:
-        return MISSING
-    if near and known:
-        return BLOCKED
-    return UNKNOWN  # nobody can be asked from here: nothing is claimed
+    return look(domain, address, routers, asker=asker)[0]
 
 
-def wait(domain: str, address: str, routers, *, asker=ask, sleep=time.sleep, seconds: int = WAIT) -> str:
-    """The state after a new record had time to spread. Only a missing record is waited for."""
+def wait(domain: str, address: str, routers, *, asker=ask, sleep=time.sleep, seconds: int = WAIT) -> tuple[str, str]:
+    """The same after a new record had time to spread. Only a missing record is waited for."""
     for _ in range(seconds // PAUSE):
-        found = state(domain, address, routers, asker=asker)
-        if found != MISSING:
+        found = look(domain, address, routers, asker=asker)
+        if found[0] != MISSING:
             return found
         sleep(PAUSE)
-    return state(domain, address, routers, asker=asker)
+    return look(domain, address, routers, asker=asker)
 
 
 def routers(gateway: str) -> list[str]:

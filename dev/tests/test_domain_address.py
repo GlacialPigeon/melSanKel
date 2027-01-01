@@ -58,9 +58,27 @@ class Answers(unittest.TestCase):
         slept = []
         for states, pauses in ((['blocked'], 0), (['missing', 'missing', 'ok'], 2), (['missing'], d.WAIT // d.PAUSE)):
             slept.clear()
-            with patch.object(d, 'state', lambda *_a, _left=states, **_k: _left.pop(0) if len(_left) > 1 else _left[0]):
-                self.assertEqual(d.wait(DOMAIN, HOST, [], sleep=slept.append), states[-1])
+            with patch.object(d, 'look', lambda *_a, _left=states, **_k: (_left.pop(0) if len(_left) > 1 else _left[0], 'x')):
+                self.assertEqual(d.wait(DOMAIN, HOST, [], sleep=slept.append), (states[-1], 'x'))
             self.assertEqual(len(slept), pauses)
+
+    def test_a_router_that_remembers_that_the_name_was_not_there(self):
+        """Finding 97: in a domain that is in use the names are always the same, so the router must not be asked too early."""
+        import shared_domain
+        names = [f'{name}.{DOMAIN}' for name in ('beszel', 'proxy', 'vault')]
+        for asked_before, spread, wanted in ((0, 2, ('ok', f'proxy.{DOMAIN}')), (1, 0, ('ok', f'beszel.{DOMAIN}'))):
+            turn, memory = [0], {f'proxy.{DOMAIN}': set()} if asked_before else {}
+
+            def asker(server, name):
+                if server == ROUTER:
+                    return memory.setdefault(name, {HOST} if turn[0] >= spread else set())
+                return {HOST} if turn[0] >= spread else set()
+            with patch.object(shared_domain, 'saved', lambda: True), patch.object(shared_domain, 'names_now', lambda: names):
+                self.assertEqual(d.wait(DOMAIN, HOST, [ROUTER], asker=asker, sleep=lambda _: turn.__setitem__(0, turn[0] + 1)), wanted)
+                self.assertEqual(d.look(DOMAIN, HOST, [ROUTER], asker=lambda server, _: set() if server == ROUTER else {HOST}), ('blocked', f'proxy.{DOMAIN}'))
+
+    def test_one_server_outside_may_still_say_no(self):
+        self.assertEqual(d.look(DOMAIN, HOST, [ROUTER], asker=lambda server, _: set() if server == d.PUBLIC[0] else {HOST})[0], 'ok')
 
     def test_every_question_uses_a_new_name(self):
         self.assertNotEqual(d.new_name(DOMAIN), d.new_name(DOMAIN))
@@ -141,11 +159,11 @@ class Cloudflare(unittest.TestCase):
 
 
 class StepFive(unittest.TestCase):
-    def leads(self, states, typed):
+    def leads(self, states, typed, in_use=False):
         screen = io.StringIO()
         states, typed = list(states), list(typed)
         with patch.object(letsencrypt.catalogue, 'DOMAIN', DOMAIN), patch.object(letsencrypt.catalogue, 'HOST', HOST), patch.object(letsencrypt.catalogue, 'ROUTER', ROUTER), \
-                patch.object(d, 'wait', lambda *_a, **_k: states.pop(0)), patch('builtins.input', lambda _p='': typed.pop(0)), \
+                patch.object(d, 'wait', lambda *_a, **_k: (states.pop(0), 'proxy.example.com')), patch.object(letsencrypt.shared_domain, 'saved', lambda: in_use), patch('builtins.input', lambda _p='': typed.pop(0)), \
                 patch.dict(os.environ, {'COLUMNS': '80', 'LC_ALL': 'C.UTF-8', 'NO_COLOR': '1'}), contextlib.redirect_stdout(screen):
             try:
                 letsencrypt._leads_here()
@@ -166,6 +184,12 @@ class StepFive(unittest.TestCase):
         self.assertIn('✗ Your router does not pass on the address of example.com Many routers block names that lead to a device at home (DNS rebind '
                       'protection). In the router, add example.com to the exceptions. [1] Done, check it [2] My router cannot do this [3] Pause installation', text)
         self.assertIn('✓ Checked with the DNS of your network: example.com leads to', text)
+
+    def test_a_domain_that_is_in_use_names_what_was_tried(self):
+        text, _ = self.leads(['blocked', 'ok'], ['1'], in_use=True)
+        self.assertIn('✗ Your router does not pass on the address of proxy.example.com', text)
+        self.assertIn('In the router, add example.com to the exceptions.', text)
+        self.assertIn('✓ Checked with the DNS of your network: proxy.example.com leads to', text)
 
     def test_a_router_that_cannot_do_it(self):
         text, paused = self.leads(['blocked'], ['2'])
