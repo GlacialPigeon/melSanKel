@@ -1,12 +1,14 @@
 """Rotation of the logs melSanKel writes itself (7.6).
 
-Three files grow without a limit: `_lab/operations.log` (the output of every Compose task), and in the clone
+Four files grow without a limit: `_lab/operations.log` (the output of every Compose task), `_lab/unexpected.log`, and in the clone
 `install-events.jsonl` and `install-details.log`. Once a file passes the limit it becomes `NAME.1`, the older
 copies move up (`.2`, `.3`) and the oldest goes. The rest (the journal of the services, Docker's own logs) is
-rotated by systemd and Docker. The host checks call `rotate_all` on every run; looking at three sizes is cheap.
+rotated by systemd and Docker. The host checks call `rotate_all` on every run; looking at four sizes is cheap.
 """
 import os
 from pathlib import Path
+
+import unexpected
 
 LIMIT_BYTES = 5 * 1024 * 1024
 KEEP = 3
@@ -14,7 +16,7 @@ KEEP = 3
 
 def melsankel_logs(root, clone=None):
     """The files this module rotates: the operations log, and the installation logs of the clone."""
-    found = [Path(root) / '_lab/operations.log']
+    found = [Path(root) / '_lab/operations.log', Path(root) / unexpected.NAME]
     if clone:
         import events
         found.extend([events.events_path(clone), events.details_path(clone)])

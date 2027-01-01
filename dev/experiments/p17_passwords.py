@@ -136,4 +136,12 @@ with patch.object(bot_device, 'pihole_blocking', side_effect=RuntimeError('no'))
     assert command.change([pihole]) == []
 assert env('pihole')['FTLCONF_webserver_api_password'] == before and works(WAYS['pihole'][2], before)
 print('OK    a change that does not work leaves the old password')
+# --- the token of the domain, where this version of Nginx Proxy Manager keeps it (126, 129)
+import sqlite3
+with sqlite3.connect(STACKS / 'nginx-proxy-manager/data/database.sqlite') as database:
+    database.execute('INSERT INTO certificate (id, created_on, modified_on, owner_user_id, is_deleted, provider, nice_name, domain_names, expires_on, meta) VALUES (77, ?, ?, 1, 0, ?, ?, ?, ?, ?)',
+                     ('2027-01-01 10:00:00', '2027-01-01 10:00:00', 'letsencrypt', 'test', '["*.example.com"]', '2027-04-01 10:00:00',
+                      json.dumps({'dns_challenge': True, 'dns_provider': 'cloudflare', 'dns_provider_credentials': 'dns_cloudflare_api_token=only-a-test\n'})))
+assert proxy._domain_token(77) == 'only-a-test' and proxy._domain_token(78) == ''
+print('OK    the token of the domain is found in the database of Nginx Proxy Manager')
 assert not wrong, wrong

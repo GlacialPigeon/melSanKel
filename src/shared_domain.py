@@ -5,6 +5,7 @@ With it every name has a record of its own at the provider, and Pi-hole answers 
 server of the company are still found. Both follow the list of services after every change (`follow`, from `mlsk repair proxy` and every start)."""
 import ipaddress
 import json
+import os
 from pathlib import Path
 
 NAMES = '_lab/domain-names.json'  # [names that have a record at the provider]
@@ -54,9 +55,13 @@ def names_now() -> list[str]:
 
 
 def remember(root, hosts) -> None:
+    import catalogue
     path = Path(root) / NAMES
+    path.unlink(missing_ok=True)  # a file of root could not be written later by the person
     path.write_text(json.dumps(sorted(hosts)))
     path.chmod(0o644)
+    if os.geteuid() == 0:
+        os.chown(path, catalogue.USER_UID, catalogue.USER_GID)
 
 
 def forget(root) -> None:
@@ -75,7 +80,7 @@ def in_the_way(domain: str, hosts, asker=None) -> list[str]:
     return [host for host in hosts if (found := public(host)) and found != everybody and not all(ipaddress.ip_address(item).is_private for item in found)]
 
 
-def follow(root, hosts, token, provider, domain: str, address: str, opened=(), force=False) -> tuple[list[str], str]:
+def follow(root, hosts, token, provider, domain: str, address: str, opened=None, force=False) -> tuple[list[str], str]:
     """(names that lead here, what the person has to know or ''). `token`: () -> the token; only asked for when a name is new or gone."""
     before = _known(root)
     if not force and before == sorted(hosts):

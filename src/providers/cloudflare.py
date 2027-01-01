@@ -207,10 +207,10 @@ def set_address(domain: str, address: str, token: str, opener=urllib.request.url
         return SILENT
 
 
-def follow_names(domain: str, address: str, token: str, hosts, gone, opened=(), opener=urllib.request.urlopen) -> tuple[list[str], str]:
-    """In a domain that is in use: a record for every host, none for those that are gone. `opened` lead to the tunnel and stay.
-    Returns (hosts that belong to somebody else, what went wrong or '')."""
-    foreign = []
+def follow_names(domain: str, address: str, token: str, hosts, gone, opened=None, opener=urllib.request.urlopen) -> tuple[list[str], str]:
+    """A record for every host, none for those that are gone. `opened`: {a host that is open from outside: the address of the tunnel, or ''
+    when it is not known; then its record stays as it is}. Returns (hosts that belong to somebody else, what went wrong or '')."""
+    foreign, opened = [], opened or {}
     try:
         zone = _zone(domain, token, opener)
         if zone is None:
@@ -220,13 +220,15 @@ def follow_names(domain: str, address: str, token: str, hosts, gone, opened=(), 
             if status != 200:
                 return foreign, wrong_domain(domain) if status in (401, 403) else SILENT
             records = [record for record in answer.get("result") or [] if record.get("type") in ADDRESS_TYPES]
-            right = len(records) == 1 and records[0]["type"] == "A" and records[0].get("content") == address and not records[0].get("proxied")
+            tunnel = opened.get(name)
+            body = {"type": "CNAME" if tunnel else "A", "name": name, "content": tunnel or address, "ttl": 1, "proxied": bool(tunnel), "comment": OURS}
+            right = len(records) == 1 and all(records[0].get(field) == body[field] for field in ("type", "content")) and bool(records[0].get("proxied")) == body["proxied"]
             if any(record.get("comment") != OURS for record in records) and not right:
                 foreign += [name] if name in hosts else []
                 continue
-            if right and name in hosts or name in opened and records:
+            if right and name in hosts or name in opened and records and (not tunnel or name not in hosts):
                 continue
-            path, body = f"/zones/{zone}/dns_records", {"type": "A", "name": name, "content": address, "ttl": 1, "proxied": False, "comment": OURS}
+            path = f"/zones/{zone}/dns_records"
             if name in hosts:
                 status, _ = ask(f"{path}/{records[0]['id']}" if records else path, token, opener, "PUT" if records else "POST", body)
                 records = records[1:]

@@ -234,3 +234,6 @@ def entry():
         raise
     except KeyboardInterrupt:
         print('\n  Interrupted.',file=sys.stderr);sys.exit(130)
+    except Exception as e:  # nobody thought of this one
+        import unexpected
+        unexpected.tell(base.ROOT,e,sys.argv[1:]);sys.exit(1)

@@ -1,5 +1,5 @@
 """Nginx Proxy Manager: the HTTPS certificate and the proxy hosts."""
-import datetime, json, secrets, subprocess, sys, time
+import contextlib, datetime, json, secrets, subprocess, sys, time
 import urllib.error, urllib.request
 from datetime import timezone
 from terminal_format import blank_line, columns, format_time, status as _status
@@ -202,26 +202,57 @@ def app_registry_project(slug):
     return app_registry.project_name(slug)
 
 def _domain_token(certificate_id):
-    """The token of the domain provider, where Nginx Proxy Manager keeps it for the next certificate. It is never shown or saved."""
-    found=base.run(['docker','exec','mlsk-nginx-proxy-manager','cat',f'/etc/letsencrypt/credentials/credentials-{int(certificate_id)}'],capture_output=True,text=True,check=False)
-    return found.stdout.partition('=')[2].strip() if not found.returncode else ''
+    """The token of the domain provider, where Nginx Proxy Manager keeps it for the next certificate. It is never shown or saved.
+
+    Until August 2026 it kept it in a file too, now only in its database (129). That one is read into the memory of this command."""
+    def read(path):
+        found=base.run(['docker','exec','mlsk-nginx-proxy-manager','cat',path],capture_output=True,check=False)
+        return found.stdout if not found.returncode else b''
+    number=int(certificate_id)
+    text=read(f'/etc/letsencrypt/credentials/credentials-{number}').decode(errors='replace')
+    data=b'' if text else read('/data/database.sqlite')
+    if data:
+        import sqlite3
+        with contextlib.suppress(sqlite3.Error,ValueError,TypeError,AttributeError),contextlib.closing(sqlite3.connect(':memory:')) as database:
+            database.deserialize(data)
+            row=database.execute('SELECT meta FROM certificate WHERE id=? AND is_deleted=0',(number,)).fetchone()
+            text=json.loads(row[0]).get('dns_provider_credentials') or ''
+    return text.partition('=')[2].strip()
 
 def follow_names(certificate_id=None,force=False):
-    """In a domain that is in use, every service, application and device has a record of its own, and Pi-hole answers only for them."""
-    if not catalogue.IN_USE:return
+    """In a domain that is in use, every service, application and device has a record of its own, and Pi-hole answers only for them.
+    `force`: look at the records of every domain, also of one that is only for this server (`mlsk repair proxy`, and after a restore: somebody
+    may have deleted them, 127). Returns whether they were looked at and are right."""
+    if not catalogue.IN_USE and not force:return False
+    provider=plugins.get('providers',catalogue.PROVIDER)
+    if not hasattr(provider,'set_address'):return False  # no domain, or one of the own network
     def token():
         number=certificate_id
         if number is None:
             client=Npm();client.authenticate();found=existing_wildcard(client);number=found and found['id']
         return _domain_token(number) if number else ''
-    way=plugins.get('access_ways','cloudflare');tunnel=base.ROOT/way.SERVICE/'.env'
+    way=plugins.get('access_ways','cloudflare')
+    opened=way.targets() if (base.ROOT/way.SERVICE/'.env').is_file() else {}
+    if not catalogue.IN_USE:
+        note=_whole_domain(provider,token(),opened)
+        if note:_status('',note+'\nTry it again with: mlsk repair proxy','warning')
+        return not note
     hosts=[host for host in shared_domain.names(base.apps(),[devices.hostname(d,base.DOMAIN) for d in devices.read(base.ROOT)]) if host.endswith('.'+base.DOMAIN)]
-    good,note=shared_domain.follow(base.ROOT,hosts,token,plugins.get('providers',catalogue.PROVIDER),base.DOMAIN,base.HOST,way.opened() if tunnel.is_file() else (),force)
+    good,note=shared_domain.follow(base.ROOT,hosts,token,provider,base.DOMAIN,base.HOST,opened,force)
     wanted=shared_domain.line(good,base.HOST)
     if base.read_env(base.ROOT/'pihole/.env').get(shared_domain.SETTING)!=wanted:
         base.env_update('pihole',{shared_domain.SETTING:wanted})
         base.task(base.compose_command('pihole','up','-d','--wait','--wait-timeout','180','--pull','never'),'Telling Pi-hole the names','Pi-hole knows the names of all services')
     if note:_status('',note+'\nTry it again with: mlsk repair proxy','warning')
+    return force and not note
+
+def _whole_domain(provider,token,opened):
+    """The records of a domain that is only for this server, and those of the services that are open from outside. '' or what is wrong."""
+    if not token:return f'The records of {base.DOMAIN} could not be checked at {provider.LABEL}, because its token was not found'
+    problem=provider.set_address(base.DOMAIN,base.HOST,token)
+    if problem or not opened or not hasattr(provider,'follow_names'):return problem
+    foreign,problem=provider.follow_names(base.DOMAIN,base.HOST,token,list(opened),[],opened)
+    return problem or ' '.join(provider.foreign_record(name) for name in foreign)
 
 def proxy_sync(announce=False):
     """Create the missing HTTPS proxy hosts. Silent unless `announce` (the explicit commands)."""

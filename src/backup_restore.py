@@ -583,6 +583,13 @@ def finish(host, new_device=False):
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
         status('', f'The backup schedule was not set up again: {exc}. Set it up with:', 'warning')
         command_block('sudo mlsk backup timer')
+    names = getattr(host, 'names', None)
+    try:
+        if names is not None and names():
+            status('  ✓', 'The names of your services lead to this server', 'success')
+    except (OSError, RuntimeError, ValueError, SystemExit, subprocess.CalledProcessError) as exc:
+        status('', f'The names of your services were not checked: {exc}. Try it again with:', 'warning')
+        command_block('mlsk repair proxy')
     if new_device:
         return  # scripts/restore.sh goes on
     blank_line()

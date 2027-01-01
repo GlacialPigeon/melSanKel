@@ -81,8 +81,8 @@ class Rotation(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in done), sorted(['operations.log', events.EVENTS_NAME]))
         self.assertTrue((clone / events.DETAILS_NAME).exists())
 
-    def test_without_a_clone_only_the_operations_log_is_looked_at(self):
-        self.assertEqual([p.name for p in rot.melsankel_logs(self.dir)], ['operations.log'])
+    def test_without_a_clone_only_the_logs_of_the_server_are_looked_at(self):
+        self.assertEqual([p.name for p in rot.melsankel_logs(self.dir)], ['operations.log', 'unexpected.log'])
 
     def test_reset_also_removes_the_rotated_copies(self):
         write(self.dir / (events.EVENTS_NAME + '.1'), 'x')

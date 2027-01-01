@@ -57,7 +57,7 @@ WEBSITE = ({'name': DOMAIN, 'type': 'A', 'content': '203.0.113.5', 'proxied': Tr
 
 
 class Records(unittest.TestCase):
-    def follow(self, zone, hosts, gone=(), opened=()):
+    def follow(self, zone, hosts, gone=(), opened=None):
         return cloudflare.follow_names(DOMAIN, HOST, 'SECRET', hosts, gone, opened, zone)
 
     def test_the_first_time_only_names_of_services(self):
@@ -83,10 +83,45 @@ class Records(unittest.TestCase):
     def test_an_open_service_keeps_its_way_through_the_tunnel(self):
         tunnel = {'name': 'vault.' + DOMAIN, 'type': 'CNAME', 'content': 't.cfargotunnel.com', 'comment': 'melSanKel', 'proxied': True}
         zone = Zone(tunnel)
-        self.follow(zone, ['vault.' + DOMAIN], opened=['vault.' + DOMAIN])
-        self.assertEqual(zone.shown()[0][1], 'CNAME')
+        for target in ('t.cfargotunnel.com', ''):
+            self.follow(zone, ['vault.' + DOMAIN], opened={'vault.' + DOMAIN: target})
+            self.assertEqual(zone.shown(), [('vault.' + DOMAIN, 'CNAME', 't.cfargotunnel.com', 'melSanKel')])
         self.follow(zone, ['vault.' + DOMAIN])
         self.assertEqual(zone.shown(), [('vault.' + DOMAIN, 'A', HOST, 'melSanKel')], 'and gets its own address back when the tunnel is gone')
+
+    def test_records_that_were_deleted_come_back(self):
+        """Finding 127: somebody cleaned up at Cloudflare after the removal, and then the backup came back."""
+        home, vault = 'home.' + DOMAIN, 'vault.' + DOMAIN
+        zone = Zone(*WEBSITE)
+        self.assertEqual(self.follow(zone, [home, vault], opened={vault: 't.cfargotunnel.com'}), ([], ''))
+        ours = [r for r in zone.shown() if r[3] == 'melSanKel']
+        self.assertEqual(ours, [(home, 'A', HOST, 'melSanKel'), (vault, 'CNAME', 't.cfargotunnel.com', 'melSanKel')])
+        self.assertTrue(next(r for r in zone.records if r['name'] == vault)['proxied'])
+        number = zone.number
+        self.follow(zone, [home, vault], opened={vault: 't.cfargotunnel.com'})
+        self.assertEqual(zone.number, number, 'what is right is not written again')
+
+    def test_where_an_open_name_leads(self):
+        import base64
+        import cli.base as base
+        tunnel = '0f0e0d0c-0b0a-4908-8706-050403020100'
+        with tempfile.TemporaryDirectory() as folder, patch.object(base, 'ROOT', Path(folder)):
+            (Path(folder) / 'cloudflared').mkdir()
+            file = Path(folder) / 'cloudflared/.env'
+            name = plugins.get('services', 'cloudflared').OPEN
+            for token, wanted in ((base64.b64encode(json.dumps({'a': 'account', 't': tunnel, 's': 'x'}).encode()).decode(), tunnel + '.cfargotunnel.com'), ('broken', ''), ('', '')):
+                file.write_text(f'TUNNEL_TOKEN={token}\n{name}=vault.{DOMAIN}\n')
+                self.assertEqual(way.targets(), {'vault.' + DOMAIN: wanted})
+
+    def test_a_domain_only_for_this_server(self):
+        import cli.proxy as proxy
+        provider, seen = plugins.get('providers', 'cloudflare'), []
+        with patch.object(provider, 'set_address', lambda *what: seen.append(what) or ''), patch.object(provider, 'follow_names', lambda *what: seen.append(what) or (['vault.' + DOMAIN], '')):
+            self.assertEqual(proxy._whole_domain(provider, 'SECRET', {}), '')
+            self.assertIn('already has a record for vault.' + DOMAIN, proxy._whole_domain(provider, 'SECRET', {'vault.' + DOMAIN: 't'}))
+            self.assertIn('its token was not found', proxy._whole_domain(provider, '', {}))
+        self.assertEqual(len(seen), 3)
+        self.assertEqual(seen[2][3:], (['vault.' + DOMAIN], [], {'vault.' + DOMAIN: 't'}))
 
     def test_a_service_that_is_closed_later(self):
         zone = Zone({'name': 'vault.' + DOMAIN, 'type': 'CNAME', 'content': 't.cfargotunnel.com', 'comment': 'melSanKel', 'proxied': True},
@@ -179,6 +214,42 @@ class Follow(unittest.TestCase):
                 self.assertEqual((len(asked), started), (1, ['pihole']))
                 self.assertEqual(proxy._domain_token(8), '', 'no certificate with this number')
             self.assertNotIn('SECRET', screen.getvalue())
+
+
+class Token(unittest.TestCase):
+    """Where Nginx Proxy Manager keeps the token: in a file until August 2026, since then only in its database (finding 129)."""
+    def read(self, number, file=None, database=None):
+        import cli.proxy as proxy
+        with tempfile.TemporaryDirectory() as folder:
+            tools = Path(folder)
+            for name, data in (('file', file), ('database', database)):
+                if data is not None:
+                    (tools / name).write_bytes(data)
+            (tools / 'docker').write_text(f'''#!/bin/sh
+case "$*" in
+  "exec mlsk-nginx-proxy-manager cat /etc/letsencrypt/credentials/credentials-7") exec cat {tools}/file ;;
+  "exec mlsk-nginx-proxy-manager cat /data/database.sqlite") exec cat {tools}/database ;;
+esac
+exit 1
+''')
+            (tools / 'docker').chmod(0o755)
+            with patch.dict(os.environ, {'PATH': f"{tools}:{os.environ['PATH']}"}):
+                return proxy._domain_token(number)
+
+    def database(self, meta, deleted=0):
+        import sqlite3
+        with contextlib.closing(sqlite3.connect(':memory:')) as made:
+            made.execute('CREATE TABLE certificate (id INTEGER PRIMARY KEY, is_deleted INTEGER, meta JSON)')
+            made.execute('INSERT INTO certificate VALUES (7, ?, ?)', (deleted, meta))
+            made.commit()
+            return bytes(made.serialize())
+
+    def test_both_places(self):
+        meta = json.dumps({'dns_challenge': True, 'dns_provider': 'cloudflare', 'dns_provider_credentials': 'dns_cloudflare_api_token=SECRET\n'})
+        self.assertEqual(self.read(7, file=b'dns_cloudflare_api_token=SECRET\n'), 'SECRET')
+        self.assertEqual(self.read(7, database=self.database(meta)), 'SECRET')
+        for number, database in ((8, self.database(meta)), (7, self.database(meta, deleted=1)), (7, self.database('{}')), (7, self.database('broken')), (7, b'no database'), (7, None)):
+            self.assertEqual(self.read(number, database=database), '')
 
 
 class Setup(unittest.TestCase):

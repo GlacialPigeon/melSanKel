@@ -198,14 +198,17 @@ if labctl is not None:
                 patch.object(cli_base, 'apps', return_value=catalogue), \
                 patch.object(cli_base, 'run', return_value=docker_ps), \
                 patch.object(cli_proxy, '_nginx'), \
+                patch.object(cli_proxy, 'follow_names', lambda certificate, force: followed.append((certificate, force))), \
                 contextlib.redirect_stdout(out):
             cli_proxy.proxy_sync(announce=announce)
         return fake.created, out.getvalue()
 
+    followed = []
     created, text = run_sync(False)
     assert created == ['vault.example.org'] and text == '', (created, text)
     created, text = run_sync(True)
     assert 'HTTPS is set up for 1 addresses' in text, text
+    assert followed == [(7, False), (7, True)], 'mlsk repair proxy looks at the records of the domain too'
 
     # Certificate explanation: one place, shown once, then the token prompt and a progress line.
     intro = io.StringIO()

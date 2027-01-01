@@ -318,6 +318,35 @@ class RealArchive(unittest.TestCase):
             self.assertFalse(r.STAGE.exists())
 
 
+class Names(unittest.TestCase):
+    """Finding 127: the records of the domain can be gone since the backup."""
+    def shown(self, answer):
+        import backup_restore
+        import backup_timer
+        out = io.StringIO()
+        host = types.SimpleNamespace(names=answer) if answer else types.SimpleNamespace()
+        with patch.object(backup_timer, 'apply'), patch.object(backup_timer, 'write_monitor'), patch.object(backup_restore.manager, 'settings', dict), \
+                patch.dict(os.environ, {'COLUMNS': '100'}), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            backup_restore.finish(host, True)
+        return out.getvalue()
+
+    def test_what_is_said(self):
+        line = 'The names of your services lead to this server'
+        self.assertTrue(self.shown(lambda: True).endswith(f'The backup schedule is set up again\n  {self.mark()} {line}\n'), self.shown(lambda: True))
+        self.assertNotIn(line, self.shown(lambda: False))
+        self.assertNotIn(line, self.shown(None))
+
+        def broken():
+            raise RuntimeError('Nginx Proxy Manager does not answer')
+        text = ' '.join(self.shown(broken).split())
+        self.assertIn('were not checked: Nginx Proxy Manager does not answer. Try it again with: mlsk repair proxy', text)
+
+    @staticmethod
+    def mark():
+        import terminal_format
+        return terminal_format.symbol('success')
+
+
 class LastScreen(unittest.TestCase):
     CONFIG = {'system': {'username': 'rpi'}, 'network': {'host_ip': '192.0.2.20'}, 'access': {'outside': 'tailscale'}}
 

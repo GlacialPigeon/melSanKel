@@ -96,6 +96,11 @@ class BackupHost:
         import cli.telegram as telegram
         return telegram.telegram_bot_resume()
 
+    def names(self):
+        """The records at the provider of the domain can be gone since the backup. True when they were checked and are right (127)."""
+        import cli.proxy as proxy
+        return proxy.follow_names(force=True)
+
     def _kuma_login(self):
         values=read_env(base.ROOT/'autokuma/.env')
         return values.get('AUTOKUMA__KUMA__USERNAME',''),values.get('AUTOKUMA__KUMA__PASSWORD','')

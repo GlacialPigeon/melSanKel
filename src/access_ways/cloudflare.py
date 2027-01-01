@@ -3,10 +3,12 @@
 `cloudflared` (src/services/cloudflared.py) connects to Cloudflare by itself. Cloudflare sends it only the names from the list below, and
 it passes them to Nginx Proxy Manager over HTTPS. Every other name ends in a 404 at Cloudflare. The token of the person is used here and
 forgotten; the server keeps only the token of the tunnel itself, which can do nothing else."""
+import json
 import os
 import time
 import urllib.parse
 import urllib.request
+import uuid
 
 import plugins
 import shared_domain
@@ -122,6 +124,19 @@ def opened():
     from catalogue import read_env
     text = read_env(base.ROOT / SERVICE / '.env').get(plugins.get('services', SERVICE).OPEN, '')
     return [host for host in text.split(',') if host]
+
+
+def targets():
+    """{open name: where its record leads}. The address of the tunnel stands in its token; '' when it cannot be read."""
+    import base64
+    import cli.base as base
+    from catalogue import read_env
+    try:
+        tunnel = json.loads(base64.b64decode(read_env(base.ROOT / SERVICE / '.env').get('TUNNEL_TOKEN', '')))['t']
+        target = str(uuid.UUID(tunnel)) + '.cfargotunnel.com'
+    except (ValueError, KeyError, TypeError, AttributeError):
+        target = ''
+    return dict.fromkeys(opened(), target)
 
 
 def open_names():

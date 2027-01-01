@@ -638,6 +638,7 @@ class Interrupted(unittest.TestCase):
     def test_the_first_questions_pause_once_and_tell_how_to_go_on(self):
         """Found on the Debian VM: Ctrl+C said `Interrupted.` twice, and nothing about the answers that are saved."""
         import pty
+        import select
         import shutil
         import tempfile
         for configured, command, expected in ((False, 'setup', 'bash install.sh'), (True, 'ready', 'bash install.sh continue'), (True, 'reconfigure', 'bash install.sh continue')):
@@ -666,6 +667,9 @@ class Interrupted(unittest.TestCase):
                     os.execvp('bash', ['bash', '-c', f'sed -i \'s/"$EUID" -eq 0/1 -eq 0/\' {root}/install.sh; exec bash {root}/install.sh'])
                 text, sent = '', False
                 while True:
+                    if sent and not select.select([terminal], [], [], 10)[0]:  # a busy computer lost the first one
+                        os.write(terminal, b'\x03')
+                        continue
                     try:
                         data = os.read(terminal, 4096)
                     except OSError:

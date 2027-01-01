@@ -28,6 +28,7 @@ from pathlib import Path
 
 import events
 import redact
+import unexpected
 
 SUCCESS_TAIL = 40
 FOOTER = 'Secrets were redacted; identifiers are visible. Review before sharing.'
@@ -200,6 +201,7 @@ def build(root, *, full=False, identifiers=False):
         ('Timeline of steps', timeline(root)),
         ('Step output', step_outputs(root, full=full)),
         ('State', state(root)),
+        ('Unexpected errors', unexpected.saved(((config or {}).get('paths') or {}).get('stacks_dir', '/opt/stacks')) or '(none)'),
         ('Selftest', selftest_text()),
         ('Configuration (no secrets)', _read(config_file) or '(no configuration saved yet)'),
     ]
