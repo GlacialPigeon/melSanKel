@@ -22,6 +22,7 @@ import backup_settings
 import change_journal as journal
 import plugins
 import ssh_access
+import telegram_bot
 
 NAME = 'melSanKel-changes.txt'
 WIDTH = 80
@@ -189,6 +190,10 @@ def security(config, events, found, names) -> list[str]:
                         'Every port that it opens is open in your network')
     for way in access.chosen(config):
         lines += _point(way.SECURITY[0], (), *way.SECURITY[1:])
+    bot = telegram_bot.settings(config.get('paths', {}).get('stacks_dir', ''))
+    if bot['enabled'] and bot['actions']:
+        lines += _point('The Telegram bot can stop, restart and update services' + (' and reboot the server' if bot['danger'] else ''), (),
+                        'you turned it on with mlsk telegram bot', 'Who gets into your Telegram account can do this too')
     ssh = ssh_access.is_on()
     if ssh:
         made = ssh_access.staying()

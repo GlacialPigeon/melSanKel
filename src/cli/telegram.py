@@ -1,10 +1,11 @@
 """The Telegram bot: connect, rotate, run."""
-import json, os, re, subprocess, sys, time
+import contextlib, json, os, re, subprocess, sys, time
 from pathlib import Path
 from terminal_format import blank_line, columns, command_block as _commands, heading as _heading, status as _status
 from terminal_format import output as print
 import app_registry
 import backup_settings
+import changes_report
 import bot_device
 import history
 import history_versions
@@ -497,7 +498,9 @@ def telegram_bot_command(args):
 def telegram_command(args):
     if args==['setup']:telegram_connect()
     elif args==['rotate']:telegram_rotate()
-    elif args[:1]==['bot']:telegram_bot_command(args[1:])
+    elif args[:1]==['bot']:
+        telegram_bot_command(args[1:])
+        with contextlib.suppress(OSError,RuntimeError,ValueError,KeyError):changes_report.again(base.load_setup())  # what it may do is in that file
     else:base.abort('Use one of:','mlsk telegram setup','mlsk telegram rotate','mlsk telegram bot enable|disable|status','mlsk telegram bot actions enable|disable','mlsk telegram bot danger enable|disable')
 
 def _setup_telegram(q):

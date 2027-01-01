@@ -155,6 +155,7 @@ INTERFACES: dict[str, dict] = {
             "RESTART_ORDER": int,      # position when the services start again after a backup
             "STEP": str,               # installation step that starts it (dns-core, core, monitoring, ...)
             "FROM_OUTSIDE": str,       # it may be opened to the internet; the text is where a person turns on two-factor authentication in it
+            "TAKEN_FOR": str,          # browsers can mark its page as dangerous by mistake when it is on the internet; one sentence
             "DOCKER_ACCESS": str,      # it can control Docker: "to install updates" (src/changes_report.py)
             "HSTS": bool,              # browsers remember that its address is only for HTTPS; the service itself asks for it
             "place": callable,         # (address of the server) -> where to find it, when it has no website

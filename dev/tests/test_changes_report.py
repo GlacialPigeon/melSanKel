@@ -234,6 +234,14 @@ class Complete(unittest.TestCase):
         self.assertIn('uninstall: drago', text)
         self.assertIn('Not changed: sudo rules, firewall rules', text)
 
+    def test_what_the_telegram_bot_may_do(self):
+        for values, wanted in (({'enabled': True, 'actions': True, 'danger': True}, 'update services and reboot the server'), ({'enabled': True, 'actions': True, 'danger': False}, 'restart and update services\n'),
+                               ({'enabled': True, 'actions': False, 'danger': True}, None), ({'enabled': False, 'actions': True, 'danger': True}, None)):
+            with patch.object(report.telegram_bot, 'settings', lambda _root: values):
+                text = '\n'.join(report.security({}, [], [], {}))
+            self.assertEqual('The Telegram bot can' in text, bool(wanted))
+            self.assertIn(wanted or '', text)
+
     def test_ssh_sudo_and_the_firewall_are_really_not_changed(self):
         touched = re.compile(r'sshd_config|/etc/ssh/|sudoers|\bufw (?:allow|deny|enable|disable)|\biptables -|\bnft (?:add|insert)|firewall-cmd --')
         for file in (*(ROOT / 'scripts').glob('*.sh'), *(ROOT / 'src').rglob('*.py')):

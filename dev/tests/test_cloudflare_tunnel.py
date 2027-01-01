@@ -66,13 +66,13 @@ class Cloudflare:
 
 
 class Tunnel(unittest.TestCase):
-    def run_step(self, cloud, typed, tokens=('PERSON-SECRET',), opens=(True, True), apps=APPS, now=(), https=True):
+    def run_step(self, cloud, typed, tokens=('PERSON-SECRET',), opens=(True, True), apps=APPS, now=(), https=True, in_use=False):
         """(screen, .env of the tunnel, started services, paused)"""
         screen, typed, tokens, opens, env, started = io.StringIO(), list(typed), list(tokens), list(opens), {}, []
         real = way.Account
         with patch.object(base, 'apps', lambda: apps), patch.object(catalogue, 'DOMAIN', DOMAIN), patch.object(way, 'Account', lambda d, t: real(d, t, cloud)), \
                 patch.object(base, 'env_update', lambda slug, values: env.setdefault(slug, {}).update(values)), patch.object(services, 'start', started.append), \
-                patch.object(way, 'opened', lambda: list(now)), patch.object(way, 'leads_to_https', lambda _h: https), \
+                patch.object(way.shared_domain, 'saved', lambda: in_use), patch.object(way, 'opened', lambda: list(now)), patch.object(way, 'leads_to_https', lambda _h: https), \
                 patch.object(way, 'wait_until_open', lambda _h: opens.pop(0)), patch('builtins.input', lambda _p='': typed.pop(0)), patch('getpass.getpass', lambda _p: tokens.pop(0)), \
                 patch.dict(os.environ, {'COLUMNS': '80', 'NO_COLOR': '1', 'LC_ALL': 'C.UTF-8'}), contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):
             try:
@@ -120,6 +120,25 @@ class Tunnel(unittest.TestCase):
         self.assertEqual(rules[-1], {'service': 'http_status:404'}, 'every other name ends here')
         self.assertEqual({(r['name'], r['type'], r['content'], r['proxied'], r['comment']) for r in cloud.records},
                          {(host, 'CNAME', 't1.cfargotunnel.com', True, 'melSanKel') for host in (VAULT, NTFY)})
+
+    def test_a_page_that_browsers_may_call_dangerous(self):
+        """Finding 112: with the website of the company in the same domain it is the decision of the person, without a recommendation."""
+        told = 'Your website uses the same domain and can get the warning too.'
+        text, *_ = self.run_step(Cloudflare(), ['1 2'])
+        self.assertNotIn(told, text)
+        self.assertIn('If that happens, tell Google that it is a mistake:\n\n    https://search.google.com/search-console\n', text.replace('that it\n  is', 'that it is').replace('is a\n  mistake', 'is a mistake'))
+        for answer, wanted in (('1', [VAULT, NTFY]), ('2', [NTFY])):
+            text, env, *_ = self.run_step(Cloudflare(), ['1 2', answer], opens=(True,) * len(wanted), in_use=True)
+            self.assertIn(told, ' '.join(text.split()))
+            self.assertIn('\n  [1] Open it from outside\n  [2] Keep it in your network only\n', text)
+            self.assertEqual(env['cloudflared']['OPEN_FROM_OUTSIDE'], ','.join(wanted))
+        text, env, *_ = self.run_step(Cloudflare(), ['1', '2', '2'], opens=(True,), in_use=True)
+        self.assertIn('Then nothing is open.', text)
+        self.assertEqual(env['cloudflared']['OPEN_FROM_OUTSIDE'], NTFY)
+        text, env, *_ = self.run_step(Cloudflare(), ['1', '1', '2'], tokens=(), opens=(), now=[NTFY], in_use=True)
+        self.assertIn('Nothing was changed.', text)
+        self.assertEqual(env, {})
+        self.assertNotIn(told, self.run_step(Cloudflare(), ['2', '1'], opens=(True,), now=[VAULT, NTFY], in_use=True)[0], 'it is open already')
 
     def test_only_what_may_be_open_is_offered(self):
         text, *_ = self.run_step(Cloudflare(), ['1'], opens=(True,), apps=APPS[:2])

@@ -24,6 +24,7 @@ SECURITY = ('The services you chose are open on the internet, through Cloudflare
 SERVICE = 'cloudflared'
 CHANGE = ('Choose which services are open', 'Open one more or close one. You need a new Cloudflare token for this.')  # the menu of `mlsk access`
 OFF = ('Turn off access through Cloudflare', 'No service is open on the internet any more. In your network everything works as before.')
+REPORT = 'https://search.google.com/search-console'  # where the owner of a domain tells Google that a warning is wrong
 SITE = 'https://dash.cloudflare.com/profile/api-tokens'
 WAIT, PAUSE = 90, 3
 NO_PERMISSION = 'This token cannot create a tunnel. Add the permission Account, Cloudflare Tunnel, Edit.'
@@ -235,6 +236,28 @@ def leads_to_https(host):
     return None
 
 
+def taken_for(chosen, now):
+    """[(service, sentence)] of what opens now and can be marked as dangerous by mistake."""
+    import cli.base as base
+    modules = {module.ID: module.TAKEN_FOR for module in plugins.load('services') if hasattr(module, 'TAKEN_FOR')}
+    names = {app['hostname']: modules[app['slug']] for app in base.apps() if app['slug'] in modules}
+    return [(item, names[item[1]]) for item in chosen if item[1] in names and item[1] not in now]
+
+
+def without_risk(chosen, now):
+    """With a website in the same domain the warning can reach it too, so the person decides for each such service. Nothing is recommended (112)."""
+    import cli.proxy as proxy
+    from terminal_format import blank_line, status
+    if not shared_domain.saved():
+        return chosen
+    for item, sentence in taken_for(chosen, now):
+        blank_line()
+        status('', sentence + ' Your website uses the same domain and can get the warning too.', 'warning')
+        if proxy.choose('Open it from outside', 'Keep it in your network only') == 2:
+            chosen = [other for other in chosen if other != item]
+    return chosen
+
+
 def warn_everybody(services):
     """Before a login page is on the internet: what a person should turn on, and where."""
     from terminal_format import blank_line, columns, heading, status
@@ -272,8 +295,16 @@ def step():
     from interaction import ask
     from terminal_format import Progress, blank_line, status, web_address, wrapped
     available, now = publishable(base.apps(), catalogue.DOMAIN), opened()
-    chosen = change_services(available, now) if now else choose_services(available, proxy.choose_some)
-    if chosen is None:
+    while True:
+        chosen = change_services(available, now) if now else choose_services(available, proxy.choose_some)
+        if chosen is None:
+            return False
+        chosen = without_risk(chosen, now)
+        if chosen or now:
+            break
+        print_text('  Then nothing is open. Choose another service, or stop here.')
+    if {item[1] for item in chosen} == {*now}:
+        print_text('  Nothing was changed.')
         return False
     hosts = [host for _, host, _ in chosen]
     warn_everybody([item for item in chosen if item[1] not in now])
@@ -330,6 +361,10 @@ def step():
     if os.environ.get('MLSK_ACCESS') and any(host not in now for host in hosts):  # until now the name led to the address at home, and devices keep that for a while
         blank_line()
         print_text('  A device that opened one of these addresses shortly before can need up to 5 minutes.')
+    for (name, _, _), sentence in taken_for(chosen, now) if not shared_domain.saved() else ():
+        blank_line()
+        wrapped(sentence + ' If that happens, tell Google that it is a mistake:', initial_indent='  ', subsequent_indent='  ')
+        web_address(REPORT)
     if not now:
         blank_line()
         print_text('  Cloudflare may advise you to turn on Bot Fight Mode.')
