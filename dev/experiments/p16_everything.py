@@ -250,7 +250,7 @@ def same_server():
     texts = told('mlsk people history "Bor Example"')
     assert texts.count('lost access everywhere') == 2 and 'has access again, an older backup was restored' in texts, 'what happened after the backup is still there'
     texts = told('mlsk history')
-    assert texts[0] == 'melSanKel was installed' and texts[1].startswith('Everything was restored from ') and texts[2:] == ['ntfy was stopped', 'ntfy was started'], texts
+    assert texts[:3] == ['melSanKel was installed', *['Pi-hole got a new password'] * 2] and texts[3].startswith('Everything was restored from ') and texts[4:] == ['ntfy was stopped', 'ntfy was started'], texts
     say(server.run('mlsk history; mlsk people history'))
 
 
