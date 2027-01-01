@@ -19,4 +19,3 @@ Pravi vsebniki na GitHubu, AMD64 in ARM64. Vsa gesla so naključna in veljajo sa
 - `p16_everything.sh`: prava namestitev z vsem vklopljenim v navideznem Debianu 13, nato osebe, kopija, obnova, odstranitev in nov strežnik iz kopije (okoli 35 minut, samo AMD64)
 - `p17_passwords.sh`: novo geslo za šest storitev, ki jih lahko upravlja oseba z vlogo `it` (`mlsk password change`), s pravimi zabojniki
 - `p18_ssh.sh`: varna prijava SSH (`mlsk ssh`) s pravim strežnikom SSH, na AMD64 tudi v navideznem Debian 13: preizkus brez odgovora, zaklep, drug skrbnik, odvzem, odstranitev
-- `p19_unknown_computer.sh`: računalnik s programom prejšnjega strežnika pride na novega z istim naslovom; kaj UrBackup o tem zapiše in kako pogosto poskuša (131), samo na AMD64
