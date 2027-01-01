@@ -160,7 +160,8 @@ def shared_folders(root) -> list[tuple[str, str, str, str]]:
     """[(group in Nextcloud, its name there, folder, for whom)]"""
     import people
     taken = {folder.casefold() for _, _, folder, _ in SHARED}
-    return [*SHARED, *((_own_group(name), name, name, 'only for this group') for name in people.load(root)['groups'] if name.casefold() not in taken)]
+    groups = people.load(root)['groups']
+    return [*SHARED, *((_own_group(people.group_key(groups, name)), name, name, 'only for this group') for name in groups if name.casefold() not in taken)]
 
 
 RIGHTS_OF = {'none': None, 'view': (), 'edit': ('write', 'delete'), 'manage': RIGHTS}
@@ -169,6 +170,11 @@ RIGHTS_OF = {'none': None, 'view': (), 'edit': ('write', 'delete'), 'manage': RI
 def _bits(level) -> int:
     """The same rights as the number that Nextcloud shows."""
     return 1 + sum({'write': 6, 'share': 16, 'delete': 8}[right] for right in RIGHTS_OF[level])
+
+
+def group_stays(data, name) -> str:
+    import accounts
+    return f'The folder {name} stays in Nextcloud.' if accounts.level(data, name, 'files') != 'none' else ''
 
 
 def people_changed(root) -> None:
@@ -182,6 +188,16 @@ def people_changed(root) -> None:
     for group, label, _, _ in shared_folders(root):
         if group not in groups:
             occ('group:add', '--display-name', label, group, allow='exists')
+    data = people.load(root)
+    for name, rights in data['groups'].items():
+        before = [one for one in rights.get(people.WAS, []) if one not in data['groups']]
+        if not before:
+            continue
+        _show_as(_own_group(people.group_key(data['groups'], name)), name)
+        old = next((one for one in reversed(before) if one in folders), None)
+        if old and name not in folders:
+            occ('groupfolders:rename', str(folders[old]['id']), name)
+            folders[name] = folders.pop(old)
     for group, _, folder, _ in shared_folders(root):
         if folder not in folders:
             number = re.search(r'\d+', occ('groupfolders:create', folder))[0]
@@ -189,9 +205,8 @@ def people_changed(root) -> None:
             if (group, folder) in {(item[0], item[2]) for item in SHARED}:
                 for who, rights in (COMPANY_RIGHTS if group == EVERYBODY else {group: RIGHTS}).items():
                     occ('groupfolders:group', number, who, *rights)
-    data = people.load(root)
     for name in data['groups']:
-        entry, group, level = folders.get(name), _own_group(name), accounts.level(data, name, 'files')
+        entry, group, level = folders.get(name), _own_group(people.group_key(data['groups'], name)), accounts.level(data, name, 'files')
         if not entry or (group, name) in {(item[0], item[2]) for item in SHARED}:
             continue
         if OWNERS not in (entry.get('groups') or {}):  # they look into every folder; to change something there, they join the group (B40)
@@ -218,12 +233,29 @@ echo 'deleted=' . $count;
 """
 
 
-def _delete_links(user) -> int:
-    done = subprocess.run(['docker', 'exec', '-e', 'LEAVER=' + user, '-u', str(WEB), 'mlsk-' + ID, 'php', '-r', LINKS_OF], capture_output=True, text=True)
-    found = re.search(r'deleted=(\d+)', done.stdout)
+SHOW_AS = r"""require '/var/www/html/lib/base.php';
+$group = \OCP\Server::get(\OCP\IGroupManager::class)->get(getenv('GROUP_ID'));
+echo !$group || $group->getDisplayName() === getenv('GROUP_NAME') || $group->setDisplayName(getenv('GROUP_NAME')) ? 'named=1' : 'named=0';
+"""
+
+
+def _php(text, problem, **values) -> int:
+    """What the command line of Nextcloud has no command for. The answer is `word=number`."""
+    given = [part for name, value in values.items() for part in ('-e', f'{name}={value}')]
+    done = subprocess.run(['docker', 'exec', *given, '-u', str(WEB), 'mlsk-' + ID, 'php', '-r', text], capture_output=True, text=True)
+    found = re.search(r'\w+=(\d+)\s*$', done.stdout)
     if done.returncode or not found:
-        raise RuntimeError('The links for people outside could not be deleted')
+        raise RuntimeError(problem)
     return int(found[1])
+
+
+def _delete_links(user) -> int:
+    return _php(LINKS_OF, 'The links for people outside could not be deleted', LEAVER=user)
+
+
+def _show_as(group, name) -> None:
+    if not _php(SHOW_AS, 'The group could not get its new name', GROUP_ID=group, GROUP_NAME=name):
+        raise RuntimeError('The group could not get its new name')
 
 
 class Accounts:
@@ -251,7 +283,8 @@ class Accounts:
         import people
         occ('user:setting', user, 'settings', 'email', spec['email'])
         occ('user:profile', user, 'displayname', spec['name'], allow='already')
-        ours = {EVERYBODY, OWNERS, 'admin', *map(_own_group, [*people.load(base.ROOT)['groups'], *before])}
+        groups = people.load(base.ROOT)['groups']
+        ours = {EVERYBODY, OWNERS, 'admin', *map(_own_group, [*(people.group_key(groups, name) for name in groups), *before])}
         # Nobody on the list is an administrator: one could set the password of somebody else and act in that name (B38).
         wanted = {EVERYBODY, *([OWNERS] if 'owner' in spec['roles'] else []), *(_own_group(name) for name in spec['groups'])}
         now = set(_json('user:info', user).get('groups') or [])

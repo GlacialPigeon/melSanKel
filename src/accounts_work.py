@@ -2,7 +2,8 @@
 event, and the terminal (cli/accounts.py) or another program shows it.
 
 Events: `ready` {person}, `failed` {person, service, reason}, `closed` {person, failed: [(service, reason)], passwords: [name],
-notes: [text]}, `owners` {people}.
+notes: [text]}, `owners` {people}, `lost` {person, owner, it: a role that is gone, groups: [name] that were left,
+hidden: [name] that are not shared with the person any more, passwords: [name]}.
 """
 from __future__ import annotations
 
@@ -45,7 +46,8 @@ class Work:
     def __init__(self, root, vault, modules, data, state, addresses, admin_page, doing=contextlib.nullcontext):
         self.root, self.vault, self.modules, self.data, self.state = root, vault, modules, data, state
         self.addresses, self.admin_page, self.doing = addresses, admin_page, doing
-        self.invited = []
+        self.invited, self.lost = [], {}
+        vault.names = {key: rights.get('name', key) for key, rights in data['groups'].items()}
 
     def save(self) -> None:
         accounts.save(self.root, self.state)
@@ -69,6 +71,8 @@ class Work:
                 yield {'event': 'failed', 'person': person, 'service': service, 'reason': why}
             if not failed:
                 yield {'event': 'ready', 'person': person}
+            if key in self.lost:
+                yield {'event': 'lost', 'person': person, **self.lost[key]}
         owners = [person for person in plan.new_owners if person['id'] in done]
         if owners:
             yield {'event': 'owners', 'people': owners}
@@ -111,14 +115,31 @@ class Work:
             try:
                 spec = accounts.vault_spec(self.data, person)
                 with self.doing(f'{person["name"]}: Vaultwarden'):
+                    lost = self._lost(person, spec)
                     result, member = self.vault.give(person, spec, accounts.membership(self.state.get(person['id'], {})))
                 accounts.record(self.state, person, VAULT, user=person['email'], member=member, spec=spec)
                 self.save()
                 if result == 'invited':
                     self.invited.append(person)
+                if lost:
+                    self.lost[person['id']] = lost
             except PROBLEMS as error:
                 failed.append((VAULT, reason(error)))
         return failed
+
+    def _lost(self, person, spec) -> dict:
+        """The shared passwords that the person could see until now and may remember (B48)."""
+        entry = self.state.get(person['id'], {})
+        old = entry.get('services', {}).get(VAULT, {}).get('spec') or {}
+        gone = [group for group in old.get('groups', {}) if group not in spec['groups']]
+        owner, it = (bool(old.get(role)) and not spec[role] for role in ('owner', 'it'))
+        member = self.vault.member(*accounts.membership(entry), person['email']) if gone or owner or it else None
+        if not member or member['status'] != vault_people.CONFIRMED:
+            return {}
+        names = self.vault.lost(person, member, spec)
+        left = [self.vault.names.get(group, group) for group in gone if group not in person['groups']]
+        hidden = [self.vault.names.get(group, group) for group in gone if group in person['groups']]
+        return {'owner': owner, 'it': it, 'groups': left, 'hidden': hidden, 'passwords': names} if names else {}
 
     def close(self, leaving):
         """No access from here on, also not to the own vault. The files, the documents and the vault stay.

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import history
+import people
 
 
 def _pairs(before, after):
@@ -17,12 +18,20 @@ def _pairs(before, after):
 
 
 def record(root, before, after) -> None:
-    for name in [name for name in before['groups'] if name not in after['groups']]:
+    old_names = {people.group_key(before['groups'], name): name for name in before['groups']}
+    renamed = {old_names[key]: name for name in after['groups'] for key in [people.group_key(after['groups'], name)] if old_names.get(key, name) != name}
+
+    def levels(groups, name):
+        return {area: level for area, level in groups[name].items() if area in people.AREAS}
+    for name in [name for name in before['groups'] if name not in after['groups'] and name not in renamed]:
         history.add('group.removed', root=root, name=name)
-    for name, rights in after['groups'].items():
-        if name not in before['groups']:
+    for old, name in renamed.items():
+        history.add('group.renamed', root=root, name=name, before=old)
+    for name in after['groups']:
+        old, rights = next((one for one, now in renamed.items() if now == name), name), levels(after['groups'], name)
+        if old not in before['groups']:
             history.add('group.added', root=root, name=name, rights=rights)
-        elif before['groups'][name] != rights:
+        elif levels(before['groups'], old) != rights:
             history.add('group.rights', root=root, name=name, rights=rights)
     for old, person in _pairs(before, after):
         who = {'root': root, 'id': (person or old)['id'], 'name': (person or old)['name']}
@@ -36,5 +45,5 @@ def record(root, before, after) -> None:
             if old['email'] != person['email']:
                 history.add('person.email', **who)
             for what in ('roles', 'groups'):
-                if old[what] != person[what]:
+                if sorted(renamed.get(one, one) for one in old[what]) != sorted(person[what]):
                     history.add('person.' + what, **who, **{what: person[what]})

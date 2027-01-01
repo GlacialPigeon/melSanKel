@@ -109,6 +109,12 @@ class Vault:
     def known_passwords(self, person, member):
         return ['Bank', 'Supplier portal']
 
+    def lost(self, person, member, spec):
+        return ['Bank']
+
+    def rename_group(self, key, name):
+        self.log.append(('rename', key, name))
+
     def remove(self, member):
         self.people = {key: item for key, item in self.people.items() if item['id'] != member['id']}
 
@@ -310,6 +316,79 @@ class Owners(Case):
         self.assertEqual(data['missing'][1], {'id': 'p-2', 'name': 'Bor Žagar', 'services': ['vaultwarden', 'nextcloud']})
 
 
+class Groups(Case):
+    def setUp(self):
+        super().setUp()
+        self.run_it('apply', '1')
+        for member in self.vault.people.values():
+            member['status'] = 2
+
+    def menu(self, *typed):
+        screen, typed = io.StringIO(), iter(typed)
+        with patch('builtins.input', lambda _='': next(typed)), contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):
+            people_command.show()
+        self.assertEqual([*typed], [])
+        return screen.getvalue()
+
+    def test_what_somebody_remembers_after_a_change(self):
+        tail = '    Change them on the websites where they are used, then in Vaultwarden:\n\n      Bank\n'
+        groups = {'accounting': {'passwords': 'view'}, 'sales': {}}
+        self.save(ANA, {**BOR, 'groups': ['accounting', 'sales']}, groups=groups)
+        self.assertNotIn('remember', self.run_it('apply', '1'))
+        self.save(ANA, {**BOR, 'groups': ['sales']}, groups=groups)
+        text = self.run_it('apply', '1')
+        self.assertIn('  ✓ The accounts of Bor Žagar are ready\n\n  ! Bor Žagar is not in accounting any more, but may still remember its shared\n    passwords.\n' + tail, text)
+        self.save(ANA, {**BOR, 'groups': ['sales']}, groups={**groups, 'sales': {'passwords': 'none'}})
+        self.assertIn('  ! Bor Žagar does not see the shared passwords of sales any more, but may still\n    remember them.\n' + tail, self.run_it('apply', '1'))
+        self.save(ANA, {**BOR, 'roles': ['owner', 'it']}, groups=groups)
+        self.run_it('apply', '1')
+        self.save(ANA, {**BOR, 'roles': ['user']}, groups=groups)
+        self.assertIn('Bor Žagar is not an owner or part of IT any more, but may still remember these shared passwords.', ' '.join(self.run_it('apply', '1').split()))
+        with patch.object(self.vault, 'lost', lambda *_: []):
+            self.save(ANA, BOR, groups=groups)
+            self.assertNotIn('remember', self.run_it('apply', '1'), 'there was nothing to see')
+
+    def test_another_name_changes_no_account(self):
+        before, log = accounts.load(self.root), len(self.cloud.log)
+        text = self.menu('4', '3', '1', 'Finance and Tax', '5')
+        self.assertIn('  ✓ accounting is now Finance and Tax\n  Its folder, documents and passwords stay.\n', text)
+        self.assertIn(('rename', 'accounting', 'Finance and Tax'), self.vault.log)
+        data = people.load(self.root)
+        self.assertEqual((list(data['groups']), data['people'][0]['groups'], data['groups']['Finance and Tax']['was']), (['Finance and Tax'], ['Finance and Tax'], ['accounting']))
+        self.assertIn('✓ Everybody on the list has their accounts', self.run_it('apply'))
+        self.assertEqual((accounts.load(self.root), len(self.cloud.log)), (before, log + 1), 'only the groups are looked at')
+        self.save(ANA | {'groups': ['Finance and Tax']}, {**BOR, 'groups': ['Finance and Tax']}, groups=data['groups'])
+        self.run_it('apply', '1')
+        self.assertEqual(self.cloud.log[-1], ('change', 'bor.zagar', ['user', 'it'], ['accounting'], []))
+        self.assertEqual(self.vault.names, {'accounting': 'Finance and Tax'})
+        self.assertEqual([item['text'] for item in history.load(self.root, history.PEOPLE) if item['event'].startswith('group.')][-1], 'new name of the group, before it was accounting')
+        self.assertNotIn('new groups', str([item['text'] for item in history.load(self.root, history.PEOPLE) if item['subject']['id'] == 'p-1']))
+
+    def test_a_name_that_somebody_else_had(self):
+        data = people.rename_group(people.load(self.root), 'accounting', 'Finance')
+        again = people.rename_group(people.rename_group(data, 'Finance', 'Money'), 'Money', 'accounting')
+        self.assertEqual(people.group_key(again['groups'], 'accounting'), 'accounting')
+        self.assertEqual(people.parse(people.dump(again)), again)
+        with self.assertRaisesRegex(people.Problems, 'The group Finance had the name accounting before. Choose another name for the other group'):
+            people.checked({**data, 'groups': {**data['groups'], 'accounting': {}}})
+
+    def test_a_vault_that_does_not_open_changes_nothing(self):
+        with patch.object(self.vault, 'rename_group', side_effect=vault_people.VaultError('no answer')), self.assertRaises(vault_people.VaultError):
+            self.menu('4', '3', '1', 'Finance')
+        self.assertEqual(list(people.load(self.root)['groups']), ['accounting'])
+
+    def test_a_group_that_goes_says_what_happens_to_its_folder(self):
+        self.assertIn('  The folder accounting stays in Nextcloud. After mlsk people apply, only owners\n  can open it.\n', self.menu('4', '4', '1', '5'))
+
+    def test_own_applications_are_named_when_somebody_leaves(self):
+        file = self.root / '_lab/apps.json'
+        file.write_text(json.dumps([*json.loads(file.read_text()), {'slug': 'gitea', 'name': 'Gitea', 'url': 'https://gitea.example.com', 'deployment': 'deployed'},
+                                    {'slug': 'later', 'name': 'Later', 'url': 'https://later.example.com', 'deployment': 'saved'}]))
+        text = self.run_it('remove', '1', name='Bor Žagar')
+        self.assertIn('  ! These applications have their own accounts. If Bor Žagar has one there,\n    remove it:\n\n    Gitea  https://gitea.example.com\n', text)
+        self.assertNotIn('Later', text)
+
+
 class Leaving(Case):
     def setUp(self):
         super().setUp()
@@ -346,7 +425,7 @@ class Leaving(Case):
         self.assertIn('Bor Žagar loses access to Nextcloud, Paperless and Vaultwarden, also to the personal vault.', ' '.join(text.split()))
         self.assertIn('  Nothing is deleted yet. To delete everything later: mlsk people delete\n\n  [1] Remove access\n  [2] Cancel\n', text)
         self.assertEqual(self.page.log, ['on', 'lock u-p-2', 'off'])
-        self.assertIn('  ✓ Bor Žagar has no access any more\n  Bor\'s link for people outside is deleted.\n\n  Bor knew these shared passwords, change them:\n\n    Bank\n    Supplier portal\n', text)
+        self.assertIn('  ✓ Bor Žagar has no access any more\n  Bor\'s link for people outside is deleted.\n\n  ! Bor Žagar may still remember these shared passwords.\n    Change them on the websites where they are used, then in Vaultwarden:\n\n      Bank\n      Supplier portal\n', text)
         self.assertEqual([person['name'] for person in people.load(self.root)['people']], ['Ana Example'])
         self.assertNotIn('bor@example.com', self.vault.people)
         self.assertIn('✓ Everybody on the list has their accounts', self.run_it('apply'))

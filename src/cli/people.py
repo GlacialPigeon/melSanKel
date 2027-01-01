@@ -5,6 +5,7 @@ from terminal_format import blank_line, columns, display_width, heading as _head
 from terminal_format import output as print
 import interaction
 import people
+import plugins
 import cli.registry as registry
 import cli.base as base
 
@@ -26,7 +27,6 @@ def _refresh_mail():
 
 def _refresh_services():
     """A new group gets its folders in the services that have them. The list itself is saved already."""
-    import plugins
     try:installed={app['slug'] for app in base.apps()}
     except OSError:installed=set()
     for module in plugins.load('services'):
@@ -161,21 +161,46 @@ def _add_group(data):
     data['groups'][name]=_rights(name)
     if _save(data,f'The group {name} is on the list') and data['groups'][name].get('files','none')!='none':print('  Owners can look into the folder of every group.')
 
+def _rename_group(data):
+    import cli.accounts as accounts
+    names=list(data['groups'])
+    print('  Which group gets a new name?')
+    selected=_menu(*names,'Go back')
+    if selected==len(names):return
+    blank_line()
+    old=names[selected];taken={name.casefold() for name in names if name!=old}
+    new=' '.join(interaction.ask('New name of the group',check=lambda v:people.group_problem(' '.join(v.split())) or (v+' is on the list already' if v.casefold() in taken else None)).split())
+    blank_line()
+    if new==old:
+        print('  Nothing was changed.');return
+    try:changed=people.rename_group(data,old,new)
+    except people.Problems as problems:
+        for found in problems.found:_status('',found,'error')
+        return
+    accounts.rename_group(people.group_key(data['groups'],old),new)
+    if _save(changed,f'{old} is now {new}'):print('  Its folder, documents and passwords stay.')
+
 def _remove_group(data):
     names=list(data['groups'])
     print('  Which group do you want to remove?')
     selected=_menu(*names,'Go back')
     if selected==len(names):return
     blank_line()
-    del data['groups'][names[selected]]
+    import accounts
+    name=names[selected];used=any(name in person['groups'] for person in data['people']) and bool(accounts.load(base.ROOT))
+    try:installed={app['slug'] for app in base.apps()}
+    except OSError:installed=set()
+    stays=[text for module in plugins.load('services') if module.ID in installed and hasattr(module,'group_stays') for text in [module.group_stays(data,name)] if text]
+    del data['groups'][name]
     for person in data['people']:person['groups']=[name for name in person['groups'] if name!=names[selected]]
-    _save(data,f'The group {names[selected]} is removed. The people stay on the list')
+    if _save(data,f'The group {name} is removed. The people stay on the list'):
+        for text in stays:print(f'  {text} '+('After mlsk people apply, only owners can open it.' if used else 'Only owners can open it.'))
 
 def _group_menu(data):
     if data['groups']:
         columns([(name,f'{n} person' if n==1 else f'{n} people') for name in data['groups'] for n in [sum(name in person['groups'] for person in data['people'])]])
-        actions=(_add_group,_change_group,_remove_group,None)
-        selected=_menu('Add a group','Change the rights of a group','Remove a group','Go back')
+        actions=(_add_group,_change_group,_rename_group,_remove_group,None)
+        selected=_menu('Add a group','Change the rights of a group','Rename a group','Remove a group','Go back')
     else:
         actions=(_add_group,);selected=0
     if actions[selected]:

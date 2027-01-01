@@ -116,7 +116,7 @@ class Menu(Case):
 
     def test_a_group_goes_and_its_people_stay(self):
         people.save(self.root, BOTH)
-        text = self.menu('4', '3', '1', '5')
+        text = self.menu('4', '4', '1', '5')
         self.assertIn('  accounting  1 person\n', text)
         self.assertEqual([(person['name'], person['groups']) for person in people.load(self.root)['people']], [('Ana Example', []), ('Bor Example', [])])
 

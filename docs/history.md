@@ -59,7 +59,7 @@ What somebody changes directly in Nextcloud, Paperless or another service is not
 ## Events
 
 People, in `mlsk people history`: `person.added`, `person.removed`, `person.name`, `person.email`, `person.roles`, `person.groups`,
-`group.added`, `group.rights`, `group.removed`, `account.made`, `account.changed`, `account.failed`, `account.invited`, `account.confirmed`,
+`group.added`, `group.rights`, `group.renamed`, `group.removed`, `account.made`, `account.changed`, `account.failed`, `account.invited`, `account.confirmed`,
 `account.closed`, `account.not_closed`, `account.back`, `files.given`, `files.deleted`.
 
 Changes, in `mlsk history`: `server.installed`, `server.updated`, `server.restored`, `service.installed`, `service.removed`,

@@ -15,6 +15,7 @@ import unicodedata
 from pathlib import Path
 
 import file_owner
+import people
 import plugins
 
 FILE = '_lab/accounts.json'
@@ -57,6 +58,13 @@ def with_accounts(installed) -> list:
 
 def level(data: dict, group: str, area: str) -> str:
     return data['groups'].get(group, {}).get(area, DEFAULT_LEVEL[area])
+
+
+def keyed(data: dict) -> dict:
+    """The list with the groups under the name they have inside the services, so another name changes no account. `name` is the one of today."""
+    groups = data['groups']
+    return {**data, 'groups': {people.group_key(groups, name): {**rights, 'name': name} for name, rights in groups.items()},
+            'people': [{**person, 'groups': sorted(people.group_key(groups, name) for name in person['groups']), 'group_names': person['groups']} for person in data['people']]}
 
 
 def known_again(data, state) -> bool:
@@ -146,7 +154,7 @@ def waiting(data, state, installed) -> bool:
     """Whether `mlsk people apply` has something to do, as far as it is known without asking the services."""
     modules = with_accounts(installed)
     known = {module.ID: {entry['services'][module.ID]['user']: {'active': True} for entry in state.values() if module.ID in entry['services']} for module in modules}
-    return bool(Plan(data, state, modules, known))
+    return bool(Plan(keyed(data), state, modules, known))
 
 
 def record(state, person, service, **values) -> None:
@@ -155,7 +163,7 @@ def record(state, person, service, **values) -> None:
     entry.update({'name': person['name'], 'email': person['email']})
     for state_of in ('closed', 'deleted', 'gone'):
         entry.pop(state_of, None)
-    entry['services'][service] = {**values, 'groups': sorted({*before.get('groups', []), *person['groups']}), 'made': before.get('made') or now(), 'since': now()}
+    entry['services'][service] = {**values, 'groups': sorted({*before.get('groups', []), *person['groups'], *person.get('group_names', [])}), 'made': before.get('made') or now(), 'since': now()}
 
 
 def forget(state, identifier, service) -> None:

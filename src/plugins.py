@@ -169,6 +169,7 @@ INTERFACES: dict[str, dict] = {
             "not_ready": callable,     # (own .env) -> (sentence, command) when it cannot start yet, or None
             "after_start": callable,   # () -> None; after every start with `mlsk start` and at the installation; skips what is done
             "people_changed": callable,  # (root) -> None; the list of people was saved (`mlsk people`)
+            "group_stays": callable,   # (data, name) -> what of a removed group is still there, or "" (mlsk people)
             "installed_note": callable,  # (root) -> [(name, text)] below INSTALLED_TITLE after `mlsk extra add`
             "INSTALLED_TITLE": str,
             "EXTRA_ORDER": int,        # position in the question of the extras, default is ORDER

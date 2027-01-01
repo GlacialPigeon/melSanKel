@@ -102,7 +102,12 @@ def _inside(action, **values):
     import people
     import accounts
     data = people.load(base.ROOT)
-    request = {'action': action, 'admin': c.read_env(base.ROOT / ID / '.env')['PAPERLESS_ADMIN_USER'],
+    names = {people.group_key(data['groups'], name): name for name in data['groups']}  # Paperless knows a group only by its name of today
+    for holder, key in ((values.get('spec') or {}, 'groups'), (values, 'before')):
+        if key in holder:
+            renamed = [names.get(one, one) for one in holder[key]]
+            values = {**values, 'spec': {**holder, key: renamed}} if key == 'groups' else {**values, key: renamed}
+    request = {'action': action, 'was': {name: rights[people.WAS] for name, rights in data['groups'].items() if rights.get(people.WAS)}, 'admin': c.read_env(base.ROOT / ID / '.env')['PAPERLESS_ADMIN_USER'],
                'groups': {name: accounts.level(data, name, 'documents') for name in data['groups']}, **values}
     code = (Path(__file__).resolve().parents[1] / 'paperless_django.py').read_text(encoding='utf-8')
     done = subprocess.run(['docker', 'exec', '-i', '-u', f'{c.USER_UID}:{c.USER_GID}', '-w', '/usr/src/paperless/src', 'mlsk-' + ID, 'python3', '-c',

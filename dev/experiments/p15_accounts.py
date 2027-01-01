@@ -344,13 +344,40 @@ with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.St
 print('INFO  refresh:', said.getvalue().strip() or 'quiet')
 assert files('bor.example', f'{GROUP}/new.txt', 'PUT', b'x')[0] == 403 and files('bor.example', f'{GROUP}/račun.txt')[0] == 200
 assert papers('bor.example') == ['own']
-mlsk('apply', '1')
+text = ' '.join(mlsk('apply', '1').split())
+assert f'! Bor Example does not see the shared passwords of {GROUP} any more, but may still remember them.' in text and 'then in Vaultwarden: Bank' in text, text
 bor.bw('sync')
 assert {item['name'] for item in json.loads(bor.bw('list', 'items'))} == {'Nextcloud', 'Paperless'}
 listed['groups'][GROUP].update(files='edit', documents='edit', passwords='view')
 people.save(STACKS, listed)
 mlsk('apply', '1')
 assert files('bor.example', f'{GROUP}/new.txt', 'PUT', b'x')[0] == 201 and papers('bor.example') == ['own', 'scan2']
+
+
+def rename(old, new):
+    data = people.load(STACKS)
+    with patch.object(vault_sync, 'ask', asked), contextlib.redirect_stdout(io.StringIO()):
+        command.rename_group(people.group_key(data['groups'], old), new)
+        people.save(STACKS, people.rename_group(data, old, new))
+        list_command._refresh_services()
+
+
+def called(person):
+    person.bw('sync')
+    return {item['name'] for item in json.loads(person.bw('list', 'collections'))}
+
+
+NEW = 'Finance and Tax'
+for old, new in ((GROUP, NEW), (NEW, GROUP)):
+    rename(old, new)
+    assert files('bor.example', f'{new}/new.txt')[0] == 200 and files('bor.example', f'{new}/new.txt', 'PUT', b'y')[0] == 204 and files('bor.example', old, 'PROPFIND')[0] == 404
+    assert files('ana.example', f'{new}/new.txt')[0] == 200 and papers('bor.example') == ['own', 'scan2']
+    tags = {item['name'] for item in paperless('bor.example', '/api/tags/')['results']}
+    assert new in tags and old not in tags, tags
+    assert new in called(bor) and old not in called(bor), called(bor)
+    assert 'Everybody on the list has their accounts' in mlsk('apply')
+print('OK    a group with a new name keeps its folder, documents and passwords, and back again', flush=True)
+listed = people.load(STACKS)
 people.save(STACKS, {**listed, 'groups': {}, 'people': [{**person, 'groups': []} for person in listed['people']]})
 mlsk('apply', '1')
 assert files('bor.example', f'{GROUP}/račun.txt')[0] == 404 and papers('bor.example') == ['own']
@@ -366,7 +393,7 @@ with opened() as environment:
 print('OK    changed rights count everywhere', flush=True)
 
 text = mlsk('remove', '1', name='Bor Example')
-assert 'change them:\n\n    Bank\n' in text
+assert 'may still remember these shared passwords.' in text and 'then in Vaultwarden:\n\n      Bank\n' in text
 closed = {'nextcloud': files('bor.example', 'own.txt'), 'nextcloud write': files('bor.example', 'late.txt', 'PUT', b'x'), 'paperless': request('paperless', '/api/documents/', 'bor.example', passwords['bor.example', 'paperless'])}
 print('INFO  after the removal:', {name: (status, answer[:120]) for name, (status, answer) in closed.items()}, flush=True)
 assert all(status in (401, 403, 503) for status, _ in closed.values())

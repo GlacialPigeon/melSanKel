@@ -25,6 +25,10 @@ def found_again(changed):
         bulk_update_documents.delay(document_ids=sorted(changed))
 
 
+def _name(group):
+    return group + ' (group)' if group.casefold() in (EVERYBODY, IT) else group
+
+
 def rules(groups):
     """The groups, who sees the scans, and the documents that are there already."""
     everybody, _ = Group.objects.get_or_create(name=EVERYBODY)
@@ -46,8 +50,15 @@ def rules(groups):
     workflow('scans', 900, [kinds.CONSUMPTION], {'sources': [str(WorkflowTrigger.DocumentSourceChoices.CONSUME_FOLDER.value)]}, {'assign_owner': admin})
     changed = set(Document.objects.filter(owner__isnull=True).values_list('pk', flat=True))
     Document.global_objects.filter(owner__isnull=True).update(owner=admin)
+    for name, before in REQUEST.get('was', {}).items():
+        for old in reversed([one for one in before if one.casefold() not in {other.casefold() for other in groups}]):
+            for model, this, last in ((Group, _name(name), _name(old)), (Tag, name, old), (Workflow, OWN + name, OWN + old)):
+                there = model.objects.filter(name=last).first()
+                if there and not model.objects.filter(name=this).exists():
+                    there.name = this
+                    there.save()
     for name, level in groups.items():
-        group, _ = Group.objects.get_or_create(name=name + ' (group)' if name.casefold() in (EVERYBODY, IT) else name)
+        group, _ = Group.objects.get_or_create(name=_name(name))
         tag = Tag.objects.filter(name__iexact=name).first() or Tag.objects.create(name=name)
         # The tag of the group shares a document with it, from the scanner or put on later by a person (B46).
         triggers, action = workflow(name, 901, [kinds.DOCUMENT_ADDED, kinds.DOCUMENT_UPDATED], {}, {})
@@ -67,7 +78,7 @@ def rules(groups):
 
 
 def group_of(name):
-    return Group.objects.get(name=name + ' (group)' if name.casefold() in (EVERYBODY, IT) else name)
+    return Group.objects.get(name=_name(name))
 
 
 def change(user, spec):

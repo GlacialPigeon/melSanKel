@@ -16,6 +16,7 @@ import history_people
 FILE = '_lab/people.yaml'
 ROLES = ('user', 'it', 'owner')
 AREAS, LEVELS = ('files', 'documents', 'passwords'), ('none', 'view', 'edit', 'manage')  # what a group may do in the services
+WAS = 'was'  # the names that a group had before, the first one first; only melSanKel writes it
 EMAIL = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}")
 GROUP = re.compile(r'\w[\w -]{0,38}\w|\w')
 HEADER = """\
@@ -32,7 +33,7 @@ HEADER = """\
 #       roles: [user]          user, it or owner, also more of them; without this line: user
 #       groups: [accounting]   only groups from the list above; this line can be left out
 #
-# melSanKel adds the id. Do not copy it to another person.
+# melSanKel adds the id. Do not copy it to another person. `was` at a group are its names before: to rename a group, use mlsk people.
 """
 
 
@@ -74,6 +75,21 @@ def group_problem(value: str) -> str | None:
     return None if GROUP.fullmatch(value) else 'use letters, numbers, spaces and hyphens, at most 40.'
 
 
+def group_key(groups: dict, name: str) -> str:
+    """What a group is called inside the services: its first name. It stays the same when the group gets another one."""
+    return ((groups.get(name) or {}).get(WAS) or [name])[0]
+
+
+def rename_group(data: dict, old: str, new: str) -> dict:
+    """The list with the new name. Raises Problems when it cannot be used."""
+    groups = {}
+    for name, rights in data['groups'].items():
+        if name == old:
+            rights, name = {**rights, WAS: list(dict.fromkeys([*rights.get(WAS, []), old]))}, new
+        groups[name] = rights
+    return checked({**data, 'groups': groups, 'people': [{**person, 'groups': [new if name == old else name for name in person['groups']]} for person in data['people']]})
+
+
 def checked(data) -> dict:
     """The list in its full form. Raises Problems with everything that is wrong, so a person can put it right in one go."""
     if data is None:
@@ -94,10 +110,17 @@ def checked(data) -> dict:
             found.append(f'Group {name}: {group_problem(name)[:-1]}')
         elif name.casefold() in {other.casefold() for other in groups}:
             found.append(f'The group {name} is on the list twice')
-        elif not isinstance(rights, dict) or any(area not in AREAS or level not in LEVELS for area, level in rights.items()):
+        elif not isinstance(rights, dict) or any(area not in AREAS or level not in LEVELS for area, level in rights.items() if area != WAS):
             found.append(f'Group {name}: only {", ".join(AREAS)} with {", ".join(LEVELS)} are known')
         else:
-            groups[name] = dict(rights)
+            groups[name] = {**rights, **({WAS: _names(rights[WAS]) or []} if WAS in rights else {})}
+    first = {}
+    for name in groups:
+        key = group_key(groups, name).casefold()
+        if key in first:
+            renamed = name if groups[name].get(WAS) else first[key]
+            found.append(f'The group {renamed} had the name {group_key(groups, renamed)} before. Choose another name for the other group')
+        first[key] = name
     people, seen, identifiers = [], set(), set()
     entries = data.get('people') or []
     if not isinstance(entries, list):

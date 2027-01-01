@@ -4,6 +4,7 @@ from terminal_format import blank_line, columns, display_width, status as _statu
 from terminal_format import output as print
 import accounts
 import accounts_work
+import app_registry
 import history
 import interaction
 import mail_relay
@@ -73,6 +74,7 @@ def apply():
     modules=_modules()
     with base.no_line('Looking at the accounts'):
         existing={module.ID:module.Accounts().existing() for module in modules}
+    data=accounts.keyed(data)  # from here on with the names that the groups have inside the services
     plan=accounts.Plan(data,state,modules,existing)
     if not plan:
         _prepare(modules)  # what was interrupted the last time
@@ -115,10 +117,31 @@ def _show_closed(event):
         _status('',f'{person["name"]} still has access there. Try it again with: mlsk people apply','warning');return True
     _status('',f'{person["name"]} has no access any more','success')
     for text in event['notes']:print('  '+text)
-    if known:
-        blank_line();print(f'  {_first(person["name"])} knew these shared passwords, change them:');blank_line()
-        for name in known:print('    '+name)
+    if known:_passwords(f'{person["name"]} may still remember these shared passwords.',known)
     return False
+
+def _passwords(text,names):
+    blank_line();_status('',text,'warning')
+    print('    Change them on the websites where they are used, then in Vaultwarden:');blank_line()
+    for name in names:print('      '+name)
+    blank_line()
+
+def _show_lost(event):
+    """Somebody who stays, but does not see some shared passwords any more."""
+    name,groups=event['person']['name'],event['groups']
+    what=[*(['an owner'] if event['owner'] else []),*(['part of IT'] if event['it'] else []),*(['in '+' and '.join(groups)] if groups else [])]
+    one=len(groups)==1 and len(what)==1
+    if what:text=f"{name} is not {' or '.join(what)} any more, but may still remember {'its' if one else 'these'} shared passwords."
+    else:text=f"{name} does not see the shared passwords of {' and '.join(event['hidden'])} any more, but may still remember them."
+    _passwords(text,event['passwords'])
+
+def _own_apps(closed):
+    """melSanKel does not know who has an account in an application of its own."""
+    apps=[(app['name'],app['url']) for app in base.apps() if app_registry.is_user_app(app) and app.get('deployment')=='deployed' and app.get('url')]
+    if not apps or not closed:return
+    who=' or '.join(person['name'] for person in closed)
+    blank_line();_status('',f'These applications have their own accounts. If {who} has one there, remove it:','warning');blank_line()
+    columns(apps,indent='    ')
 
 def _tell_owners(listed):
     """On the phone too, so a new owner that nobody expected is noticed. Without a channel that answers, the work is still done."""
@@ -128,13 +151,16 @@ def _tell_owners(listed):
 
 def _show(events):
     """Every event of the work as a line. Returns for how many people something is left to do."""
-    wrong=set()
+    wrong,closed=set(),[]
     for event in events:
         if event['event']=='ready':_status('',f'The accounts of {event["person"]["name"]} are ready','success')
         elif event['event']=='failed':
             wrong.add(event['person']['id']);_status('',f'{event["person"]["name"]}, {_label(event["service"])}: {event["reason"]}','error')
         elif event['event']=='owners':_tell_owners(event['people'])
+        elif event['event']=='lost':_show_lost(event)
         elif _show_closed(event):wrong.add(event['person']['id'])
+        else:closed.append(event['person'])
+    _own_apps(closed)
     return len(wrong)
 
 def _work(vault,modules,data,state):
@@ -166,6 +192,15 @@ def _find(entries,name,question):
     picked=_choose(*(f"{entry['name']}, {entry['email']}" for entry in entries),'Go back')
     return entries[picked-1] if picked<=len(entries) else None
 
+def rename_group(key,name):
+    """The name in Vaultwarden, where only a person can change it. The other services follow when the list is saved."""
+    if not any(VAULT in entry.get('services',{}) for entry in accounts.load(base.ROOT).values()):return
+    if os.geteuid()==0:base.abort('Run this without sudo:','mlsk people')
+    if not services.is_running(VAULT):base.abort('Vaultwarden is not running. Start it first:',f'mlsk start {VAULT}')
+    with _opened() as (env,server):
+        vault=vault_people.Vault(env,server);_organization(vault)
+        with base.no_line('Changing Vaultwarden'):vault.rename_group(key,name)
+
 def has_accounts(person):
     entry=accounts.load(base.ROOT).get(person['id'])
     return bool(entry and entry.get('services') and not entry.get('closed'))
@@ -190,7 +225,7 @@ def remove(name=None):
         vault=vault_people.Vault(env,server);_organization(vault);_not_own(vault,state[person['id']])
         # Off the list first: when something fails now, `mlsk people apply` still knows that the person has to go.
         people.save(base.ROOT,left)
-        failed=_show(_work(vault,modules,left,state).close([person]))
+        failed=_show(_work(vault,modules,accounts.keyed(left),state).close([person]))
     if failed:raise SystemExit(1)
 
 def delete(name=None):

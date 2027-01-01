@@ -42,6 +42,7 @@ EVENTS = {
     'person.groups': Event(PEOPLE, 'person', lambda d: 'new groups: ' + (_all(d['groups']) or 'none')),
     'group.added': Event(PEOPLE, 'group', lambda d: _group('group added', d)),
     'group.rights': Event(PEOPLE, 'group', lambda d: _group('group changed', d)),
+    'group.renamed': Event(PEOPLE, 'group', 'new name of the group, before it was {before}'),
     'group.removed': Event(PEOPLE, 'group', 'group removed'),
     'account.made': Event(PEOPLE, 'person', lambda d: 'account made in ' + _all(d['services'])),
     'account.changed': Event(PEOPLE, 'person', lambda d: 'account changed in ' + _all(d['services'])),

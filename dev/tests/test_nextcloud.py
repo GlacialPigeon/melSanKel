@@ -98,6 +98,24 @@ class Generated(unittest.TestCase):
                 occ.assert_called_once_with('user:disable', 'bor')
                 self.assertIn('LEAVER=bor', run.call_args[0][0])
 
+    def test_a_group_with_a_new_name_keeps_its_folder(self):
+        import people
+        people.save(self.root, people.rename_group(people.load(self.root), 'accounting', 'Finance'))
+        said, named, there = [], [], [{'id': 1, 'mount_point': 'Company'}, {'id': 2, 'mount_point': 'Management'}, {'id': 3, 'mount_point': 'accounting'}, {'id': 4, 'mount_point': 'Admin'}]
+
+        def occ(*args, allow=''):
+            said.append(args)
+            return {'group:list': '{"everybody": [], "owners": [], "accounting": [], "Admin (group)": []}', 'groupfolders:list': json.dumps(there)}.get(args[0], '')
+        base.env_update('nextcloud', {module.READY: '1'})
+        with patch.object(module, 'occ', occ), patch.object(module, '_show_as', lambda *what: named.append(what)):
+            module.people_changed(self.root)
+            self.assertIn(('groupfolders:rename', '3', 'Finance'), said)
+            self.assertEqual((named, [args for args in said if args[0] in ('groupfolders:create', 'group:add')]), ([('accounting', 'Finance')], []))
+            there[2]['mount_point'] = 'Finance'
+            said.clear()
+            module.people_changed(self.root)
+            self.assertFalse([args for args in said if args[0] == 'groupfolders:rename'])
+
     def test_an_interrupted_setup_goes_on(self):
         with patch.object(module, 'occ', return_value=''), patch.object(module, 'people_changed', side_effect=RuntimeError('no')), contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(RuntimeError):

@@ -44,6 +44,7 @@ class Vault:
         self.token = token_of(env['BITWARDENCLI_APPDATA_DIR'])
         self.email = json.loads(cli(['status'], env).stdout).get('userEmail', '')
         self.organization, self._collections = None, None
+        self.names = {}  # {the name of a group inside the services: the one of today}
 
     def call(self, method, path, body=None):
         request = urllib.request.Request(self.server + '/api' + path, data=None if body is None else json.dumps(body).encode(), method=method, headers={
@@ -89,7 +90,7 @@ class Vault:
         found = [(self.collection('person-' + person['id'], person['name']), 'edit'), (self.collection(COMPANY, 'Company'), 'view')]
         if spec['it']:
             found.append((self.collection(IT, 'IT'), 'edit'))
-        found += [(self.collection('group-' + group, group), level) for group, level in spec['groups'].items()]
+        found += [(self.collection('group-' + group, self.names.get(group, group)), level) for group, level in spec['groups'].items()]
         return [{'id': identifier, **RIGHTS[level]} for identifier, level in found]
 
     def keep_server_logins(self) -> int:
@@ -161,6 +162,26 @@ class Vault:
         cli(['sync'], self.env)
         found = json.loads(cli(['list', 'items', '--organizationid', self.organization], self.env).stdout)
         return sorted({item['name'] for item in found if any(place != own and (everything or place in seen) for place in item.get('collectionIds') or [])}, key=str.casefold)
+
+    def lost(self, person, member, spec) -> list[str]:
+        """The names of the shared entries that a person can see now and not any more with `spec`."""
+        if spec['owner']:
+            return []
+        own = self.collection('person-' + person['id'], person['name'])
+        now, then = {item['id'] for item in member.get('collections') or []}, {item['id'] for item in self.wanted(person, spec)}
+        everything = member['type'] == OWNER
+        then |= set() if everything else now - set(self._collections.values())  # what an owner shared by hand stays
+        cli(['sync'], self.env)
+        found = json.loads(cli(['list', 'items', '--organizationid', self.organization], self.env).stdout)
+        places = [(item['name'], set(item.get('collectionIds') or [])) for item in found]
+        return sorted({name for name, where in places if where - {own} and (everything or where & now) and not where & then}, key=str.casefold)
+
+    def rename_group(self, key, name) -> None:
+        collection = self.collection('group-' + key, name)
+        found = json.loads(cli(['get', 'org-collection', collection, '--organizationid', self.organization], self.env).stdout)
+        if found['name'] != name:
+            text = cli(['encode'], self.env, input_text=json.dumps({**found, 'name': name})).stdout.strip()
+            cli(['edit', 'org-collection', collection, '--organizationid', self.organization], self.env, input_text=text + '\n')
 
     def remove(self, member) -> None:
         self.call('DELETE', f'/organizations/{self.organization}/users/{member["id"]}')

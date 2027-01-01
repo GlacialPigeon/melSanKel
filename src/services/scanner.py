@@ -51,9 +51,13 @@ def group_folders(root):
     place = root / EXTRA_OF / 'consume'
     if not (root / ID).is_dir() or not place.is_dir():
         return []
-    names = list(people.load(root)['groups'])
+    groups = people.load(root)['groups']
+    names = list(groups)
     for name in names:
         folder = place / name
+        old = next((place / one for one in reversed(groups[name].get(people.WAS, [])) if one not in groups and (place / one).is_dir()), None)
+        if old and not folder.exists():
+            old.rename(folder)  # what waits in it goes along
         if not folder.exists():
             folder.mkdir(mode=0o755)
             if os.geteuid() == 0:
