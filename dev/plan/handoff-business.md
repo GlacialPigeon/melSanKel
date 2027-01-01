@@ -59,12 +59,13 @@ Predlagana razdelitev (lastnik je še ni potrdil). 1. krog na Debian VM (DuckDNS
 | Pravi Debian | lastna v Cloudflare | Cloudflare | najbližje strežniku pri stranki |
 | Pravi Ubuntu | lastna v Cloudflare | Tailscale | kombinacija, ki je drugje ni |
 
-## Kje sva zdaj (1. 1. 2027)
+## Kje sva zdaj (2. 1. 2027)
 
 - Krog na Debian 13 VM z domeno, ki je že v uporabi, je končan do odstranitve (U1 do U11 v `dev/device-tests/business-debian-13-vm.md`, koda `2c6076c` do `b397b37`). Štirje prvotni zapisi domene so bili ves čas nespremenjeni.
 - V kodi so popravki vseh najdb tega kroga (67, 97 do 116). Obnova s Sambe s to kodo (`33b59aa`) je uspela, 1. 1. 2027.
 - Krog U1 do U12 je končan, tudi 129 in 130 sta potrjena na VM (`c3c35bc`). Ob naslednji odstranitvi in obnovi preveri še 117, 118 in 127, ob priložnosti obvestilo iz 130. Najdbe 131 do 135 (računalniki v UrBackup) so v kodi od `6eecf77`.
 - CI: P16 (samo AMD64, na ARM64 ni KVM) je na `93cb907` uspel v celoti, tudi obnova na novem strežniku (1. 1. 2027). Na `c3c35bc` je vse delalo, tudi 130; padla je samo primerjava zgodovine v preizkusu, ki še ni poznala novih vrstic o geslih, in je popravljena. P16 je na `6eecf77` uspel v celoti (2. 1. 2027). P17 in P18 uspela 1. 1. 2027, P18 tudi v navideznem Debianu 13. Za drugi strežnik P16 jemlje slike iz kopije pri Googlu, ker Docker Hub skupnemu naslovu GitHuba omeji prenose.
+- Naslednje (2. 1. 2027): izpisi Debian VM po noči (137, `ServisPC` v nastavitvah UrBackup), preizkus 138 na Raspberry Pi s staro kodo, nato 137 in 138 v kodo (oboje potrjeno, podrobno v datoteki naprave), ponovni preizkus 138, potem Ubuntu VM v novem pogovoru.
 - VM je na WiFi gostitelja, zato rezervacija v usmerjevalniku zanj ne deluje (datoteka naprave, 8 in 10). Naslov je nastavljen na strežniku.
 - Raspberry Pi in VM lahko tečeta hkrati, ker imata različni domeni in različna bota.
 - P7 na GitHubu pada, ker Cloudflare za začasni naslov `trycloudflare.com` ne naredi zapisa DNS. Predor in storitev delata, vzrok ni v najini kodi. Pravi predor uporablja domeno lastnika in ga preveri vrstica D3.
