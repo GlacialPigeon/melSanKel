@@ -65,7 +65,7 @@ Predlagana razdelitev (lastnik je še ni potrdil). 1. krog na Debian VM (DuckDNS
 - Narejeno v kodi, na napravi še ne preizkušeno: B43 (`owner`), varno deljenje, `Company` in projekti (B44, B47, B48), skupine (B48), B42 (`it` s storitvami, `mlsk password change`), uvoz oseb iz CSV, B45 (`mlsk ssh`).
 - Naslednje: nova namestitev z drugo domeno, ki je že v uporabi (`[2] Yes`). Prej se v drugo domeno doda nekaj zapisov za spletno stran in pošto, da se vidi, da jih melSanKel pusti pri miru.
 - Pri novi namestitvi posebej preveri: 69, 81, 84, 88, 89 do 91 in vse, kjer piše `na napravi še ni preizkušeno`.
-- CI: P16 na `7962f35` je na AMD64 uspel do odstranitve; obnova na nov strežnik se je ustavila zaradi omejitve prenosov Docker Hub. Ponovi z `only=p16_everything`. Na `d03116e` je uspel v celoti.
+- CI: P16 je na `ffe38e5` uspel v celoti (1. 1. 2027), P18 (SSH) na `2c6076c` na Ubuntu 24.04 in v navideznem Debian 13.
 - VM je na WiFi gostitelja, zato rezervacija v usmerjevalniku zanj ne deluje (datoteka naprave, 8 in 10). Naslov je nastavljen na strežniku.
 - Raspberry Pi in VM lahko tečeta hkrati, ker imata različni domeni in različna bota.
 - P7 na GitHubu pada, ker Cloudflare za začasni naslov `trycloudflare.com` ne naredi zapisa DNS. Predor in storitev delata, vzrok ni v najini kodi. Pravi predor uporablja domeno lastnika in ga preveri vrstica D3.
