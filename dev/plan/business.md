@@ -433,6 +433,15 @@ Zamisel lastnika 31. 12. 2026, za zdaj se ne dela: **osebe v botu za Telegram**,
 
 Zamisel lastnika 31. 12. 2026, za narediti: **varna prijava prek SSH**, tudi od zunaj prek domene in brez odprtih vrat (Cloudflare Tunnel, pred njim Cloudflare Access). Program vodi skozi izdelavo zasebnega in javnega ključa, zasebni ključ se lahko shrani v Vaultwarden. Nato izklopi prijavo `root` in prijavo z geslom; prijavi se lahko samo določen račun. Dostop se lahko da tudi osebi `it`. Pogoji: vsaka oseba ima svoj ključ (skupnega ključa ni mogoče odvzeti eni osebi); prijava z geslom se izklopi šele, ko prijava s ključem dokazano dela, sicer se sprememba sama vrne; `uninstall` vse vrne; do računa v skupini `docker` ali s `sudo` pride celoten strežnik, kar program pove (povezano z B42).
 
+Potrjeno 1. 1. 2027, kode še ni, besedila se še dogovorijo:
+
+- Uporabniki SSH imajo svoj seznam, ločen od `mlsk people`. Iz njega ne nastane račun v nobeni storitvi, vloga `it` ne da dostopa SSH.
+- Ukazi: `mlsk ssh`, `mlsk ssh setup`, `mlsk ssh users`, `mlsk ssh users add NAME`, `mlsk ssh users remove NAME`.
+- Prijava `root` je vedno onemogočena, brez vprašanja. Prijava z geslom se izklopi šele po uspešnem preizkusu ključa; brez potrditve se v 5 minutah vse vrne.
+- V 1.0 je vsak uporabnik SSH polni skrbnik (`sudo` in `docker`). Program to pove pred dodajanjem.
+- `remove` odstrani ključ, zaklene račun in prekine odprte prijave, datoteke ostanejo. Zadnjega skrbnika in sebe ni mogoče odstraniti.
+- mPanel: stanje z `--json`, stalen `id`, zgodovina in vrsta uporabnika (`admin`, pozneje `panel` s ključem samo za dovoljene ukaze). Stanje strežnik pošilja sam, brez SSH.
+
 Narejeno, oblika potrjena 1. 1. 2027: **uvoz oseb iz CSV** (`mlsk people import FILE`, `src/people_import.py`), za podjetja s seznamom v Excelu. Na napravi še ni preizkušeno.
 
 - Stolpci `name,email,roles,groups,manages`, obvezna sta samo `name` in `email`, brez vloge je oseba `user`. Ločilo je vejica, podpičje ali tabulator. Prebere UTF-8, UTF-16 in Windows-1250.
