@@ -2,8 +2,8 @@
 event, and the terminal (cli/accounts.py) or another program shows it.
 
 Events: `ready` {person}, `failed` {person, service, reason}, `closed` {person, failed: [(service, reason)], passwords: [name],
-notes: [text]}, `owners` {people}, `lost` {person, owner, it: a role that is gone, groups: [name] that were left,
-hidden: [name] that are not shared with the person any more, passwords: [name]}.
+logins: [name] of the server, notes: [text]}, `owners` {people}, `lost` {person, owner, it: a role that is gone, groups: [name] that were left,
+hidden: [name] that are not shared with the person any more, passwords: [name], logins: [name] of the server}.
 """
 from __future__ import annotations
 
@@ -133,13 +133,14 @@ class Work:
         old = entry.get('services', {}).get(VAULT, {}).get('spec') or {}
         gone = [group for group in old.get('groups', {}) if group not in spec['groups']]
         owner, it = (bool(old.get(role)) and not spec[role] for role in ('owner', 'it'))
-        member = self.vault.member(*accounts.membership(entry), person['email']) if gone or owner or it else None
+        services = [slug for slug in old.get('manages', []) if slug not in spec.get('manages', [])]
+        member = self.vault.member(*accounts.membership(entry), person['email']) if gone or owner or it or services else None
         if not member or member['status'] != vault_people.CONFIRMED:
             return {}
-        names = self.vault.lost(person, member, spec)
+        names, logins = self.vault.lost(person, member, spec)
         left = [self.vault.names.get(group, group) for group in gone if group not in person['groups']]
         hidden = [self.vault.names.get(group, group) for group in gone if group in person['groups']]
-        return {'owner': owner, 'it': it, 'groups': left, 'hidden': hidden, 'passwords': names} if names else {}
+        return {'owner': owner, 'it': it, 'groups': left, 'hidden': hidden, 'passwords': names, 'logins': logins} if names or logins else {}
 
     def close(self, leaving):
         """No access from here on, also not to the own vault. The files, the documents and the vault stay.
@@ -155,7 +156,7 @@ class Work:
                 self.state[person['id']]['closed'] = accounts.now()
                 self.save()
                 note(self.root, 'account.closed', person, list(self.state[person['id']]['services']))
-            yield {'event': 'closed', 'person': person, 'failed': failed, 'passwords': known, 'notes': notes}
+            yield {'event': 'closed', 'person': person, 'failed': failed, 'passwords': known[0], 'logins': known[1], 'notes': notes}
 
     def _lock(self, vaults) -> None:
         try:
@@ -176,7 +177,7 @@ class Work:
 
     def _close_one(self, person) -> tuple[list, list, list]:
         """([(service, reason)] that did not work, the shared passwords that the person knew, what the others have to know)."""
-        failed, known, notes, made = [], [], [], self.state[person['id']]['services']
+        failed, known, notes, made = [], ([], []), [], self.state[person['id']]['services']
         for module in self.modules:
             user = made.get(module.ID, {}).get('user')
             if not user:

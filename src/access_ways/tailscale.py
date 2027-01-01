@@ -12,3 +12,4 @@ RESTORE_NOTE = STEP_NOTE  # the sign-in belongs to the device, so the backup doe
 SECURITY = ('Your devices with Tailscale reach this server', 'your services work also when you are not at home',
             'Who can sign in to your Tailscale account reaches all services')
 LINK = ('Tailscale Admin', 'tailscale', 'https://login.tailscale.com/admin/machines')
+LEAVES = ('If {who} has a device in Tailscale, remove it there too:', LINK[2])  # when a person leaves the company

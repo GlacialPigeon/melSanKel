@@ -117,7 +117,7 @@ def request(service, path, user, password, method='GET', data=None, kind=''):
         return error.code, error.read()
 
 
-APPS = [app for app in json.loads((STACKS / '_lab/apps.json').read_text()) if app['slug'] in ('nextcloud', 'paperless')]
+APPS = [app for app in json.loads((STACKS / '_lab/apps.json').read_text()) if app['slug'] in ('nextcloud', 'paperless', 'pihole', 'beszel')]
 
 
 def save_logins():
@@ -334,6 +334,28 @@ mlsk('confirm', '1', '3')
 bor.sign_in()
 assert {item['name'] for item in json.loads(bor.bw('list', 'items'))} == {'Nextcloud', 'Paperless', 'Bank'}
 print('OK    Vaultwarden: after the confirmation Bor sees his passwords and those of the group', flush=True)
+
+# Somebody of IT gets the login of a service of the server, and only that one (B42).
+def manages(*services):
+    data = people.load(STACKS)
+    person = next(person for person in data['people'] if person['id'] == 'p-bor')
+    person['roles'] = ['user', 'it'] if services else ['user']
+    person.pop('manages', None)
+    people.save(STACKS, {**data, 'people': [{**one, **({'manages': [*services]} if one is person and services else {})} for one in data['people']]})
+    text = mlsk('apply', '1')
+    bor.bw('sync')
+    return text, {item['name'] for item in json.loads(bor.bw('list', 'items'))} - {'Nextcloud', 'Paperless', 'Bank'}
+
+
+assert manages('pihole')[1] == {'Pi-hole'} and manages('pihole', 'beszel')[1] == {'Pi-hole', 'Beszel'}
+text, seen = manages('beszel')
+assert seen == {'Beszel'} and 'may still remember' in text and '\n      Pi-hole\n' in text and '\n      Beszel\n' not in text, (seen, text)
+text, seen = manages()
+assert not seen and '\n      Beszel\n' in text, (seen, text)
+with opened() as environment:
+    shared = json.loads(vault_sync.cli(['list', 'items', '--collectionid', groups['melsankel-server']], environment).stdout)
+    assert {item['name'] for item in shared} == {app['name'] for app in APPS}, 'an owner still has every login in one place'
+print('OK    Vaultwarden: somebody of IT sees the logins of the chosen services and no others', flush=True)
 
 # The rights of the group change, and a group goes.
 listed = people.load(STACKS)

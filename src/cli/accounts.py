@@ -2,6 +2,7 @@
 import os, platform
 from terminal_format import blank_line, columns, display_width, status as _status, web_address
 from terminal_format import output as print
+import access
 import accounts
 import accounts_work
 import app_registry
@@ -11,6 +12,7 @@ import mail_relay
 import notifications
 import people
 import plugins
+import setup_config
 import vault_people
 import vault_sync
 import cli.base as base
@@ -118,6 +120,7 @@ def _show_closed(event):
     _status('',f'{person["name"]} has no access any more','success')
     for text in event['notes']:print('  '+text)
     if known:_passwords(f'{person["name"]} may still remember these shared passwords.',known)
+    _logins(person,event['logins'])
     return False
 
 def _passwords(text,names):
@@ -126,14 +129,22 @@ def _passwords(text,names):
     for name in names:print('      '+name)
     blank_line()
 
+def _logins(person,names):
+    if not names:return
+    blank_line();_status('',f"{person['name']} may still remember the passwords of these services of the server:",'warning');blank_line()
+    for name in names:print('      '+name)
+    blank_line()
+
 def _show_lost(event):
     """Somebody who stays, but does not see some shared passwords any more."""
     name,groups=event['person']['name'],event['groups']
     what=[*(['an owner'] if event['owner'] else []),*(['part of IT'] if event['it'] else []),*(['in '+' and '.join(groups)] if groups else [])]
     one=len(groups)==1 and len(what)==1
+    text=''
     if what:text=f"{name} is not {' or '.join(what)} any more, but may still remember {'its' if one else 'these'} shared passwords."
-    else:text=f"{name} does not see the shared passwords of {' and '.join(event['hidden'])} any more, but may still remember them."
-    _passwords(text,event['passwords'])
+    elif event['hidden']:text=f"{name} does not see the shared passwords of {' and '.join(event['hidden'])} any more, but may still remember them."
+    if event['passwords']:_passwords(text,event['passwords'])
+    _logins(event['person'],event['logins'])
 
 def _own_apps(closed):
     """melSanKel does not know who has an account in an application of its own."""
@@ -160,8 +171,17 @@ def _show(events):
         elif event['event']=='lost':_show_lost(event)
         elif _show_closed(event):wrong.add(event['person']['id'])
         else:closed.append(event['person'])
-    _own_apps(closed)
+    _own_apps(closed);_ways_in(closed)
     return len(wrong)
+
+def _ways_in(closed):
+    """With a device of their own somebody still reaches the pages of the server, for example in Tailscale."""
+    if not closed:return
+    who=' or '.join(person['name'] for person in closed)
+    for way in access.chosen(setup_config.load()):
+        if hasattr(way,'LEAVES'):
+            text,address=way.LEAVES
+            blank_line();print('  '+text.format(who=who));web_address(address)
 
 def _work(vault,modules,data,state):
     return accounts_work.Work(base.ROOT,vault,modules,data,state,{app['slug']:app['url'] for app in base.apps()},vault_commands.admin_page,base.no_line)

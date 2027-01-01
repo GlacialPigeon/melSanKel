@@ -34,6 +34,8 @@ HEADER = """\
 #       groups: [accounting]   only groups from the list above; this line can be left out
 #
 # melSanKel adds the id. Do not copy it to another person. `was` at a group are its names before: to rename a group, use mlsk people.
+# Somebody with the role it can have one more line, manages, with a list like the one of the groups. It gives the logins of these services
+# of the server, which can be pihole, beszel, uptime-kuma, urbackup, nginx-proxy-manager and wud.
 """
 
 
@@ -73,6 +75,12 @@ def email_problem(value: str) -> str | None:
 
 def group_problem(value: str) -> str | None:
     return None if GROUP.fullmatch(value) else 'use letters, numbers, spaces and hyphens, at most 40.'
+
+
+def services_for_it() -> list:
+    """The services that somebody with the role `it` may manage, in the order of the menu (B42)."""
+    import plugins
+    return sorted((module for module in plugins.load('services') if hasattr(module, 'FOR_IT')), key=lambda module: module.FOR_IT[0])
 
 
 def group_key(groups: dict, name: str) -> str:
@@ -146,12 +154,22 @@ def checked(data) -> dict:
                 found.append(f'{who}: the group {group} is not in the list of groups')
         if roles is None or chosen is None:
             found.append(f'{who}: write roles and groups as [one, two]')
-        found += [f'{who}: {key} is not known here' for key in entry if key not in ('id', 'name', 'email', 'roles', 'groups')]
+        manages = _names(entry.get('manages'))
+        if manages:
+            known = {name.casefold(): module.ID for module in services_for_it() for name in (module.ID, module.LABEL)}
+            found += [f'{who}: the service {name} is not known, use {", ".join(dict.fromkeys(known.values()))}' for name in manages if name.casefold() not in known]
+            if 'it' not in (roles or []):
+                found.append(f'{who}: only somebody with the role it can manage services')
+            manages = [slug for slug in dict.fromkeys(known.values()) if slug in {known.get(name.casefold()) for name in manages}]
+        elif manages is None:
+            found.append(f'{who}: write manages as [one, two]')
+        found += [f'{who}: {key} is not known here' for key in entry if key not in ('id', 'name', 'email', 'roles', 'groups', 'manages')]
         identifier = entry.get('id') or new_id()
         if identifier in identifiers and not again:  # the same person twice is said once
             found.append(f'{who}: this id belongs to somebody else, delete the line')
         identifiers.add(identifier)
-        people.append({'id': identifier, 'name': name, 'email': email, 'roles': [role for role in ROLES if role in (roles or ['user'])], 'groups': sorted(set(chosen or []))})
+        people.append({'id': identifier, 'name': name, 'email': email, 'roles': [role for role in ROLES if role in (roles or ['user'])], 'groups': sorted(set(chosen or [])),
+                       **({'manages': manages} if manages else {})})
     if people and not any('owner' in person['roles'] for person in people):
         found.append('The list needs an owner')
     if found:

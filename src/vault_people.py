@@ -11,6 +11,7 @@ import urllib.request
 from pathlib import Path
 
 import certificates
+import plugins
 from vault_sync import FOLDER, PREFIX, REPOSITORY, cli
 
 OWNER, MEMBER = 0, 2
@@ -44,6 +45,7 @@ class Vault:
         self.token = token_of(env['BITWARDENCLI_APPDATA_DIR'])
         self.email = json.loads(cli(['status'], env).stdout).get('userEmail', '')
         self.organization, self._collections = None, None
+        self._services = {}
         self.names = {}  # {the name of a group inside the services: the one of today}
 
     def call(self, method, path, body=None):
@@ -90,8 +92,26 @@ class Vault:
         found = [(self.collection('person-' + person['id'], person['name']), 'edit'), (self.collection(COMPANY, 'Company'), 'view')]
         if spec['it']:
             found.append((self.collection(IT, 'IT'), 'edit'))
+        found += [(self.service(slug), 'view') for slug in spec.get('manages', [])]
         found += [(self.collection('group-' + group, self.names.get(group, group)), level) for group, level in spec['groups'].items()]
         return [{'id': identifier, **RIGHTS[level]} for identifier, level in found]
+
+    def service(self, slug) -> str:
+        """The collection with the login of one service of the server, for somebody who manages it. The entry stays in the collection Server too."""
+        if slug in self._services:
+            return self._services[slug]
+        label = plugins.get('services', slug).LABEL
+        server = self.collection(SERVER, 'Server')
+        item = next((item for item in self.items(server) if item.get('name') == label), None)
+        if not item:
+            raise VaultError(f'The login of {label} is not in Vaultwarden. Save it with mlsk vault sync, then try again')
+        own = self.collection('service-' + slug, label)
+        if own not in item['collectionIds']:
+            text = cli(['encode'], self.env, input_text=json.dumps([*item['collectionIds'], own])).stdout.strip()
+            cli(['sync'], self.env)
+            cli(['edit', 'item-collections', item['id'], '--organizationid', self.organization], self.env, input_text=text + '\n')
+        self._services[slug] = own
+        return own
 
     def keep_server_logins(self) -> int:
         """The logins of the server go from the own vault of the owner to a collection that only owners see (B38). Returns how many went."""
@@ -154,19 +174,26 @@ class Vault:
     def invite_again(self, member) -> None:
         self.call('POST', f'/organizations/{self.organization}/users/{member["id"]}/reinvite')
 
-    def known_passwords(self, person, member) -> list[str]:
-        """The names of the shared entries that a person could see. The own collection does not count."""
+    def _apart(self, items) -> tuple[list, list]:
+        """(shared entries, logins of the server): the second ones are not for a website."""
+        server, names = self.collection(SERVER, 'Server'), ([], [])
+        for name, where in items:
+            names[server in where].append(name)
+        return tuple(sorted(set(part), key=str.casefold) for part in names)
+
+    def known_passwords(self, person, member) -> tuple[list, list]:
+        """The names of the entries that a person could see: (shared entries, logins of the server). The own collection does not count."""
         own = self.collection('person-' + person['id'], person['name'])
         everything = member['type'] == OWNER
         seen = {item['id'] for item in member.get('collections') or []}
         cli(['sync'], self.env)
         found = json.loads(cli(['list', 'items', '--organizationid', self.organization], self.env).stdout)
-        return sorted({item['name'] for item in found if any(place != own and (everything or place in seen) for place in item.get('collectionIds') or [])}, key=str.casefold)
+        return self._apart((item['name'], item.get('collectionIds') or []) for item in found if any(place != own and (everything or place in seen) for place in item.get('collectionIds') or []))
 
-    def lost(self, person, member, spec) -> list[str]:
-        """The names of the shared entries that a person can see now and not any more with `spec`."""
+    def lost(self, person, member, spec) -> tuple[list, list]:
+        """The same for what a person can see now and not any more with `spec`."""
         if spec['owner']:
-            return []
+            return [], []
         own = self.collection('person-' + person['id'], person['name'])
         now, then = {item['id'] for item in member.get('collections') or []}, {item['id'] for item in self.wanted(person, spec)}
         everything = member['type'] == OWNER
@@ -174,7 +201,7 @@ class Vault:
         cli(['sync'], self.env)
         found = json.loads(cli(['list', 'items', '--organizationid', self.organization], self.env).stdout)
         places = [(item['name'], set(item.get('collectionIds') or [])) for item in found]
-        return sorted({name for name, where in places if where - {own} and (everything or where & now) and not where & then}, key=str.casefold)
+        return self._apart((name, where) for name, where in places if where - {own} and (everything or where & now) and not where & then)
 
     def rename_group(self, key, name) -> None:
         collection = self.collection('group-' + key, name)

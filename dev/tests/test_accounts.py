@@ -107,10 +107,10 @@ class Vault:
         self.log.append(('again', member['email']))
 
     def known_passwords(self, person, member):
-        return ['Bank', 'Supplier portal']
+        return ['Bank', 'Supplier portal'], ['Pi-hole']
 
     def lost(self, person, member, spec):
-        return ['Bank']
+        return ['Bank'], []
 
     def rename_group(self, key, name):
         self.log.append(('rename', key, name))
@@ -170,6 +170,7 @@ class Case(unittest.TestCase):
                      patch.object(vault_sync, 'opened', opened), patch.object(vault_people, 'Vault', lambda env, server: self.vault), patch.object(command.os, 'geteuid', lambda: 1000),
                      patch.object(people_command, '_refresh_mail', lambda: None), patch.object(people_command, '_refresh_services', lambda: None),
                      patch.object(command.notifications, 'notify', lambda *what, **_: self.told.append(what)), patch.object(command.platform, 'node', lambda: 'office'),
+                     patch.object(command.setup_config, 'load', lambda: {'access': {'outside': 'tailscale'}}),
                      patch.object(command.vault_commands, 'admin_page', self.page.opened), patch.object(command.mail_relay, 'saved', lambda root: {'sender': 'office@example.com'})):
             item.start()
             self.addCleanup(item.stop)
@@ -344,7 +345,7 @@ class Groups(Case):
         self.run_it('apply', '1')
         self.save(ANA, {**BOR, 'roles': ['user']}, groups=groups)
         self.assertIn('Bor Žagar is not an owner or part of IT any more, but may still remember these shared passwords.', ' '.join(self.run_it('apply', '1').split()))
-        with patch.object(self.vault, 'lost', lambda *_: []):
+        with patch.object(self.vault, 'lost', lambda *_: ([], [])):
             self.save(ANA, BOR, groups=groups)
             self.assertNotIn('remember', self.run_it('apply', '1'), 'there was nothing to see')
 
@@ -426,6 +427,8 @@ class Leaving(Case):
         self.assertIn('  Nothing is deleted yet. To delete everything later: mlsk people delete\n\n  [1] Remove access\n  [2] Cancel\n', text)
         self.assertEqual(self.page.log, ['on', 'lock u-p-2', 'off'])
         self.assertIn('  ✓ Bor Žagar has no access any more\n  Bor\'s link for people outside is deleted.\n\n  ! Bor Žagar may still remember these shared passwords.\n    Change them on the websites where they are used, then in Vaultwarden:\n\n      Bank\n      Supplier portal\n', text)
+        self.assertIn('  ! Bor Žagar may still remember the passwords of these services of the server:\n\n      Pi-hole\n', text)
+        self.assertIn('  If Bor Žagar has a device in Tailscale, remove it there too:\n', text)
         self.assertEqual([person['name'] for person in people.load(self.root)['people']], ['Ana Example'])
         self.assertNotIn('bor@example.com', self.vault.people)
         self.assertIn('✓ Everybody on the list has their accounts', self.run_it('apply'))
@@ -756,10 +759,33 @@ class Organization(unittest.TestCase):
         self.assertEqual(self.made[0][1]['externalId'], 'melsankel-server')
         self.assertNotIn('new1', [item['id'] for item in self.vault.wanted(BOR, {'owner': False, 'it': True, 'groups': {}})])
 
+    def test_the_login_of_a_service_for_somebody_of_it(self):
+        self.collections.append({'id': 's', 'externalId': 'melsankel-server'})
+        items, calls, before = [{'id': 'i1', 'name': 'Pi-hole', 'collectionIds': ['s']}, {'id': 'i2', 'name': 'Beszel', 'collectionIds': ['s']}], [], vault_people.cli
+
+        def cli(args, env, input_text=None, ok=True):
+            if args[0] == 'edit':
+                calls.append((args[:3], json.loads(input_text)))
+            return SimpleNamespace(stdout=json.dumps(items), returncode=0) if args[:2] == ['list', 'items'] else before(args, env, input_text)
+        spec = {'owner': False, 'it': False, 'groups': {}, 'manages': ['pihole']}
+        with patch.object(vault_people, 'cli', cli):
+            rights = self.vault.wanted(BOR, spec)
+            self.assertEqual(calls, [(['edit', 'item-collections', 'i1'], ['s', 'new2'])], 'it stays in Server too')
+            self.assertEqual(rights[-1], {'id': 'new2', **vault_people.RIGHTS['view']})
+            self.assertEqual(self.made[1][1]['externalId'], 'melsankel-service-pihole')
+            items[0]['collectionIds'] = ['s', 'new2']
+            self.vault.wanted(BOR, spec)
+            self.assertEqual(len(calls), 1)
+            member = {'type': 2, 'collections': rights}
+            self.assertEqual(self.vault.lost(BOR, member, {**spec, 'manages': []}), ([], ['Pi-hole']))
+            self.assertEqual(self.vault.known_passwords(BOR, member), ([], ['Pi-hole']))
+            with self.assertRaisesRegex(vault_people.VaultError, 'The login of UrBackup is not in Vaultwarden. Save it with mlsk vault sync'):
+                self.vault.wanted(BOR, {**spec, 'manages': ['urbackup']})
+
     def test_passwords_that_somebody_knew(self):
         self.vault.collection('person-p-2', 'Bor')
-        self.assertEqual(self.vault.known_passwords(BOR, {'type': 2, 'collections': [{'id': 'c1'}, {'id': 'new1'}]}), ['Bank'])
-        self.assertEqual(self.vault.known_passwords(BOR, {'type': 0, 'collections': []}), ['Bank', 'Hidden'])
+        self.assertEqual(self.vault.known_passwords(BOR, {'type': 2, 'collections': [{'id': 'c1'}, {'id': 'new1'}]}), (['Bank'], []))
+        self.assertEqual(self.vault.known_passwords(BOR, {'type': 0, 'collections': []}), (['Bank', 'Hidden'], []))
 
     def test_a_refusal_is_said(self):
         with self.assertRaisesRegex(vault_people.VaultError, 'Not the last owner'):

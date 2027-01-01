@@ -9,7 +9,7 @@ import plugins
 import cli.registry as registry
 import cli.base as base
 
-ROLE_TEXT={'user':('User','Uses the services.'),'it':('IT',"Helps with the services. Cannot manage the server or other people's accounts."),
+ROLE_TEXT={'user':('User','Uses the services.'),'it':('IT','Looks after the services that you choose. Does not see the files, documents and passwords of others.'),
            'owner':('Owner','Runs the company. Sees everything that is shared and gets all logins of this server.')}
 
 def _menu(*labels):
@@ -62,6 +62,24 @@ def _groups(data):
     blank_line()
     return [names[int(n)-1] for n in interaction.choices([str(n) for n in range(1,len(names)+1)],optional=True)]
 
+def _manages(person):
+    """What somebody with the role `it` looks after. An owner has the logins of all services."""
+    if 'it' not in person['roles'] or 'owner' in person['roles']:
+        person.pop('manages',None);return
+    try:installed={app['slug'] for app in base.apps()}
+    except OSError:installed=set()
+    offered=[module for module in people.services_for_it() if module.ID in installed]
+    if not offered:return
+    now=[module.LABEL for module in offered if module.ID in person.get('manages',[])]
+    blank_line();print(f"  Which services may {person['name']} manage? "+('Now: '+', '.join(now) if now else 'Enter the numbers.'));blank_line()
+    width=max(display_width(module.LABEL) for module in offered)
+    rows=[(module.LABEL+' '*(width-display_width(module.LABEL)+2)+module.FOR_IT[1]).rstrip() for module in offered]+['All of them','None of them']
+    for number,row in enumerate(rows,1):print(f'  [{number}] {row}')
+    blank_line()
+    everything,nothing=str(len(rows)-1),str(len(rows))
+    picked=interaction.choices([str(n) for n in range(1,len(rows)+1)],alone=(everything,nothing))
+    person['manages']=[module.ID for number,module in enumerate(offered,1) if str(number) in picked or everything in picked]
+
 def _email(data,besides=None):
     taken={person['email'].casefold() for person in data['people'] if person is not besides}
     return interaction.ask('Email address',check=lambda v:people.email_problem(v) or (v+' is on the list already' if v.casefold() in taken else None))
@@ -88,6 +106,7 @@ def _add(data):
     while not data['people'] and 'owner' not in person['roles']:
         blank_line();_status('','The first person on the list must be an owner','error')
         person['roles']=_roles()
+    _manages(person)
     person['groups']=_groups(data)
     blank_line()
     data['people'].append(person)
@@ -103,15 +122,19 @@ def _change(data):
     person=_who(data,'Who do you want to change?')
     if not person:return
     blank_line();print('  What do you want to change?')
-    selected=_menu('Name: '+person['name'],'Email address: '+person['email'],'Roles: '+', '.join(person['roles']),'Groups: '+(', '.join(person['groups']) or 'none'),'Go back')
+    it='it' in person['roles'] and 'owner' not in person['roles']
+    manages=[module.LABEL for module in people.services_for_it() if module.ID in person.get('manages',[])] if it else []
+    selected=_menu('Name: '+person['name'],'Email address: '+person['email'],'Roles: '+', '.join(person['roles']),'Groups: '+(', '.join(person['groups']) or 'none'),
+                   *(['Manages: '+(', '.join(manages) or 'none')] if it else []),'Go back')
     blank_line()
     if selected==0:person['name']=_full_name()
     elif selected==1:person['email']=_email(data,person)
-    elif selected==2:person['roles']=_roles()
+    elif selected==2:person['roles']=_roles();_manages(person)
     elif selected==3:
         if not data['groups']:
             print('  There is no group yet. Add one first.');return
         person['groups']=_groups(data)
+    elif selected==4 and it:_manages(person)
     else:return
     blank_line()
     _save(data,person['name']+' is changed')

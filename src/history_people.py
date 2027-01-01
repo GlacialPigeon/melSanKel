@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import history
 import people
+import plugins
 
 
 def _pairs(before, after):
@@ -44,6 +45,8 @@ def record(root, before, after) -> None:
                 history.add('person.name', **who, before=old['name'])
             if old['email'] != person['email']:
                 history.add('person.email', **who)
+            if old.get('manages', []) != person.get('manages', []):
+                history.add('person.manages', **who, services=[plugins.get('services', slug).LABEL for slug in person.get('manages', [])])
             for what in ('roles', 'groups'):
                 if sorted(renamed.get(one, one) for one in old[what]) != sorted(person[what]):
                     history.add('person.' + what, **who, **{what: person[what]})

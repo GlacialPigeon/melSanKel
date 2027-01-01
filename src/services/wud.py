@@ -5,6 +5,7 @@ import core_images
 ID='wud'
 LABEL="What's Up Docker"
 ORDER=50
+FOR_IT = (6, 'can control the whole server')  # a person with the role `it` may get its login (B42)
 CHANGELOG='https://github.com/getwud/wud/releases'
 HOMEPAGE = ('Monitoring', 'si-docker', 'Updates for the services', 5)
 CREDENTIALS = ('WUD_AUTH_ADMIN_USER', 'WUD_AUTH_ADMIN_PASSWORD', None)

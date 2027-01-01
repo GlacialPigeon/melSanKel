@@ -4,6 +4,7 @@ import catalogue as c
 ID='beszel'
 LABEL='Beszel'
 ORDER=60
+FOR_IT = (2, '')  # a person with the role `it` may get its login (B42)
 CHANGELOG='https://github.com/henrygd/beszel/releases'
 HOMEPAGE = ('Monitoring', 'beszel', 'History of this server', 4)
 CREDENTIALS = ('USER_EMAIL', 'USER_PASSWORD', None)

@@ -4,6 +4,7 @@ import catalogue as c
 ID='nginx-proxy-manager'
 LABEL='Nginx Proxy Manager'
 ORDER=80
+FOR_IT = (5, 'can send every address somewhere else')  # a person with the role `it` may get its login (B42)
 CHANGELOG='https://github.com/NginxProxyManager/nginx-proxy-manager/releases'
 HOMEPAGE = ('Network', 'nginx-proxy-manager', 'HTTPS addresses', 2)
 CREDENTIALS = ('INITIAL_ADMIN_EMAIL', 'INITIAL_ADMIN_PASSWORD', None)

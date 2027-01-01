@@ -40,6 +40,7 @@ EVENTS = {
     'person.email': Event(PEOPLE, 'person', 'new email address'),
     'person.roles': Event(PEOPLE, 'person', lambda d: 'new roles: ' + _all(d['roles'])),
     'person.groups': Event(PEOPLE, 'person', lambda d: 'new groups: ' + (_all(d['groups']) or 'none')),
+    'person.manages': Event(PEOPLE, 'person', lambda d: 'manages ' + (_all(d['services']) or 'no service any more')),
     'group.added': Event(PEOPLE, 'group', lambda d: _group('group added', d)),
     'group.rights': Event(PEOPLE, 'group', lambda d: _group('group changed', d)),
     'group.renamed': Event(PEOPLE, 'group', 'new name of the group, before it was {before}'),

@@ -9,6 +9,7 @@ import catalogue as c
 ID = 'urbackup'
 LABEL = 'UrBackup'
 ORDER = 150
+FOR_IT = (4, 'can restore the files of every computer')  # a person with the role `it` may get its login (B42)
 CHANGELOG = 'https://www.urbackup.org/changelog.html'
 MEMORY_GB = 0.5
 EXTRA = 'Backs up the Windows computers in your network by itself.\nIt needs little memory, but a lot of space for the backups.'

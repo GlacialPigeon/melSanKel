@@ -4,6 +4,7 @@ import catalogue as c
 ID='pihole'
 LABEL='Pi-hole'
 ORDER=70
+FOR_IT = (1, '')  # a person with the role `it` may get its login (B42)
 CHANGELOG='https://github.com/pi-hole/docker-pi-hole/releases'
 HOMEPAGE = ('Network', 'pi-hole', 'DNS and ad blocking', 1)
 CREDENTIALS = (None, 'FTLCONF_webserver_api_password', 'admin')

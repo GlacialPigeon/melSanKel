@@ -99,7 +99,8 @@ def spec(person: dict) -> dict:
 
 def vault_spec(data: dict, person: dict) -> dict:
     rights = {group: level(data, group, 'passwords') for group in person['groups']}
-    return {'email': person['email'], 'owner': 'owner' in person['roles'], 'it': 'it' in person['roles'], 'groups': {group: right for group, right in rights.items() if right != 'none'}}
+    manages = {'manages': person['manages']} if person.get('manages') and 'owner' not in person['roles'] else {}  # an owner has them all
+    return {**manages, 'email': person['email'], 'owner': 'owner' in person['roles'], 'it': 'it' in person['roles'], 'groups': {group: right for group, right in rights.items() if right != 'none'}}
 
 
 def was_owner(entry: dict) -> bool:

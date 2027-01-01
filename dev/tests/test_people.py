@@ -55,7 +55,7 @@ class Menu(Case):
         self.assertIn('PEOPLE\n──────\n\n  Nobody is on the list yet. The list is optional.', text)
         self.assertIn('  [1] Add a person\n  [2] Add a group\n  [3] Go back\n', text)
         self.assertIn('  What is this person? You can enter more numbers, for example 1 2.\n\n  [1] User\n      Uses the services.\n  [2] IT\n'
-                      '      Helps with the services. Cannot manage the server or other people\'s\n      accounts.\n  [3] Owner\n', text)
+                      '      Looks after the services that you choose. Does not see the files,\n      documents and passwords of others.\n  [3] Owner\n', text)
         self.assertIn('✗ The first person on the list must be an owner', text)
         self.assertIn('  Which groups? Enter the numbers, or nothing.\n\n  [1] accounting\n', text)
         self.assertIn('  ✓ Ana Example is on the list\n', text)
@@ -96,6 +96,32 @@ class Menu(Case):
         self.assertIn('✓ Username for Nextcloud and Paperless: maj.salamun\n', text)
         self.assertIn('✓ Username for Nextcloud and Paperless: maj.salamun2\n', text)
         self.assertEqual(people.load(self.root)['people'][2]['name'], 'Maj Šalamun')
+
+    def test_what_somebody_of_it_manages(self):
+        people.save(self.root, BOTH)
+        installed = [{'slug': slug} for slug in ('pihole', 'beszel', 'uptime-kuma', 'nginx-proxy-manager', 'wud', 'vaultwarden')]
+        with patch.object(base, 'apps', lambda: installed):
+            text = self.menu('1', 'Drago Example', 'drago@example.com', '2', '1 4', '', '5')
+            self.assertIn('  Which services may Drago Example manage? Enter the numbers.\n\n  [1] Pi-hole\n  [2] Beszel\n  [3] Uptime Kuma\n'
+                          '  [4] Nginx Proxy Manager  can send every address somewhere else\n  [5] What\'s Up Docker     can control the whole server\n'
+                          '  [6] All of them\n  [7] None of them\n', text)
+            self.assertEqual(people.load(self.root)['people'][2]['manages'], ['pihole', 'nginx-proxy-manager'])
+            text = self.menu('2', '3', '5', '7', '5')
+            self.assertIn('  [5] Manages: Pi-hole, Nginx Proxy Manager\n  [6] Go back\n', text)
+            self.assertIn('manage? Now: Pi-hole, Nginx Proxy Manager\n', text)
+            self.assertNotIn('manages', people.load(self.root)['people'][2])
+            self.assertIn('  [5] Manages: none\n', self.menu('2', '3', '5', '6', '5'))
+            self.assertEqual(len(people.load(self.root)['people'][2]['manages']), 5)
+            self.assertNotIn('may Drago', self.menu('2', '3', '3', '1', '5'))
+            self.assertNotIn('manages', people.load(self.root)['people'][2], 'no role it, no services')
+
+    def test_manages_in_the_file(self):
+        drago = {'name': 'Drago', 'email': 'd@example.com', 'roles': ['it'], 'manages': ['pi-hole', 'WUD']}
+        self.assertEqual(people.checked({**BOTH, 'people': [*BOTH['people'], drago]})['people'][2]['manages'], ['pihole', 'wud'])
+        for change, message in (({'manages': ['vaultwarden']}, 'Drago: the service vaultwarden is not known, use pihole, beszel'), ({'roles': ['user']}, 'Drago: only somebody with the role it can manage services'),
+                                ({'manages': {'a': 1}}, 'Drago: write manages as')):
+            with self.assertRaisesRegex(people.Problems, message):
+                people.checked({**BOTH, 'people': [*BOTH['people'], {**drago, **change}]})
 
     def test_an_address_is_there_only_once(self):
         people.save(self.root, BOTH)

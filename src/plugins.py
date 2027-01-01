@@ -105,6 +105,7 @@ INTERFACES: dict[str, dict] = {
             "publishable": callable,   # (apps, domain) -> what it can open to the internet, chosen one by one
             "ACCOUNT": str,            # the account to have ready, when it is another one than that of the domain
             "LINK": tuple,             # (name, icon, address) for the Homepage
+            "LEAVES": tuple,           # (text with {who}, address): what is left to do there when a person leaves (mlsk people)
         },
     },
     # Network system: how one of them recognises its interface, and the file and the commands that fix the address.
@@ -162,6 +163,7 @@ INTERFACES: dict[str, dict] = {
             "SETTINGS": tuple,         # folders with settings; files beside compose.yaml always are, other folders are data
             "after_restore": callable,  # (host) -> None; after the restore of this service alone
             "SERVES_DNS": bool,        # names are not resolved while it stands still
+            "FOR_IT": tuple,           # (position, what to know about it): a person with the role `it` may get its login (mlsk people)
             "logins": callable,        # (name, own .env, read .env of a service, stacks folder) -> [(entry name, (user, password))], when CREDENTIALS cannot say it
             "CHANGED_LOGINS": tuple,   # entries whose password melSanKel itself changes, so the one in Vaultwarden follows
             "monitor": callable,       # (address) -> what differs from the usual monitor of Uptime Kuma
