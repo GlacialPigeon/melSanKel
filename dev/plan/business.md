@@ -433,13 +433,21 @@ Zamisel lastnika 31. 12. 2026, za zdaj se ne dela: **osebe v botu za Telegram**,
 
 Zamisel lastnika 31. 12. 2026, za narediti: **varna prijava prek SSH**, tudi od zunaj prek domene in brez odprtih vrat (Cloudflare Tunnel, pred njim Cloudflare Access). Program vodi skozi izdelavo zasebnega in javnega ključa, zasebni ključ se lahko shrani v Vaultwarden. Nato izklopi prijavo `root` in prijavo z geslom; prijavi se lahko samo določen račun. Dostop se lahko da tudi osebi `it`. Pogoji: vsaka oseba ima svoj ključ (skupnega ključa ni mogoče odvzeti eni osebi); prijava z geslom se izklopi šele, ko prijava s ključem dokazano dela, sicer se sprememba sama vrne; `uninstall` vse vrne; do računa v skupini `docker` ali s `sudo` pride celoten strežnik, kar program pove (povezano z B42).
 
-Potrjeno 1. 1. 2027, kode še ni, besedila se še dogovorijo:
+Potrjeno in v kodi 1. 1. 2027 (`src/ssh_access.py`, `src/cli/ssh.py`, `src/acting.py`), P18 uspel na AMD64 in ARM64, na napravi še ni preizkušeno:
 
 - Uporabniki SSH imajo svoj seznam, ločen od `mlsk people`. Iz njega ne nastane račun v nobeni storitvi, vloga `it` ne da dostopa SSH.
 - Ukazi: `mlsk ssh`, `mlsk ssh setup`, `mlsk ssh users`, `mlsk ssh users add NAME`, `mlsk ssh users remove NAME`.
 - Prijava `root` je vedno onemogočena, brez vprašanja. Prijava z geslom se izklopi šele po uspešnem preizkusu ključa; brez potrditve se v 5 minutah vse vrne.
 - V 1.0 je vsak uporabnik SSH polni skrbnik (`sudo` in `docker`). Program to pove pred dodajanjem.
 - `remove` odstrani ključ, zaklene račun in prekine odprte prijave, datoteke ostanejo. Zadnjega skrbnika in sebe ni mogoče odstraniti.
+- Zasebni ključ ostane na računalniku osebe, program ga nikoli ne shrani. Začetno geslo za `sudo` se pokaže enkrat, ob prvi prijavi ga oseba zamenja.
+- `add` za osebo s seznama doda še en ključ. `remove` pri več ključih vpraša, ali gre ves dostop ali samo en ključ (ukraden računalnik).
+- Brez dejanske nove prijave s ključem zaklepa ni mogoče potrditi. Vrnitev po 5 minutah dela tudi po ponovnem zagonu strežnika.
+- Drug skrbnik uporablja `mlsk` s svojim računom: ukaz teče kot račun namestitve, v zgodovini je ime osebe. Ukaz vpraša za njegovo geslo `sudo`.
+- Račun namestitve se lahko odstrani samo kot prijava; melSanKel z njim dela naprej.
+- Odstranitev melSanKel vrne nastavitve SSH. Novi računi ostanejo in so izpisani pod `Stays`.
+- Omejitev: ukazi, ki sami od znotraj pokličejo `sudo` (`mlsk access`, nastavitev kopij), vprašajo za geslo računa namestitve, zato jih drug skrbnik brez njega ne konča. Enako velja za `install.sh` in posodobitev.
+- Seznam SSH ni v varnostni kopiji, ker velja za ta strežnik. Po obnovi na nov strežnik se `mlsk ssh setup` požene znova.
 - mPanel: stanje z `--json`, stalen `id`, zgodovina in vrsta uporabnika (`admin`, pozneje `panel` s ključem samo za dovoljene ukaze). Stanje strežnik pošilja sam, brez SSH.
 
 Narejeno, oblika potrjena 1. 1. 2027: **uvoz oseb iz CSV** (`mlsk people import FILE`, `src/people_import.py`), za podjetja s seznamom v Excelu. Na napravi še ni preizkušeno.
