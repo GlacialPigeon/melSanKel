@@ -190,7 +190,10 @@ def _change_logins(env,names):
         print('  Do it soon, and only with these commands, because melSanKel uses the passwords too:');blank_line()
         _commands(*(f'mlsk password change {module.ID}' for module in found));return
     if passwords.change(found):
-        vault_sync.save_changed(base.ROOT,base.apps(),catalogue.read_env,env)
+        try:vault_sync.save_changed(base.ROOT,base.apps(),catalogue.read_env,env)
+        except accounts_work.PROBLEMS as error:
+            _status('','The new passwords are not in Vaultwarden yet: '+accounts_work.reason(error),'error')
+            print('  Save them with:');blank_line();_commands('mlsk vault sync');return
         _status('','The new passwords are in Vaultwarden. Whoever may see them has them there now','success')
 
 def _ways_in(closed):
