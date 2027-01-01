@@ -158,13 +158,13 @@ Koda `b11b695`, Debian 13 VM, od Checkpoint `pred namestitvijo`, domena samo za 
 
 ## Krog z domeno, ki je že v uporabi (od 1. 1. 2027)
 
-Koda `4cf4d98`, od čistega Checkpointa. Druga domena lastnika v Cloudflare, `[2] Yes`. Preveri se vse, kar je prišlo v kodo po prejšnjem krogu.
+Koda `25551ca` (program enak kot `4cf4d98`), od čistega Checkpointa. Druga domena lastnika v Cloudflare, `[2] Yes`. Preveri se vse, kar je prišlo v kodo po prejšnjem krogu.
 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
 | U1 | V Cloudflare štirje zapisi za preizkus: A `@`, CNAME `www`, MX, TXT (SPF) | so na seznamu, izvoz je shranjen | PASS, slika zaslona lastnika, 1. 1. 2027 |
 | U2 | Diska `/mnt/backup` in `/mnt/server-backup` | prazna, priklopljena po ponovnem zagonu, v `/etc/fstab` enkrat | PASS, izpis 1. 1. 2027. Vrstice so bile v `fstab` štirikrat (ročno dodane), podvojene odstranjene; imena `sda`, `sdb`, `sdc` se ob zagonih menjajo, `LABEL=` je zato prava izbira |
-| U3 | `bash install.sh snapshot`, nato Checkpoint | posnetek shranjen | |
+| U3 | `bash install.sh snapshot`, nato Checkpoint | posnetek shranjen | PASS, izpis 1. 1. 2027: 354 paketov, 3075 datotek, 2 odprti vrati |
 | U4 | Začetna vprašanja: domena je v uporabi | razumljivo, povzetek pove, da je domena tudi za nekaj drugega | |
 | U5 | Po namestitvi: zapisi iz U1 | vsi štirje nespremenjeni, zraven so samo zapisi z opombo melSanKel | |
 | U6 | `mlsk ssh setup`, drug skrbnik, odvzem | kot v P18, še z Windows | |
