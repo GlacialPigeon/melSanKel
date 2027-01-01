@@ -336,21 +336,42 @@ assert {item['name'] for item in json.loads(bor.bw('list', 'items'))} == {'Nextc
 print('OK    Vaultwarden: after the confirmation Bor sees his passwords and those of the group', flush=True)
 
 # Somebody of IT gets the login of a service of the server, and only that one (B42).
-def manages(*services):
+def manages(*services, answers=('1',)):
     data = people.load(STACKS)
     person = next(person for person in data['people'] if person['id'] == 'p-bor')
     person['roles'] = ['user', 'it'] if services else ['user']
     person.pop('manages', None)
     people.save(STACKS, {**data, 'people': [{**one, **({'manages': [*services]} if one is person and services else {})} for one in data['people']]})
-    text = mlsk('apply', '1')
+    text = mlsk('apply', *answers)
     bor.bw('sync')
     return text, {item['name'] for item in json.loads(bor.bw('list', 'items'))} - {'Nextcloud', 'Paperless', 'Bank'}
 
 
 assert manages('pihole')[1] == {'Pi-hole'} and manages('pihole', 'beszel')[1] == {'Pi-hole', 'Beszel'}
-text, seen = manages('beszel')
+NEW_ONES = {}
+
+
+def new_passwords(modules):  # what `mlsk password change` does in the service itself is P17
+    for module in modules:
+        NEW_ONES[module.LABEL] = accounts.new_password()
+        base.env_update(module.ID, {module.CREDENTIALS[1]: NEW_ONES[module.LABEL]})
+        vault_sync.new_password(STACKS, module.ID).touch()
+    return modules
+
+
+def login_of(person, name):
+    return next(item['login']['password'] for item in json.loads(person.bw('list', 'items')) if item['name'] == name)
+
+
+command.passwords.change = new_passwords
+text, seen = manages('beszel', answers=('1', '2'))
+assert 'mlsk password change pihole' in text and not NEW_ONES, text
+manages('pihole', 'beszel')
+text, seen = manages('beszel', answers=('1', '1'))
+ana.bw('sync')
+assert 'The new passwords are in Vaultwarden' in text and login_of(ana, 'Pi-hole') == NEW_ONES['Pi-hole'], text
 assert seen == {'Beszel'} and 'may still remember' in text and '\n      Pi-hole\n' in text and '\n      Beszel\n' not in text, (seen, text)
-text, seen = manages()
+text, seen = manages(answers=('1', '1'))
 assert not seen and '\n      Beszel\n' in text, (seen, text)
 with opened() as environment:
     shared = json.loads(vault_sync.cli(['list', 'items', '--collectionid', groups['melsankel-server']], environment).stdout)
