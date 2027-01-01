@@ -63,7 +63,7 @@ Predlagana razdelitev (lastnik je še ni potrdil). 1. krog na Debian VM (DuckDNS
 
 - Krog na Debian 13 VM z domeno, ki je že v uporabi, je končan do odstranitve (U1 do U11 v `dev/device-tests/business-debian-13-vm.md`, koda `2c6076c` do `b397b37`). Štirje prvotni zapisi domene so bili ves čas nespremenjeni.
 - V kodi so popravki vseh najdb tega kroga (67, 97 do 116). Obnova s Sambe s to kodo (`33b59aa`) je uspela, 1. 1. 2027.
-- Naslednje: preostanek U12 na obnovljenem strežniku (110, 111, 112, izvoz iz Cloudflare) in popravki 117 do 125, ki so v kodi.
+- Krog U1 do U12 je končan, tudi 129 in 130 sta potrjena na VM (`c3c35bc`). Ob naslednji odstranitvi in obnovi preveri še 117, 118 in 127, ob priložnosti obvestilo iz 130.
 - CI: P16 je na `ffe38e5` uspel v celoti (1. 1. 2027), P18 (SSH) na `2c6076c` na Ubuntu 24.04 in v navideznem Debian 13, z 123 in 124 spet 1. 1. 2027. P16 teče samo na AMD64 (na ARM64 ni KVM). Na `33b59aa` in `2fc70af` je vse do odstranitve uspelo, obnova na novem strežniku se je ustavila, ker Docker Hub skupnemu naslovu GitHuba ni dovolil več prenosov. Drugi strežnik zato zdaj jemlje slike tudi iz kopije pri Googlu.
 - VM je na WiFi gostitelja, zato rezervacija v usmerjevalniku zanj ne deluje (datoteka naprave, 8 in 10). Naslov je nastavljen na strežniku.
 - Raspberry Pi in VM lahko tečeta hkrati, ker imata različni domeni in različna bota.
