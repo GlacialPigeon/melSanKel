@@ -42,17 +42,18 @@ class Command:
     runtime: bool = True                  # load the saved settings before the handler runs
     docker: bool = False                  # does nothing useful without Docker: a session without access is told so first
     rows: list = field(default_factory=list)  # (section, order, usage, description) lines of `mlsk help`
+    also: tuple = ()                      # other words that people type for it; they only lead to it
 
 
 _COMMANDS: dict[str, Command] = {}
 
 
-def command(name, *, setup=None, help=None, internal=False, runtime=True, docker=False, rows=()):
+def command(name, *, setup=None, help=None, internal=False, runtime=True, docker=False, rows=(), also=()):
     """Decorator for the function that runs a command. The function takes the parsed arguments."""
     def register(handler):
         if name in _COMMANDS:
             raise RuntimeError(f"the command '{name}' is registered twice")
-        _COMMANDS[name] = Command(name, handler, setup, help, internal, runtime, docker, list(rows))
+        _COMMANDS[name] = Command(name, handler, setup, help, internal, runtime, docker, list(rows), tuple(also))
         return handler
     return register
 
@@ -63,6 +64,16 @@ def get(name):
 
 def visible():
     return [c for c in _COMMANDS.values() if not c.internal]
+
+
+def similar(word, most=3):
+    """The commands that somebody may have meant, the likeliest first."""
+    import difflib
+    word, known = word.casefold(), [c for c in visible() if c.rows]
+    close = difflib.get_close_matches(word, [c.name for c in known], n=most, cutoff=0.6)
+    found = [*(c for c in known if word in c.also), *(next(c for c in known if c.name == name) for name in close),
+             *(c for c in known if any(word in usage.casefold().split() for _, _, usage, _ in c.rows))]
+    return list({c.name: c for c in found}.values())[:most]
 
 
 def internal():

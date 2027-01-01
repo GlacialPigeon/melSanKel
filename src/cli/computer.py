@@ -96,7 +96,7 @@ def remove(name=None):
 def _setup(q):
     q.add_argument('action',nargs='?',choices=['add','remove']);q.add_argument('name',nargs='*')
 
-@registry.command('computer', docker=True, setup=_setup, rows=[('ACCOUNTS AND SERVICES', 345, 'mlsk computer', 'The Windows computers that are backed up'), ('ACCOUNTS AND SERVICES', 346, 'mlsk computer add NAME', 'Adds one and shows how to install the program on it'), ('ACCOUNTS AND SERVICES', 347, 'mlsk computer remove NAME', 'Removes one')])
+@registry.command('computer',also=('computers','urbackup','pc'),docker=True, setup=_setup, rows=[('ACCOUNTS AND SERVICES', 345, 'mlsk computer', 'The Windows computers that are backed up'), ('ACCOUNTS AND SERVICES', 346, 'mlsk computer add NAME', 'Adds one and shows how to install the program on it'), ('ACCOUNTS AND SERVICES', 347, 'mlsk computer remove NAME', 'Removes one')])
 def _run_computer(a):
     _ready()
     name=' '.join(a.name).strip() or None

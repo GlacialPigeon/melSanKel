@@ -1,18 +1,21 @@
 """Small, explicit melSanKel operations on the core services."""
 import argparse
+import contextlib
 import importlib
 import os
+import re
 import select
 import subprocess
 import sys
 import tarfile
 from pathlib import Path
+import acting
 import docker_access
 import interaction
 import cli.base as base
 import plugins
 import cli.registry as registry
-from terminal_format import blank_line, color as _terminal_color, columns as _columns, heading as _heading, help_rows as _help_rows, command_block as _commands
+from terminal_format import blank_line, color as _terminal_color, status as _status, columns as _columns, heading as _heading, help_rows as _help_rows, command_block as _commands
 from terminal_format import output as print
 
 # Every file of cli/ except these is an area that registers commands: a new area is one new file.
@@ -68,10 +71,45 @@ def _internal_arguments(a):
     return own
 
 
+class Wrong(Exception):
+    """What argparse says about a command that it cannot read."""
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise Wrong(message)
+
+
+def _first_row(command):
+    return min(command.rows, key=lambda row: (len(row[2].split()), row[1]))
+
+
+def _say_wrong(arguments, message):
+    """In the words of a person, with the help of this command below it. Everything goes to the error output."""
+    with contextlib.redirect_stdout(sys.stderr):
+        name = arguments[0]
+        command = next((c for c in registry.visible() if c.name == name), None)
+        if command is None:
+            found = registry.similar(name)
+            _status('', f'There is no command "{name}".' + (' Did you mean:' if found else ''), 'error')
+            blank_line()
+            if found:
+                _columns([(_terminal_color('mlsk ' + c.name, 'cyan'), _first_row(c)[3]) for c in found], indent='    ')
+                blank_line()
+            print('  All commands: mlsk help')
+        else:
+            unknown = re.search(r"invalid choice: '(.*?)' \(choose|unrecognized arguments: (.*)", message, re.DOTALL)
+            _status('', f'mlsk {name} ' + (f'does not know "{unknown[1] or unknown[2]}"' if unknown else 'needs more than that'
+                                            if 'arguments are required' in message or 'expected one argument' in message else f'cannot be used like this: {message}'), 'error')
+            if command.rows:
+                help_topic(name)
+    raise SystemExit(2)
+
+
 def build_parser():
     """The parser of `mlsk` with every visible command (also read by the tab completion and by `mlsk help NAME`)."""
     _load_areas()
-    p = argparse.ArgumentParser(prog='mlsk', description=__doc__)
+    p = _Parser(prog='mlsk', description=__doc__)
     sp = p.add_subparsers(dest='cmd', required=True)
     for command in registry.visible():
         q = sp.add_parser(command.name, **({'help': command.help} if command.help else {}))
@@ -134,8 +172,20 @@ def main():
         return
     if sys.argv[1] not in ('uninstall', 'clean'):
         plugins.stop_if_broken()  # an uninstall must work even with a broken plugin
+    arguments = sys.argv[1:]
+    listed = next((c for c in registry.visible() if c.name == arguments[0] and c.rows), None)
+    if listed and (arguments[1:] == ['help'] or {'-h', '--help'} & {*arguments[1:]}):
+        help_topic(listed.name)
+        return
     p, _ = build_parser()
-    a = p.parse_args()
+    try:
+        a = p.parse_args()
+    except Wrong as wrong:
+        if arguments[0] == 'internal':
+            _status('', f'mlsk internal: {wrong}', 'error', file=sys.stderr)
+            raise SystemExit(2)
+        _say_wrong(arguments, str(wrong))
+    acting.as_root(arguments)
     if a.cmd == 'internal':
         a = _internal_arguments(a)
     command = registry.get(a.cmd)

@@ -227,7 +227,7 @@ def _failed(action,*arguments,service='paperless'):
 def _setup_extra(q):
     q.add_argument('action',nargs='?',choices=['add','remove']);q.add_argument('name',nargs='?')
 
-@registry.command('extra', docker=True, setup=_setup_extra, rows=[('ACCOUNTS AND SERVICES', 340, 'mlsk extra', 'Shows the extras'), ('ACCOUNTS AND SERVICES', 341, 'sudo mlsk extra add NAME', 'Adds one'), ('ACCOUNTS AND SERVICES', 342, 'sudo mlsk extra remove NAME', 'Removes one')])
+@registry.command('extra',also=('extras','install','add'),docker=True, setup=_setup_extra, rows=[('ACCOUNTS AND SERVICES', 340, 'mlsk extra', 'Shows the extras'), ('ACCOUNTS AND SERVICES', 341, 'sudo mlsk extra add NAME', 'Adds one'), ('ACCOUNTS AND SERVICES', 342, 'sudo mlsk extra remove NAME', 'Removes one')])
 def _run_extra(a):
     if not a.action:return show()
     base.require_root()

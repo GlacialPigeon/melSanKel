@@ -266,6 +266,6 @@ def _run_selftest(a):
 def _setup_doctor(q):
     q.add_argument('--all', action='store_true')
 
-@registry.command('doctor', setup=_setup_doctor, rows=[('GET STARTED', 20, 'mlsk doctor [--all]', 'Find out why something does not work: services, Tailscale, ntfy, certificate, files, blocked names, storage (--all: every detail)')])
+@registry.command('doctor',also=('fix','check'),setup=_setup_doctor, rows=[('GET STARTED', 20, 'mlsk doctor [--all]', 'Find out why something does not work: services, Tailscale, ntfy, certificate, files, blocked names, storage (--all: every detail)')])
 def _run_doctor(a):
     doctor(a.all)

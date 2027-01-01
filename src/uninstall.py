@@ -101,7 +101,7 @@ class NotRecognised(RuntimeError):
 
 
 def refuse_unknown_folders(root: Path, details: dict, read=None) -> None:
-    replaced=set(replaced_folders(details["tracked_file_changes"]))
+    replaced=set(replaced_folders(details.get("tracked_file_changes",[])))
     if not replaced or not shutil.which('docker'):
         return
     ok,listed=(read or _read)(['docker','ps','--format','{{.Label "com.docker.compose.project.working_dir"}}'])

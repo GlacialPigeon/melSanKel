@@ -248,7 +248,7 @@ def _setup(q):
     q.add_argument('action',nargs='?',choices=['setup','add','remove']);q.add_argument('name',nargs='*')
     q.add_argument('--json',action='store_true')
 
-@registry.command('ssh',setup=_setup,rows=[('ACCOUNTS AND SERVICES',351,'mlsk ssh','Who can sign in to this server with SSH, and whether it is safe'),
+@registry.command('ssh',also=('users','user','login','keys','key','root','admin'),setup=_setup,rows=[('ACCOUNTS AND SERVICES',351,'mlsk ssh','Who can sign in to this server with SSH, and whether it is safe'),
                                            ('ACCOUNTS AND SERVICES',352,'mlsk ssh setup','Sign in with a key. Passwords and root are turned off'),
                                            ('ACCOUNTS AND SERVICES',354,'mlsk ssh add NAME','A new administrator of the server, or one more key'),
                                            ('ACCOUNTS AND SERVICES',355,'mlsk ssh remove NAME','Takes the access to the server away, the files stay')])

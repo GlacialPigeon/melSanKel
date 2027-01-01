@@ -72,6 +72,6 @@ def show(as_json=False):
 def _setup_status(q):
     q.add_argument('--json',action='store_true')
 
-@registry.command('status',docker=True,setup=_setup_status,rows=[('GET STARTED',25,'mlsk status','The state of the server on one page: services, disk, backup, updates (--json: for another program)')])
+@registry.command('status',also=('state','health'),docker=True,setup=_setup_status,rows=[('GET STARTED',25,'mlsk status','The state of the server on one page: services, disk, backup, updates (--json: for another program)')])
 def _run_status(a):
     show(a.json)

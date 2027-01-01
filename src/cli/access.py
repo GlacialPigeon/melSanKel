@@ -100,7 +100,7 @@ def _run_access_way(a):
 def _setup_access(q):
     q.add_argument('topic',nargs='?',choices=['dns'],help='dns: what to do when the services do not open in some other Wi-Fi')
 
-@registry.command('access', setup=_setup_access, rows=[('GET STARTED', 45, 'mlsk access', 'Reach your services from outside: what is on, and adding Cloudflare or Tailscale'),
+@registry.command('access',also=('cloudflare','tailscale','tunnel','outside','vpn'),setup=_setup_access, rows=[('GET STARTED', 45, 'mlsk access', 'Reach your services from outside: what is on, and adding Cloudflare or Tailscale'),
                                                        ('GET STARTED', 46, 'mlsk access dns', 'When the services do not open in some other Wi-Fi: the nameserver in Tailscale')])
 def _run_access(a):
     if not sys.stdin.isatty():base.abort('Run this in an interactive terminal:','mlsk access')

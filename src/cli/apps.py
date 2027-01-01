@@ -24,7 +24,7 @@ def _setup_app(q):
     q.add_argument('--json', action='store_true', help='list: print JSON instead of the table')
 
 
-@registry.command('app', docker=True, setup=_setup_app, help='Add, deploy and remove your own applications', runtime=False, rows=[
+@registry.command('app',also=('apps','deploy'),docker=True, setup=_setup_app, help='Add, deploy and remove your own applications', runtime=False, rows=[
     (SECTION, 70, 'sudo mlsk app wizard', 'Add your own application step by step: a Docker image or a folder with a Compose file'),
     (SECTION, 75, 'sudo mlsk app apply DIR', 'Add every application of a folder, one after the other; each has its own folder with a compose.yaml'),
     (SECTION, 80, 'sudo mlsk app deploy APP', 'Start an application that you added: with its address, its monitor and its link on Homepage'),

@@ -57,6 +57,6 @@ def show_people(name='',everything=False,as_json=False):
 def _setup(q):
     q.add_argument('--all',action='store_true');q.add_argument('--json',action='store_true')
 
-@registry.command('history',setup=_setup,rows=[('ACCOUNTS AND SERVICES',379,'mlsk history [--all]','What changed on this server, when and who did it (--json: for another program)')])
+@registry.command('history',also=('journal',),setup=_setup,rows=[('ACCOUNTS AND SERVICES',379,'mlsk history [--all]','What changed on this server, when and who did it (--json: for another program)')])
 def _run_history(a):
     show_changes(a.all,a.json)

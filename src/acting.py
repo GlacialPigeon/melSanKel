@@ -12,7 +12,7 @@ from pathlib import Path
 
 PERSON = 'MLSK_PERSON'  # who it is, when the command runs for the account of the installation
 AS_ROOT = ('ssh',)      # changes the system itself, so sudo comes first
-WITHOUT = ('help', '-h', '--help')
+HELP = ('help', '-h', '--help')
 
 
 def person() -> str:
@@ -35,19 +35,26 @@ def command(program: Path, arguments: list, *, uid=None) -> list | None:
         owner = pwd.getpwuid(program.parent.stat().st_uid)
     except (KeyError, OSError):
         return None
-    if owner.pw_uid == 0 or not arguments or arguments[0] in WITHOUT or arguments[:2] == ['internal', 'complete']:
+    if owner.pw_uid == 0 or not arguments or arguments[0] in HELP or arguments[1:2] and arguments[1] in HELP or arguments[:2] == ['internal', 'complete']:
         return None
     if uid == 0:
         if os.environ.get('SUDO_USER') and person() not in ('', owner.pw_name):
             os.environ[PERSON] = person()
             os.environ.update(SUDO_USER=owner.pw_name, SUDO_UID=str(owner.pw_uid), SUDO_GID=str(owner.pw_gid))
         return None
-    if arguments[0] in AS_ROOT:
-        return ['sudo', '--', sys.executable, str(program), *arguments]
     if uid == owner.pw_uid:
         return None
+    if arguments[0] in AS_ROOT:
+        return ['sudo', '--', sys.executable, str(program), *arguments]
     peer = os.environ.get('SSH_CONNECTION', '')
     return ['sudo', '-H', '-u', owner.pw_name, '--', 'env', f'{PERSON}={person()}', *([f'MLSK_SSH_PEER={peer}'] if peer else []), sys.executable, str(program), *arguments]
+
+
+def as_root(arguments: list) -> None:
+    """Called when the command can be read, so a wrong one is said before sudo asks for a password."""
+    if arguments[0] in AS_ROOT and os.geteuid() != 0:
+        sys.stdout.flush()
+        os.execvp('sudo', ['sudo', '--', sys.executable, str(Path(sys.argv[0]).resolve()), *arguments])
 
 
 def go_on(program: Path, arguments: list) -> None:

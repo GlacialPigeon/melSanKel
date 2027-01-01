@@ -266,8 +266,13 @@ class Acting(unittest.TestCase):
         self.assertEqual(self.ask(['status', '--json'], 1001)[0][:7], ['sudo', '-H', '-u', 'gregor', '--', 'env', 'MLSK_PERSON=drago'])
         for quiet in ([], ['help'], ['internal', 'complete', '--', 'st']):
             self.assertIsNone(self.ask(quiet, 1001)[0])
-        for uid in (1000, 1001):
-            self.assertEqual(self.ask(['ssh', 'setup'], uid)[0][:2], ['sudo', '--'])
+        self.assertEqual(self.ask(['ssh', 'setup'], 1001)[0][:2], ['sudo', '--'])
+        self.assertIsNone(self.ask(['ssh', 'setup'], 1000)[0], 'the command is read first')
+        self.assertIsNone(self.ask(['ssh', 'help'], 1001)[0])
+        for arguments, uid, wanted in ((['ssh', 'setup'], 1000, 1), (['ssh'], 0, 0), (['status'], 1000, 0)):
+            with patch.object(acting.os, 'geteuid', lambda: uid), patch.object(acting.os, 'execvp') as go:
+                acting.as_root(arguments)
+            self.assertEqual(go.call_count, wanted, arguments)
 
     def test_with_sudo(self):
         other, env = self.ask(['backup', 'now'], 0, SUDO_USER='drago', SUDO_UID='1001')

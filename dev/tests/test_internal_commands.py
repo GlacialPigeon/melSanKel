@@ -21,7 +21,7 @@ def run(*args):
 # The old names are gone (no compatibility); the new form is known to the parser.
 for name in INTERNAL:
     old = run(name)
-    assert old.returncode == 2 and 'invalid choice' in old.stderr, (name, old.stderr)
+    assert old.returncode == 2 and 'There is no command' in old.stderr and 'usage' not in old.stderr, (name, old.stderr)
 assert run('internal', 'nothing').returncode == 2
 assert run('internal').returncode == 2
 

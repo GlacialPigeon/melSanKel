@@ -34,7 +34,7 @@ def service_reason(error):
 def _setup(p):
     p.add_argument('action',choices=['change']);p.add_argument('service',nargs='*')
 
-@registry.command('password', docker=True, setup=_setup, rows=[('ACCOUNTS AND SERVICES', 349, 'mlsk password change SERVICE', 'Makes a new password for a service of the server, for example when somebody knows it who should not')])
+@registry.command('password',also=('passwords','passwd'),docker=True, setup=_setup, rows=[('ACCOUNTS AND SERVICES', 349, 'mlsk password change SERVICE', 'Makes a new password for a service of the server, for example when somebody knows it who should not')])
 def _run_password(a):
     found=offered();name=' '.join(a.service).strip().casefold()
     if name:

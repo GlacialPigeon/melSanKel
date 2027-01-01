@@ -381,7 +381,7 @@ def _setup_uninstall(q):
     q.add_argument('--json', action='store_true', help=argparse.SUPPRESS)
     q.add_argument('--over-tailscale', action='store_true', help='Remove although this session runs through Tailscale and will end')
 
-@registry.command('uninstall', setup=_setup_uninstall, rows=[('BACKUP AND MAINTENANCE', 600, 'mlsk uninstall --dry-run', 'Preview what will be removed'), ('BACKUP AND MAINTENANCE', 610, 'mlsk uninstall', 'Remove melSanKel and everything it installed. Type the host name to confirm; backups are never touched')])
+@registry.command('uninstall',also=('remove','delete'),setup=_setup_uninstall, rows=[('BACKUP AND MAINTENANCE', 600, 'mlsk uninstall --dry-run', 'Preview what will be removed'), ('BACKUP AND MAINTENANCE', 610, 'mlsk uninstall', 'Remove melSanKel and everything it installed. Type the host name to confirm; backups are never touched')])
 def _run_uninstall(a):
     if os.geteuid()!=0:
         if not shutil.which('sudo'):
@@ -398,7 +398,7 @@ def _run_uninstall(a):
 def _setup_list(q):
     q.add_argument('--all', action='store_true')
 
-@registry.command('list', docker=True, setup=_setup_list, rows=[('GET STARTED', 50, 'mlsk list [--all]', 'List the services with their state and address (--all: also the containers, how long they run and their ports)')])
+@registry.command('list',also=('services','ls','ps','addresses'),docker=True, setup=_setup_list, rows=[('GET STARTED', 50, 'mlsk list [--all]', 'List the services with their state and address (--all: also the containers, how long they run and their ports)')])
 def _run_list(a):
     list_services(a.all)
 
@@ -426,7 +426,7 @@ def _run_start(a):
 def _setup_logs(q):
     q.add_argument('slug')
 
-@registry.command('logs', docker=True, setup=_setup_logs, rows=[('START AND STOP', 290, 'mlsk logs SERVICE', 'Follow its recent logs')])
+@registry.command('logs',also=('log',),docker=True, setup=_setup_logs, rows=[('START AND STOP', 290, 'mlsk logs SERVICE', 'Follow its recent logs')])
 def _run_logs(a):
     show_logs(a.slug)
 
@@ -449,7 +449,7 @@ def _run_repair(a):
     elif a.service=='files':repair_files()
     else:repair_dns()
 
-@registry.command('updates', docker=True, rows=[('ACCOUNTS AND SERVICES', 369, 'mlsk updates', "List the updates that What's Up Docker found, with their kind (major, minor, patch, digest)")])
+@registry.command('updates',also=('update','upgrade'),docker=True, rows=[('ACCOUNTS AND SERVICES', 369, 'mlsk updates', "List the updates that What's Up Docker found, with their kind (major, minor, patch, digest)")])
 def _run_updates(a):
     updates()
 

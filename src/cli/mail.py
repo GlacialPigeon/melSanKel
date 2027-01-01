@@ -268,7 +268,7 @@ def _setup(q):
     q.add_argument('action',nargs='?',choices=['on','off','test','devices'])
     q.add_argument('value',nargs='?',choices=['on','off'])
 
-@registry.command('mail',setup=_setup,docker=True,rows=[('MAIL',700,'mlsk mail','Shows where mail goes'),
+@registry.command('mail',also=('email','smtp','mailpit'),setup=_setup,docker=True,rows=[('MAIL',700,'mlsk mail','Shows where mail goes'),
                                                          ('MAIL',701,ON,'Sends mail to the people on your list'),
                                                          ('MAIL',702,OFF,'Keeps all mail on this server'),
                                                          ('MAIL',703,'sudo mlsk mail test','Sends a test message to one person or everybody'),

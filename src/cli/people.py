@@ -370,7 +370,7 @@ def _setup(q):
     q.add_argument('action',nargs='?',choices=['edit','import','apply','confirm','remove','delete','history']);q.add_argument('name',nargs='*')
     q.add_argument('--all',action='store_true');q.add_argument('--json',action='store_true')
 
-@registry.command('people',setup=_setup,rows=[('ACCOUNTS AND SERVICES',370,'mlsk people','The list of people for mail and accounts: add, change, remove'),
+@registry.command('people',also=('users','user','accounts','account','person','import'),setup=_setup,rows=[('ACCOUNTS AND SERVICES',370,'mlsk people','The list of people for mail and accounts: add, change, remove'),
                                               ('ACCOUNTS AND SERVICES',371,'mlsk people edit','The whole list in a text editor, for many people at once'),
                                               ('ACCOUNTS AND SERVICES',372,'mlsk people import FILE','Adds many people at once from a CSV file, for example from Excel'),
                                               ('ACCOUNTS AND SERVICES',373,'mlsk people apply','Creates and changes the accounts of the people on the list'),

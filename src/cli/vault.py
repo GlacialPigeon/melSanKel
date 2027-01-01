@@ -260,7 +260,7 @@ def _setup_vault(q):
     q.add_argument('state', nargs='?')
     q.add_argument('minutes', nargs='?')
 
-@registry.command('vault', setup=_setup_vault, rows=[('ACCOUNTS AND SERVICES', 300, 'mlsk vault sync', 'Save service logins in Vaultwarden'), ('ACCOUNTS AND SERVICES', 310, 'sudo mlsk vault signups open [MINUTES]', 'Allow new accounts for a short time (closes itself, default 15)'), ('ACCOUNTS AND SERVICES', 350, 'mlsk vault signups close', 'Close new accounts now'), ('ACCOUNTS AND SERVICES', 360, 'sudo mlsk vault admin enable [MINUTES]', 'Turn on the Vaultwarden admin page for a short time (it turns off by itself, default 60)'), ('ACCOUNTS AND SERVICES', 365, 'mlsk vault admin disable', 'Turn off the admin page now'), ('ACCOUNTS AND SERVICES', 366, 'sudo mlsk vault push [off]', 'A change in Vaultwarden shows up at once on every phone')])
+@registry.command('vault',also=('vaultwarden','bitwarden'),setup=_setup_vault, rows=[('ACCOUNTS AND SERVICES', 300, 'mlsk vault sync', 'Save service logins in Vaultwarden'), ('ACCOUNTS AND SERVICES', 310, 'sudo mlsk vault signups open [MINUTES]', 'Allow new accounts for a short time (closes itself, default 15)'), ('ACCOUNTS AND SERVICES', 350, 'mlsk vault signups close', 'Close new accounts now'), ('ACCOUNTS AND SERVICES', 360, 'sudo mlsk vault admin enable [MINUTES]', 'Turn on the Vaultwarden admin page for a short time (it turns off by itself, default 60)'), ('ACCOUNTS AND SERVICES', 365, 'mlsk vault admin disable', 'Turn off the admin page now'), ('ACCOUNTS AND SERVICES', 366, 'sudo mlsk vault push [off]', 'A change in Vaultwarden shows up at once on every phone')])
 def _run_vault(a):
     if a.action=='signups':
         if a.state=='open':vault_signups_open(a.minutes)
