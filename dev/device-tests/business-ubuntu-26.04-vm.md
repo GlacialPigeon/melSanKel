@@ -6,7 +6,7 @@ Navodila za chat: `dev/plan/handoff-business.md`. Rezultate vpisuje Claude iz iz
 |---|---|
 | Datum | |
 | Sistem | Ubuntu Server 26.04 LTS brez namizja |
-| Naprava | VM v Hyper-V, External switch, 4 jedra, 8 GB stalnega pomnilnika, diski kot pri Debian VM |
+| Naprava | VM v Hyper-V (gostitelj ima 8 GB pomnilnika), External switch, 2 jedri, 5000 MB pomnilnika, dinamični navidezni diski: sistem 80 GB, 250 GB za kopije računalnikov, 50 GB za kopije strežnika. Diska za kopije sta prazna in nepriklopljena, `git` še ni nameščen (1. 1. 2027) |
 | Veja | `feat/business` |
 | Izbire (predlog) | brez domene, samo to omrežje; nič od zunaj; vse poslovne storitve; ntfy in Telegram; kopije na `/mnt/server-backup` in na Sambo |
 | **Rezultat** | |
@@ -29,6 +29,14 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | C3 | Datoteka, PDF, gesla in potrdilo | vse je kot prej, računalnik in telefon ne potrebujeta novega potrdila | |
 | D1 | Ponovni zagon in izklop VM (`Stop-VM -TurnOff`) | storitve delajo, sporočilo pove vzrok | |
 | D2 | `bash install.sh uninstall`, `bash install.sh reset`, `bash install.sh snapshot diff` | razlik ni, netplan je tak kot prej | |
+
+### Dodatno v tem krogu (dogovorjeno 1. 1. 2027)
+
+- Debian VM in ta VM zaradi pomnilnika gostitelja ne tečeta hkrati. Naslov naj bo drug kot pri Debian VM, bot za Telegram nov.
+- Pomnilnik naj bo stalen (Dynamic Memory izklopljen): preveri `dynamic_memory()` iz najdbe 96 in opozorilo o pomnilniku pri dodatkih (84).
+- UrBackup z diskom 250 GB: cela slika diska C računalnika `ServisPC` (zasedenih 61 GB od 200 GB). Pred tem na računalniku odstrani program prejšnjega strežnika (133). Če so navidezni diski na istem disku C, slike ne delaj tja: program bi kopiral disk, na katerega hkrati piše.
+- Na VM preveri še 117, 118, 130 (obvestilo po eni uri), 132, 134 in 137, `mlsk ssh` in uvoz oseb.
+- Odprto iz P7: ali Nginx Proxy Manager zasebni ključ potrdila izpiše v svoj dnevnik (samo način brez domene).
 
 ## Najdeno in popravljeno
 
