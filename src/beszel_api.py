@@ -56,6 +56,21 @@ def login(address, email, password, opener=None):
         raise BeszelError('Beszel gave an unexpected answer to the login.') from None
 
 
+def change_password(address, email, password, new, opener=None):
+    """The user, and the administrator of the database behind it, which Beszel makes with the same login. Every open session ends."""
+    changed = {'oldPassword': password, 'password': new, 'passwordConfirm': new}
+    try:
+        answer = request(address, 'POST', '/api/collections/_superusers/auth-with-password', {'identity': email, 'password': password}, opener=opener)
+    except BeszelError as error:
+        if 'HTTP 400' not in str(error):
+            raise
+        answer = None  # there is none with this login
+    token, user = login(address, email, password, opener)
+    request(address, 'PATCH', '/api/collections/users/records/' + urllib.parse.quote(user), changed, token=token, opener=opener)
+    if answer:
+        request(address, 'PATCH', '/api/collections/_superusers/records/' + urllib.parse.quote(answer['record']['id']), changed, token=answer['token'], opener=opener)
+
+
 def public_key(address, token, opener=None):
     """The public SSH key of the hub; the agent accepts only this key."""
     key = request(address, 'GET', '/api/beszel/info', token=token, opener=opener).get('key', '')

@@ -164,6 +164,7 @@ INTERFACES: dict[str, dict] = {
             "after_restore": callable,  # (host) -> None; after the restore of this service alone
             "SERVES_DNS": bool,        # names are not resolved while it stands still
             "FOR_IT": tuple,           # (position, what to know about it): a person with the role `it` may get its login (mlsk people)
+            "change_password": callable,  # (new) -> None: a new password in the service and its .env, or an error and the old one (service_password.py)
             "logins": callable,        # (name, own .env, read .env of a service, stacks folder) -> [(entry name, (user, password))], when CREDENTIALS cannot say it
             "CHANGED_LOGINS": tuple,   # entries whose password melSanKel itself changes, so the one in Vaultwarden follows
             "monitor": callable,       # (address) -> what differs from the usual monitor of Uptime Kuma

@@ -184,6 +184,13 @@ def sync(root, apps, read_env):
         if not saved and not changed:
             status('','The logins of all services are in Vaultwarden already','success')
 
+def save_changed(root, apps, read_env, env):
+    """The same inside a session that is open already, without a word. Returns the names of the entries with a new password."""
+    with Progress('Saving the new passwords') as progress:
+        _,changed=_save(root,apps,read_env,env,progress)
+        progress.clear()
+    return changed
+
 def _server_collection(env):
     """The collection that has the logins of the server since `mlsk people apply` (vault_people.keep_server_logins), or None."""
     found=json.loads(cli(['list','collections'],env).stdout or '[]')

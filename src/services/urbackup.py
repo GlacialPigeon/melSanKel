@@ -86,6 +86,39 @@ def kept_in(root):
 NOT_IN_BACKUP = ('/backups',)  # the folder inside the container that the backup of the server leaves out
 
 
+def _set_password(folder):
+    """With the login from .env. Only while the service does not run."""
+    import yaml
+    image = yaml.safe_load((folder / 'compose.yaml').read_text())['services']['app']['image']
+    done = subprocess.run(['docker', 'run', '--rm', '--network', 'none', '--env-file', str(folder / '.env'), '-v', f'{folder}/db:/var/urbackup', '--entrypoint', 'bash', image, '-c',
+                           # The file of Compose has the values in quotes, `docker run` takes them as they are.
+                           'strip() { local v="${1%\\"}"; echo "${v#\\"}"; }; export PUID="$(strip "$PUID")" PGID="$(strip "$PGID")"; '
+                           'exec /usr/bin/entrypoint.sh reset-admin-pw -a "$(strip "$URBACKUP_USER")" -p "$(strip "$URBACKUP_PASSWORD")"'], capture_output=True, text=True)
+    if done.returncode:
+        raise RuntimeError('The password of UrBackup could not be set')
+
+
+def change_password(new):
+    """A backup of a computer that is running starts again later."""
+    import cli.base as base
+    import service_password
+    old = c.read_env(base.ROOT / ID / '.env')['URBACKUP_PASSWORD']
+
+    def put(password):
+        base.compose(ID, 'stop')
+        try:
+            base.env_update(ID, {'URBACKUP_PASSWORD': password})
+            _set_password(base.ROOT / ID)
+        finally:
+            service_password.with_settings(ID, {})
+        api(base.ROOT).login()
+    try:
+        put(new)
+    except BaseException:
+        put(old)
+        raise
+
+
 def build(shared):
     """Creates the App of this service. `shared` carries values that a later service needs."""
     place = c.EXTRAS.get(OPTION['key'], SERVER)
@@ -142,14 +175,10 @@ def before_start():
             os.chown(target, c.USER_UID, c.USER_GID)
     if (folder / 'db/backup_server_settings.db').exists():
         return
-    import yaml
-    image = yaml.safe_load((folder / 'compose.yaml').read_text())['services']['app']['image']
-    done = subprocess.run(['docker', 'run', '--rm', '--network', 'none', '--env-file', str(folder / '.env'), '-v', f'{folder}/db:/var/urbackup', '--entrypoint', 'bash', image, '-c',
-                           # The file of Compose has the values in quotes, `docker run` takes them as they are.
-                           'strip() { local v="${1%\\"}"; echo "${v#\\"}"; }; export PUID="$(strip "$PUID")" PGID="$(strip "$PGID")"; '
-                           'exec /usr/bin/entrypoint.sh reset-admin-pw -a "$(strip "$URBACKUP_USER")" -p "$(strip "$URBACKUP_PASSWORD")"'], capture_output=True, text=True)
-    if done.returncode:
-        raise RuntimeError('The password of UrBackup could not be set, so it was not started.')
+    try:
+        _set_password(folder)
+    except RuntimeError as error:
+        raise RuntimeError(f'{error}, so it was not started.') from None
 
 
 def after_start():

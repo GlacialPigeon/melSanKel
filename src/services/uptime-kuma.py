@@ -26,6 +26,17 @@ def after_restore(host):
     host.maintenance(False)
 
 
+def change_password(new):
+    """AutoKuma signs in with it too."""
+    import cli.base as base
+    import cli.kuma as kuma
+    import kuma_api
+    env = c.read_env(base.ROOT / 'autokuma/.env')
+    kuma_api.change_password(kuma._kuma_runner, env['AUTOKUMA__KUMA__USERNAME'], env['AUTOKUMA__KUMA__PASSWORD'], new)
+    base.env_update('autokuma', {'AUTOKUMA__KUMA__PASSWORD': new})
+    base.compose('autokuma', 'up', '-d', '--pull', 'never')
+
+
 def build(shared):
     """Creates the App of this service. `shared` carries values that a later service needs."""
     # K3: a second resolver, so that alerts can still leave when Pi-hole does not answer.

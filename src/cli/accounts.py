@@ -1,11 +1,12 @@
 """mlsk people apply, confirm, remove and delete: the accounts of the people on the list (src/accounts.py, src/vault_people.py)."""
 import os, platform
-from terminal_format import blank_line, columns, display_width, status as _status, web_address
+from terminal_format import blank_line, columns, command_block as _commands, display_width, status as _status, web_address
 from terminal_format import output as print
 import access
 import accounts
 import accounts_work
 import app_registry
+import catalogue
 import history
 import interaction
 import mail_relay
@@ -16,6 +17,7 @@ import setup_config
 import vault_people
 import vault_sync
 import cli.base as base
+import cli.password as passwords
 import cli.services as services
 import cli.vault as vault_commands
 
@@ -98,7 +100,7 @@ def apply():
         if moved:_status('','The logins of the server are in the collection Server, only owners see it','success')
         for key in plan.leaving:_not_own(vault,state[key])
         work=_work(vault,modules,data,state)
-        problems=_show(work.apply(plan,existing))
+        problems,known=_show(work.apply(plan,existing));_change_logins(env,known)
     if work.invited:
         blank_line()
         if mail_relay.saved(base.ROOT).get('sender'):
@@ -161,9 +163,10 @@ def _tell_owners(listed):
         except (OSError,RuntimeError,ValueError,KeyError):pass
 
 def _show(events):
-    """Every event of the work as a line. Returns for how many people something is left to do."""
-    wrong,closed=set(),[]
+    """Every event of the work as a line. Returns for how many people something is left to do, and the logins of the server that somebody may remember."""
+    wrong,closed,known=set(),[],set()
     for event in events:
+        known.update(event.get('logins',[]))
         if event['event']=='ready':_status('',f'The accounts of {event["person"]["name"]} are ready','success')
         elif event['event']=='failed':
             wrong.add(event['person']['id']);_status('',f'{event["person"]["name"]}, {_label(event["service"])}: {event["reason"]}','error')
@@ -172,7 +175,23 @@ def _show(events):
         elif _show_closed(event):wrong.add(event['person']['id'])
         else:closed.append(event['person'])
     _own_apps(closed);_ways_in(closed)
-    return len(wrong)
+    return len(wrong),known
+
+def _change_logins(env,names):
+    """The passwords of the server that somebody may remember: melSanKel uses them too, so it changes them itself (B42)."""
+    if not names:return
+    found=[module for module in passwords.offered() if module.LABEL in names]
+    others=sorted(names-{module.LABEL for module in found},key=str.casefold)
+    if others:
+        blank_line();print(f"  melSanKel does not change the passwords of these services: {', '.join(others)}")
+    if not found:return
+    blank_line();print('  New passwords for '+' and '.join(', '.join(module.LABEL for module in found).rsplit(', ',1))+'?')
+    if _choose('Change them now (recommended)','I will do it myself')==2:
+        print('  Do it soon, and only with these commands, because melSanKel uses the passwords too:');blank_line()
+        _commands(*(f'mlsk password change {module.ID}' for module in found));return
+    if passwords.change(found):
+        vault_sync.save_changed(base.ROOT,base.apps(),catalogue.read_env,env)
+        _status('','The new passwords are in Vaultwarden. Whoever may see them has them there now','success')
 
 def _ways_in(closed):
     """With a device of their own somebody still reaches the pages of the server, for example in Tailscale."""
@@ -245,7 +264,7 @@ def remove(name=None):
         vault=vault_people.Vault(env,server);_organization(vault);_not_own(vault,state[person['id']])
         # Off the list first: when something fails now, `mlsk people apply` still knows that the person has to go.
         people.save(base.ROOT,left)
-        failed=_show(_work(vault,modules,accounts.keyed(left),state).close([person]))
+        failed,known=_show(_work(vault,modules,accounts.keyed(left),state).close([person]));_change_logins(env,known)
     if failed:raise SystemExit(1)
 
 def delete(name=None):

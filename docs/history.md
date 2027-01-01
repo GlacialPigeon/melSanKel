@@ -63,7 +63,7 @@ People, in `mlsk people history`: `person.added`, `person.removed`, `person.name
 `account.closed`, `account.not_closed`, `account.back`, `files.given`, `files.deleted`.
 
 Changes, in `mlsk history`: `server.installed`, `server.updated`, `server.restored`, `service.installed`, `service.removed`,
-`service.updated`, `service.not_updated`, `service.restored`, `service.restore_undone`, `service.started`, `service.stopped`, `app.added`,
+`service.updated`, `service.not_updated`, `service.restored`, `service.restore_undone`, `service.password`, `service.started`, `service.stopped`, `app.added`,
 `app.started`, `app.removed`, `device.added`, `device.removed`, `computer.added`, `computer.removed`, `backup.destination_added`,
 `backup.destination_changed`, `backup.destination_removed`, `backup.schedule`, `backup.copies`, `backup.key`, `setting.changed`,
 `access.on`, `access.off`, `certificate.renewed`, `mail.on`, `mail.off`, `mail.devices_on`, `mail.devices_off`, `messages.device_added`,

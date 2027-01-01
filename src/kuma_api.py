@@ -169,6 +169,11 @@ async function main() {
   }
   await login();
   if (data.op === 'login') return {};
+  if (data.op === 'change-password') {
+    const answer = await ask('password', 'changePassword', { currentPassword: data.password, newPassword: data.new_password });
+    if (!answer || answer.ok !== true) fail('password', (answer && answer.msg) || 'The new password was refused.');
+    return {};
+  }
   if (data.op === 'configure') return await configure();
   if (data.op === 'maintenance-start') return await maintenanceStart();
   if (data.op === 'maintenance-end') return await maintenanceEnd();
@@ -211,6 +216,11 @@ def need_setup(runner: Runner) -> bool:
 
 def create_account(runner: Runner, username: str, password: str) -> None:
     call(runner, 'setup', username=username, password=password)
+
+
+def change_password(runner: Runner, username: str, password: str, new: str) -> None:
+    """Kuma signs out everybody else with it."""
+    call(runner, 'change-password', username=username, password=password, new_password=new)
 
 
 SILENT = ('did not ask for a login', 'No answer to', 'did not answer in time', 'cannot be reached', 'no answer')

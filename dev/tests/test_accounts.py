@@ -381,6 +381,22 @@ class Groups(Case):
     def test_a_group_that_goes_says_what_happens_to_its_folder(self):
         self.assertIn('  The folder accounting stays in Nextcloud. After mlsk people apply, only owners\n  can open it.\n', self.menu('4', '4', '1', '5'))
 
+    def test_the_passwords_of_the_server_that_somebody_remembers(self):
+        made, pihole = [], SimpleNamespace(ID='pihole', LABEL='Pi-hole')
+        for answer, expected in (('1', [['Pi-hole']]), ('2', [])):
+            made.clear()
+            self.save(ANA, BOR)
+            with patch.object(self.vault, 'lost', lambda *_: ([], [])):
+                self.run_it('apply', '1') if answer == '2' else None
+            with patch.object(command.passwords, 'offered', lambda: [pihole]), patch.object(command.passwords, 'change', lambda modules: made.append([module.LABEL for module in modules]) or modules), \
+                    patch.object(command.vault_sync, 'save_changed') as save, patch.object(self.vault, 'known_passwords', lambda *_: ([], ['Mailpit', 'Pi-hole']), create=True):
+                for member in self.vault.people.values():
+                    member['status'] = 2
+                text = self.run_it('remove', '1', answer, name='Bor Žagar')
+            self.assertIn('  melSanKel does not change the passwords of these services: Mailpit\n\n  New passwords for Pi-hole?\n\n  [1] Change them now (recommended)\n  [2] I will do it myself\n', text)
+            self.assertEqual((made, save.called), (expected, answer == '1'))
+            self.assertEqual('    mlsk password change pihole\n' in text, answer == '2')
+
     def test_own_applications_are_named_when_somebody_leaves(self):
         file = self.root / '_lab/apps.json'
         file.write_text(json.dumps([*json.loads(file.read_text()), {'slug': 'gitea', 'name': 'Gitea', 'url': 'https://gitea.example.com', 'deployment': 'deployed'},

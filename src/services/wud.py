@@ -14,6 +14,17 @@ STEP = 'wud-started'
 DOCKER_ACCESS = 'to install updates'
 
 
+def change_password(new):
+    """With another secret nobody stays signed in."""
+    import cli.base as base
+    import notifications
+    import service_password
+    import wud_api
+    user = c.read_env(base.ROOT / ID / '.env')['WUD_AUTH_ADMIN_USER']
+    service_password.with_settings(ID, {'WUD_AUTH_ADMIN_PASSWORD': new, 'WUD_AUTH_SESSION_SECRET': c.secret()},
+                                   lambda: wud_api.fetch(notifications.container_address('mlsk-' + ID, wud_api.PORT), user, new))
+
+
 def build(shared):
     """Creates the App of this service. `shared` carries values that a later service needs."""
     # WUD (30.5, 44, 45): it updates the core services by hand (button RUN), including itself. Nothing updates on its own.

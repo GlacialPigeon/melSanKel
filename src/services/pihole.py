@@ -42,6 +42,14 @@ def extra_monitors(host, domain):
                            'tag_names': [{'name': c.category_id('Network'), 'value': ''}]}}
 
 
+def change_password(new):
+    """Its page cannot change a password that comes from the settings."""
+    import bot_device
+    import notifications
+    import service_password
+    service_password.with_settings(ID, {'FTLCONF_webserver_api_password': new}, lambda: bot_device.pihole_blocking(notifications.container_address('mlsk-' + ID, 80), new))
+
+
 def build(shared):
     """Creates the App of this service. `shared` carries values that a later service needs."""
     a=c.App('pihole','Pi-hole','Network','pihole/pihole',80,['./data/pihole:/etc/pihole'],{'FTLCONF_dns_upstreams':'9.9.9.9;149.112.112.112','FTLCONF_dns_listeningMode':'ALL','FTLCONF_database_maxDBdays':'30','FTLCONF_misc_dnsmasq_lines':'address=/__MLSK_DOMAIN__/__MLSK_IP__','FTLCONF_webserver_api_password':c.password(),'FTLCONF_dhcp_active':'false'},login='Admin web interface: /admin/. Password in .env: FTLCONF_webserver_api_password.',path='/admin/',use_dns=False,source='https://docs.pi-hole.net/docker/configuration/');a.compose['services']['app'].setdefault('ports',[]).extend(['${HOST_IP}:53:53/tcp','${HOST_IP}:53:53/udp']);a.compose['services']['app']['dns']=container_dns()

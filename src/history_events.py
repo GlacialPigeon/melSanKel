@@ -65,6 +65,7 @@ EVENTS = {
     'service.not_updated': Event(CHANGES, 'service', lambda d: f"{d['name']} could not be updated" + (f" to {d['to']}" if d['to'] else '')),
     'service.restored': Event(CHANGES, 'service', '{name} was restored from {backup}'),
     'service.restore_undone': Event(CHANGES, 'service', 'The restore of {name} was undone'),
+    'service.password': Event(CHANGES, 'service', '{name} got a new password'),
     'service.started': Event(CHANGES, 'service', '{name} was started'),
     'service.stopped': Event(CHANGES, 'service', '{name} was stopped'),
     'app.added': Event(CHANGES, 'app', '{name} was added'),

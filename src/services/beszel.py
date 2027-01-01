@@ -13,6 +13,15 @@ STEP = 'beszel-started'
 DOCKER_ACCESS = 'to show how much every container uses'
 
 
+def change_password(new):
+    import beszel_api
+    import cli.base as base
+    import notifications
+    env = c.read_env(base.ROOT / ID / '.env')
+    beszel_api.change_password(notifications.container_address('mlsk-' + ID, beszel_api.PORT), env['USER_EMAIL'], env['USER_PASSWORD'], new)
+    base.env_update(ID, {'USER_PASSWORD': new})
+
+
 def build(shared):
     """Creates the App of this service. `shared` carries values that a later service needs."""
     # Beszel (36): history of the server. The first user comes from the environment of the hub; the system and the
