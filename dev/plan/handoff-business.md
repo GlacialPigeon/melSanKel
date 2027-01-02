@@ -70,7 +70,7 @@ Predlagana razdelitev (lastnik je še ni potrdil). 1. krog na Debian VM (DuckDNS
 - VM je na WiFi gostitelja, zato rezervacija v usmerjevalniku zanj ne deluje (datoteka naprave, 8 in 10). Naslov je nastavljen na strežniku.
 - Raspberry Pi in VM lahko tečeta hkrati, ker imata različni domeni in različna bota.
 - P7 na GitHubu pada, ker Cloudflare za začasni naslov `trycloudflare.com` ne naredi zapisa DNS. Predor in storitev delata, vzrok ni v najini kodi. Pravi predor uporablja domeno lastnika in ga preveri vrstica D3.
-- Odprto, ni potrjeno za namestitev: v P7 je Nginx Proxy Manager zasebni ključ naloženega potrdila izpisal v svoj dnevnik. Preveri pri načinu brez domene (Ubuntu VM), kjer melSanKel potrdilo naloži sam. `bash install.sh report` tega dnevnika ne vključi.
+- Potrjeno 2. 1. 2027 na Ubuntu VM, najdba 150 (datoteka naprave), popravek po koncu kroga: v P7 je Nginx Proxy Manager zasebni ključ naloženega potrdila izpisal v svoj dnevnik. Preveri pri načinu brez domene (Ubuntu VM), kjer melSanKel potrdilo naloži sam. `bash install.sh report` tega dnevnika ne vključi.
 
 ## Stanje kode
 

@@ -30,7 +30,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | B2 | Korak 5: DNS na računalniku z Windows | `nslookup vault.office.home.arpa` pokaže naslov VM | PASS, izpis 2. 1. 2027, šele ko je računalnik dobil novi DNS (146) |
 | B3 | Korak 5: potrdilo na računalniku z Windows | `https://vault.office.home.arpa` se odpre brez opozorila | navodila na `http://NASLOV/certificate` za Windows so pravilna, stran je pregledna (lastnik, 2. 1. 2027); PASS 2. 1. 2027: brez opozorila v Edge, Chrome in Brave, v Firefoxu šele po ponovnem zagonu brskalnika (147) |
 | B4 | Potrdilo na telefonu v domačem WiFi | Vaultwarden in Nextcloud se odpreta v brskalniku in v aplikaciji | |
-| B5 | `sudo mlsk selftest`, `mlsk status`, `cat ~/melSanKel-changes.txt` | 0 failed, poročilo je razumljivo | |
+| B5 | `sudo mlsk selftest`, `mlsk status`, `cat ~/melSanKel-changes.txt` | 0 failed, poročilo je razumljivo | PASS, izpis 2. 1. 2027: `36 passed, 0 failed`, `mlsk status` brez opozoril; v poročilu manjka ena mapa (149). Okno za čiščenje UrBackup je `1-7/3-7` že po namestitvi (137) |
 | C1 | Datoteka v Nextcloud, PDF v Paperless, `sudo mlsk backup now` | obe kopiji sta preverjeni | |
 | C2 | Checkpoint, nato `bash install.sh restore` s Sambe | `RESTORE COMPLETE`, 0 failed | |
 | C3 | Datoteka, PDF, gesla in potrdilo | vse je kot prej, računalnik in telefon ne potrebujeta novega potrdila | |
@@ -46,7 +46,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 - Na VM preveri še 117, 118, 132, 134 in 137 (okno za čiščenje `1-7/3-7` mora biti nastavljeno že po namestitvi), `mlsk ssh` in uvoz oseb. Obvestilo iz 130 je potrjeno na Debian VM.
 - `mlsk ssh setup` z izbranim imenom datoteke (139): tudi ukaz za prijavo mora biti pripravljen z `-i`.
 - D1 razširi z 138: zagon VM z odklopljeno mrežno kartico v Hyper-V, po 5 minutah priklop. Naslov ureja netplan (networkd), ki ga brez povezave verjetno ne nastavi, zato je to drug primer kot Raspberry Pi z NetworkManager.
-- Odprto iz P7: ali Nginx Proxy Manager zasebni ključ potrdila izpiše v svoj dnevnik (samo način brez domene).
+- Odprto iz P7: ali Nginx Proxy Manager zasebni ključ potrdila izpiše v svoj dnevnik (samo način brez domene). Odgovor 2. 1. 2027: ja, glej 150.
 
 Prva namestitev 2. 1. 2027 (`55b8229`, `Latest versions`): končana brez napake, 12:24 do 13:27 z vprašanji in vmesnimi preverjanji. Korak 2 je trajal 12 min 3 s, vseh 13 storitev teče, kopiji na `/mnt/server-backup` in Samba sta preverjeni, Telegram in ntfy sta povezana.
 
@@ -63,3 +63,4 @@ Prva namestitev 2. 1. 2027 (`55b8229`, `Latest versions`): končana brez napake,
 | 147 | Firefox, ki je odprt med nameščanjem potrdila, še vedno opozarja (`Be careful. Something does not look right`); stran `/certificate` tega ne pove | najdeno 2. 1. 2027 (lastnik); potrdilo je na pravem mestu, po zaprtju in ponovnem odprtju Firefoxa dela. Na koncu strani, za vse naprave in brez imena brskalnika: `If your browser was open during the installation, close it and open it again.` Besedilo določil lastnik 2. 1. 2027, koda po koncu kroga |
 | 148 | Korak 9, Samba: primer `//192.168.1.10/backups` je tu prav naslov strežnika samega | najdeno 2. 1. 2027 v izpisu. Predlog: primer z imenom računalnika, `//office-pc/backups` (`samba.py`, `backup_settings.py`); besedilo čaka na potrditev, koda po koncu kroga |
 | 149 | `melSanKel-changes.txt`, `FOLDERS`: mape s kopijami računalnikov na ločenem disku (`/mnt/backup/melsankel-computers`) ni, čeprav jo je naredil melSanKel | najdeno 2. 1. 2027 v izpisu. Predlog: nova vrstica; besedilo čaka na potrditev, koda po koncu kroga |
+| 150 | **Zasebni ključ potrdila je v dnevniku Nginx Proxy Manager** (`docker logs`, `mlsk logs nginx-proxy-manager`, `data/logs/backend.log` in pregled dnevnika na njegovi strani). Velja samo za način brez domene, kjer melSanKel potrdilo naloži sam | potrjeno 2. 1. 2027 na VM (2 zadetka) in v izvorni kodi NPM: `writeCustomCert` zapiše cel zapis, tudi `meta.certificate_key`. Ključ lastnega overitelja (`authority.key`) ni prizadet, ker se ne nalaga; `report` dnevnika ne vključi. Predlog: prek API naložiti nadomestni par, pravi datoteki zapisati neposredno v `custom_ssl` in nginx ponovno naložiti, tako da pravi ključ v dnevnik nikoli ne pride; preizkus v P7 in P16. Čaka na potrditev, koda po koncu kroga |
