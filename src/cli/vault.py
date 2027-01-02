@@ -1,6 +1,6 @@
 """Vaultwarden: sign-ups and the admin page."""
 import contextlib, fcntl, os, pwd, subprocess, time
-from terminal_format import blank_line, heading as _heading, literal, status as _status, web_address
+from terminal_format import after_ctrl_c, blank_line, heading as _heading, literal, status as _status, web_address
 from terminal_format import output as print, command_block as _commands
 import compose_files
 from catalogue import read_env
@@ -286,7 +286,7 @@ def _run_vault_open(a):
     what='new password' if a.number=='one' else 'new passwords'
     try:session=vault_sign_in(f'Sign in to Vaultwarden first, so that the {what} can be saved there.')
     except (interaction.Paused,KeyboardInterrupt,EOFError):  # the command that asked says what follows
-        print();raise SystemExit(3)
+        after_ctrl_c();print();raise SystemExit(3)
     with os.fdopen(a.answer,'w') as answer:answer.write(session)
 
 @registry.command('vault-save', internal=True)

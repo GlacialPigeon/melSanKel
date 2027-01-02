@@ -77,6 +77,20 @@ class Session(unittest.TestCase):
         self.assertIn("session ''\nresult False\n", text)
         self.assertNotIn('Traceback', text)
 
+    def test_ctrl_c_before_the_first_question(self):
+        import cli.vault
+        import terminal_format
+
+        def stopped(_what):
+            terminal_format.output('  Your master password is used only for this sign-in and is not kept.')
+            terminal_format.blank_line()
+            sys.stdout.write('^C')  # the terminal does that
+            raise KeyboardInterrupt
+        screen = io.StringIO()
+        with patch.object(cli.vault, 'vault_sign_in', stopped), contextlib.redirect_stdout(screen), self.assertRaises(SystemExit):
+            cli.vault._run_vault_open(SimpleNamespace(answer=0, number='one'))
+        self.assertTrue(screen.getvalue().endswith('is not kept.\n\n^C\n\n'), repr(screen.getvalue()))
+
     def test_nobody_can_type(self):
         with patch.object(vault_session.sys, 'stdin', io.StringIO()):
             self.assertEqual(vault_session.sign_in(True), '')

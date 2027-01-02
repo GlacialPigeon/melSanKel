@@ -198,6 +198,9 @@ def after_start():
             # The whole disk of a computer too, once a week. On the disk of the server there is no room for that.
             internet_image_backups=own_disk, global_soft_fs_quota='90%' if own_disk else '80%',
             default_dirs='C:\\Users', exclude_files='*\\AppData\\Local\\Temp\\*;*\\AppData\\Local\\Microsoft\\Windows\\INetCache\\*',
+            # It looks for old backups and removed computers once an hour, counted from its start. The backup of the server starts it again
+            # at 3:00, so in its usual hour from 3 to 4 it hardly ever did (137).
+            cleanup_window='1-7/3-7',
             # A person at the computer cannot switch it off or change what is backed up.
             client_set_settings=False, allow_config_paths=False, allow_pause=False, allow_tray_exit=False)
         base.env_update(ID, {READY: '1'})

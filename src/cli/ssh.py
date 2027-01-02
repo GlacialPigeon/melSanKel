@@ -1,7 +1,7 @@
 """mlsk ssh: who signs in to this server, with a key each (src/ssh_access.py). These accounts have nothing to do with `mlsk people`."""
-import contextlib, json, os, platform, sys, time
+import contextlib, json, os, platform, re, sys, time
 from terminal_format import Progress, blank_line, columns, command_block as _commands, display_width, format_time, heading as _heading, status as _status
-from terminal_format import output as print
+from terminal_format import literal, output as print
 import access
 import acting
 import catalogue
@@ -18,6 +18,8 @@ import cli.registry as registry
 
 EVERY=2  # seconds between two looks at the log of SSH
 HINT=60  # after so many seconds of waiting it says what can be wrong
+USUAL='id_ed25519'  # the file that ssh makes and finds by itself
+TAKEN=('config','known_hosts','authorized_keys','environment','rc')  # files of ssh in the same folder
 
 def _menu(*labels):
     """The position of the choice, from 0."""
@@ -52,22 +54,51 @@ def _ask_key(what,state,account=None,name=''):
         interaction.reject('The key',f'{owner} uses this key. Everybody needs a key of their own')
         _second_key(ssh_access.account_name(account or name) or 'second')
 
+def _on_the_computer(windows,others=None):
+    """The same command for each kind of computer. Never wrapped: half of a command does something else. FOLDER is where ssh keeps its keys."""
+    literal('Windows       '+windows.replace('FOLDER','$env:USERPROFILE\\.ssh\\',1),'macOS, Linux  '+(others or windows).replace('FOLDER','~/.ssh/',1),indent='    ');blank_line()
+
 def _second_key(name):
     """Two people, or two keys, on one computer."""
     blank_line();print('  Two people on one computer? Make a second key:');blank_line()
-    columns([('Windows',rf'ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\{name}'),('macOS, Linux',f'ssh-keygen -t ed25519 -f ~/.ssh/{name}')],indent='    ');blank_line()
+    _on_the_computer('ssh-keygen -t ed25519 -f FOLDER'+name)
 
-def _how_to_make_a_key():
-    print('  1. On your computer, open a terminal and run:');blank_line()
-    _commands('ssh-keygen -t ed25519');blank_line()
-    print('     Press Enter when it asks for the file.')
+def _wrong_name(value):
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,49}',value):return 'only letters from a to z, digits, dots, dashes and underscores'
+    if value.lower().endswith('.pub'):return 'without .pub, ssh adds that to the public part'
+    if value.lower() in TAKEN:return 'ssh uses this name for another file'
+
+def _ask_file(indent,computer):
+    """The name of the key file, or '' for the usual one (139)."""
+    print(indent+f'Useful when more people share {computer}.')
+    print(indent+'Press Enter for the usual name, then ssh finds the key by itself.');blank_line()
+    name=interaction.ask('Name',optional=True,check=_wrong_name);blank_line()
+    return '' if name==USUAL else name
+
+def _make_key(name):
+    if name:_on_the_computer('ssh-keygen -t ed25519 -f FOLDER'+name)
+    else:_commands('ssh-keygen -t ed25519');blank_line()
+
+def _show_public_part(name):
+    _on_the_computer(f'type FOLDER{name or USUAL}.pub',f'cat FOLDER{name or USUAL}.pub')
+
+def _show_sign_in(account,name):
+    """ssh looks for the usual name only."""
+    if name:_on_the_computer(_sign_in(account).replace('ssh ','ssh -i FOLDER'+name+' ',1))
+    else:_commands(_sign_in(account));blank_line()
+
+def _how_to_make_a_key(account):
+    """Returns the name of the file."""
+    print(f'  1. Choose a name for the key file, for example {account}.')
+    name=_ask_file('     ','this computer')
+    print('  2. On your computer, open a terminal and run:');blank_line()
+    _make_key(name)
+    if not name:print('     Press Enter when it asks for the file.')
     print('     Enter a passphrase, so a stolen file is not enough. It is not shown while you type.')
     print('     If it asks whether to overwrite a key, answer n and use the one you have.');blank_line()
-    print('  2. Show the public key and copy the whole line:');blank_line()
-    _show_public_part()
-
-def _show_public_part():
-    columns([('Windows',r'type $env:USERPROFILE\.ssh\id_ed25519.pub'),('macOS, Linux','cat ~/.ssh/id_ed25519.pub')],indent='    ');blank_line()
+    print('  3. Show the public key and copy the whole line:');blank_line()
+    _show_public_part(name)
+    return name
 
 def _wait(account,since):
     """Until somebody signs in with the key: `key`, `late` when the old settings came back first, or `stopped`."""
@@ -113,14 +144,14 @@ def setup():
     print('  From now on you sign in with a key instead of a password.')
     print('  The key is a file on your computer. Nobody can guess it.');blank_line()
     state=ssh_access.load();there=ssh_access.keys(account)
-    key=None
+    key,file=None,''
     if not there or _menu(f'Use the key that {account} has here already' if len(there)==1 else f'Use one of the {len(there)} keys that {account} has here already','Add a new key')==1:
-        _how_to_make_a_key()
+        file=_how_to_make_a_key(account)
         key=_ask_key('Paste it here',state,account);blank_line()
         ssh_access.add_key(account,key)
     ssh_access.first_user(account)
     state=ssh_access.load();locked=ssh_access.others(state)
-    print(('  3. ' if key else '  ')+'Turn it on. After that only these can sign in:  '+', '.join(user['account'] for user in state['users']))
+    print(('  4. ' if key else '  ')+'Turn it on. After that only these can sign in:  '+', '.join(user['account'] for user in state['users']))
     left='     ' if key else '  '
     if locked:print(left+'Not any more:  '+', '.join(locked))
     print(left+'Passwords and root are off.')
@@ -131,7 +162,7 @@ def setup():
     try:ssh_access.turn_on()
     except ssh_access.Refused as error:base.abort(str(error))
     _status('','It is on. Keep this window open, and in a new window on your computer sign in:','success');blank_line()
-    _commands(_sign_in(account));blank_line()
+    _show_sign_in(account,file)
     print('  Without a sign-in it goes back by itself in 5 minutes. Ctrl+C goes back now.')
     how=_wait(account,since)
     if how=='key' and ssh_access.keep():
@@ -169,18 +200,20 @@ def add(name):
     _status('',f'{name} will control the whole server, also all files and passwords on it.','warning')
     if _menu(f'Yes, add {name}','Cancel')==1:
         print('  Nothing was changed.');return
+    print(f'  Choose a name for the key file, for example {ssh_access.account_name(name) or "office"}.')
+    file=_ask_file('  ','a computer')
     print(f'  {name} makes the key on their own computer:');blank_line()
-    _commands('ssh-keygen -t ed25519');blank_line()
+    _make_key(file)
     print('  If it asks whether to overwrite a key, answer n and use the one that is there.')
     print(f'  Then {name} shows the public part and sends you the whole line:');blank_line()
-    _show_public_part()
+    _show_public_part(file)
     key=_ask_key(f'Paste the public key of {name}',state,name=name);blank_line()
     try:user,password=ssh_access.add_user(name,key)
     except ssh_access.Refused as error:base.abort(str(error))
     history.add('ssh.user_added',name=user['name'],id=user['id']);_tell(user)
     _report()
-    _status('',f'{name} can sign in:','success');blank_line();_commands(_sign_in(user['account']));blank_line()
-    print('  If the key has a name of its own:  '+_sign_in(user['account']).replace('ssh ','ssh -i FILE ',1));blank_line()
+    _status('',f'{name} can sign in:','success');blank_line();_show_sign_in(user['account'],file)
+    if not file:print('  If the key has a name of its own:  '+_sign_in(user['account']).replace('ssh ','ssh -i FILE ',1));blank_line()
     if not password:
         print('  The account was here already, so it keeps its password for sudo.');return
     print('  First password for sudo:  '+password)

@@ -251,6 +251,14 @@ def after_input():
     _remember(False)
 
 
+def after_ctrl_c():
+    """Ctrl+C that no question of ours took: the terminal wrote ^C after the last line, and what follows needs a line of its own (140)."""
+    if _was_blank():
+        sys.stdout.write('\n')
+        sys.stdout.flush()
+        _remember(False)
+
+
 def printed_elsewhere():
     """Another program wrote to the screen: its last line was not blank, so the next blank line is written."""
     _remember(False)

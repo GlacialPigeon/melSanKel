@@ -54,6 +54,8 @@ assert not urbackup_api.UrBackup(env['HOST_PORT'], 'x', 'x').call('login').get('
 api = module.api(STACKS).login()
 found = api.call('settings', sa='general')['settings']
 print('INFO  settings:', {key: found.get(key) for key in ('internet_server', 'internet_server_port', 'internet_image_backups', 'default_dirs', 'exclude_files', 'allow_pause', 'global_soft_fs_quota')})
+window = found['cleanup_window']
+assert (window['value'] if isinstance(window, dict) else window) == '1-7/3-7', window
 screen = io.StringIO()
 with contextlib.redirect_stdout(screen):
     command.add('Reception PC')

@@ -131,7 +131,7 @@ class Setup(Case):
         return '1'
 
     def test_all_of_it(self):
-        text = self.run_it(command.setup, '-----BEGIN OPENSSH PRIVATE KEY-----', public(1), self.signs_in)
+        text = self.run_it(command.setup, '', '-----BEGIN OPENSSH PRIVATE KEY-----', public(1), self.signs_in)
         for part in ('ssh-keygen -t ed25519', 'Press Enter when it asks for the file.', '✗ The key: This is the private key', 'Turn it on. After that only these can sign in:  gregor\n     Not any more:  pi\n     Passwords and root are off.',
                      '✓ It is on. Keep this window open', 'ssh gregor@192.0.2.20', '\n\n  ✓ gregor signed in with the key\n  ✓ SSH is safe now'):
             self.assertIn(part, text)
@@ -139,6 +139,36 @@ class Setup(Case):
         self.assertIsNone(ssh_access.load()['trial'])
         ssh_access.change_journal.after_file.assert_called_once()
         self.assertIn('It is on already', self.run_it(command.setup))
+
+    def test_a_key_file_with_a_name(self):
+        text = self.run_it(command.setup, 'my key', 'gregor.pub', 'config', 'gregor', public(1), self.signs_in)
+        self.assertIn('''  1. Choose a name for the key file, for example gregor.
+     Useful when more people share this computer.
+     Press Enter for the usual name, then ssh finds the key by itself.
+
+''', text)
+        for reason in ('only letters from a to z', 'without .pub', 'ssh uses this name for another file'):
+            self.assertIn('✗ Name: ' + reason, text)
+        self.assertIn('''
+  2. On your computer, open a terminal and run:
+
+    Windows       ssh-keygen -t ed25519 -f $env:USERPROFILE\\.ssh\\gregor
+    macOS, Linux  ssh-keygen -t ed25519 -f ~/.ssh/gregor
+
+     Enter a passphrase''', text)
+        self.assertIn('''    Windows       type $env:USERPROFILE\\.ssh\\gregor.pub
+    macOS, Linux  cat ~/.ssh/gregor.pub
+''', text)
+        self.assertIn('\n  4. Turn it on.', text)
+        self.assertIn('''    Windows       ssh -i $env:USERPROFILE\\.ssh\\gregor gregor@192.0.2.20
+    macOS, Linux  ssh -i ~/.ssh/gregor gregor@192.0.2.20
+
+  Without a sign-in''', text)
+
+    def test_a_long_command_stays_on_one_line(self):
+        with patch.object(ssh_access, 'port', lambda: 22022), contextlib.redirect_stdout(io.StringIO()) as screen:
+            command._show_sign_in('drago-example', 'drago-example')
+        self.assertIn('ssh -i $env:USERPROFILE\\.ssh\\drago-example -p 22022 drago-example@192.0.2.20\n', screen.getvalue())
 
     def test_cancel_and_back(self):
         self.system.keys['gregor'] = [public(1)]
@@ -183,7 +213,7 @@ class Users(Case):
     def test_add(self):
         self.assertIn('Make SSH safe first', self.run_it(lambda: command.add('Drago'), stops=True))
         self.ready()
-        text = self.run_it(lambda: command.add('Drago'), '1', public(1), public(2))
+        text = self.run_it(lambda: command.add('Drago'), '1', '', public(1), public(2))
         self.assertIn('! Drago will control the whole server, also all files and passwords on it.', text)
         self.assertLess(text.index('gregor uses this key'), text.index(r'ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\drago'))
         self.assertIn("""  Drago makes the key on their own computer:
@@ -207,6 +237,21 @@ class Users(Case):
         data = ssh_access.as_data()
         self.assertEqual([(user['account'], user['type'], len(user['keys'])) for user in data['users']], [('gregor', 'admin', 1), ('drago', 'admin', 2)])
         self.assertNotIn('laptop', json.dumps(data))
+
+    def test_add_with_a_name_for_the_key_file(self):
+        self.ready()
+        text = self.run_it(lambda: command.add('Nina'), '1', 'nina', public(5))
+        self.assertIn('''  Choose a name for the key file, for example nina.
+  Useful when more people share a computer.
+''', text)
+        self.assertIn('ssh-keygen -t ed25519 -f ~/.ssh/nina\n\n  If it asks', text)
+        self.assertIn('''  ✓ Nina can sign in:
+
+    Windows       ssh -i $env:USERPROFILE\\.ssh\\nina nina@192.0.2.20
+    macOS, Linux  ssh -i ~/.ssh/nina nina@192.0.2.20
+
+  First password''', text)
+        self.assertNotIn('has a name of its own', text)
 
     def test_an_account_of_the_system(self):
         self.ready()
@@ -236,14 +281,14 @@ class Users(Case):
         self.ready()
         self.system.accounts['drago'], self.system.keys['drago'] = [], []
         self.system.shadow['drago'] = '!$y$x:20454:0:99999:7::1:'
-        text = self.run_it(lambda: command.add('Drago'), '1', public(2))
+        text = self.run_it(lambda: command.add('Drago'), '1', '', public(2))
         self.assertIn('First password for sudo:', text)
         self.assertTrue(self.system.has('usermod', '--expiredate', '', '--shell', '/bin/bash', 'drago') and self.system.has('chage', '-d', '0', 'drago'))
         self.assertTrue(ssh_access.find(ssh_access.load(), 'Drago')['made'])
         # An account that somebody else made and uses keeps its password.
         self.system.accounts['pia'], self.system.keys['pia'] = [], []
         self.system.shadow['pia'] = '$y$x:20454:0:99999:7:::'
-        self.assertIn('The account was here already, so it keeps its password for sudo.', ' '.join(self.run_it(lambda: command.add('Pia'), '1', public(3)).split()))
+        self.assertIn('The account was here already, so it keeps its password for sudo.', ' '.join(self.run_it(lambda: command.add('Pia'), '1', '', public(3)).split()))
         self.assertFalse(self.system.has('usermod', '--expiredate', '', '--shell', '/bin/bash', 'pia'))
 
     def test_passwords_that_the_person_changes_later(self):

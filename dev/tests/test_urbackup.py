@@ -173,6 +173,7 @@ class Files(unittest.TestCase):
             self.go(module.after_start)
         self.assertEqual(len(api.changed), 1)
         self.assertEqual((api.changed[0]['internet_server'], api.changed[0]['internet_image_backups']), ('urbackup.' + catalogue.DOMAIN, False))
+        self.assertEqual(api.changed[0]['cleanup_window'], '1-7/3-7', 'longer than an hour after the backup of the server, which starts it again')
 
     def test_adding_a_computer(self):
         api = Api()
