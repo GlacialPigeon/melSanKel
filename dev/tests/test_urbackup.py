@@ -208,10 +208,10 @@ class Files(unittest.TestCase):
         api = Api()
         api.gone = [{'id': 4, 'name': 'OfficePC', 'lastbackup': 5}]
         with patch.object(module, 'api', lambda _root: api), patch.object(module, 'program_ready', lambda _root: True):
-            text, code, _ = self.go(command.add, 'servispc', typed=['2'])
+            text, code, _ = self.go(command.add, 'officepc', typed=['2'])
             self.assertEqual((code, len(api.gone), api.changed), (None, 1, []))
             self.assertIn('  OfficePC is being removed, its backups are deleted during the night.\n\n  [1] Keep it and its backups, and back it up again\n  [2] Cancel\n', text)
-            text, code, _ = self.go(command.add, 'servispc', typed=['1'])
+            text, code, _ = self.go(command.add, 'officepc', typed=['1'])
             self.assertEqual((code, api.gone, [item['name'] for item in api.items], api.changed[-1][0]), (None, [], ['OfficePC'], 4))
             self.assertIn('clientid=4&authkey=' + api.changed[-1][1]['internet_authkey'], text)
             with patch.object(api, 'add', lambda _name: None):
