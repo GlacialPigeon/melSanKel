@@ -28,7 +28,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | A2 | `bash install.sh snapshot`, nato Checkpoint `pred namestitvijo` | posnetek je shranjen | PASS, izpis 2. 1. 2027, `d2bc191`: 713 paketov, 5578 datotek, 4 odprta vrata; Checkpoint naredil lastnik pri ugasnjenem VM |
 | B1 | Naslov strežnika prek netplan | seja SSH se vrne na izbranem naslovu | PASS, izpis 2. 1. 2027, `55b8229`: novi naslov v isti minuti, prijava v novem oknu; staro okno zamrzne (144) |
 | B2 | Korak 5: DNS na računalniku z Windows | `nslookup vault.office.home.arpa` pokaže naslov VM | PASS, izpis 2. 1. 2027, šele ko je računalnik dobil novi DNS (146) |
-| B3 | Korak 5: potrdilo na računalniku z Windows | `https://vault.office.home.arpa` se odpre brez opozorila | |
+| B3 | Korak 5: potrdilo na računalniku z Windows | `https://vault.office.home.arpa` se odpre brez opozorila | navodila na `http://NASLOV/certificate` za Windows so pravilna, stran je pregledna (lastnik, 2. 1. 2027); odpiranje strani preveri po koraku 6 |
 | B4 | Potrdilo na telefonu v domačem WiFi | Vaultwarden in Nextcloud se odpreta v brskalniku in v aplikaciji | |
 | B5 | `sudo mlsk selftest`, `mlsk status`, `cat ~/melSanKel-changes.txt` | 0 failed, poročilo je razumljivo | |
 | C1 | Datoteka v Nextcloud, PDF v Paperless, `sudo mlsk backup now` | obe kopiji sta preverjeni | |
