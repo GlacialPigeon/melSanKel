@@ -33,7 +33,7 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-TimeoutStartSec=20min
+TimeoutStartSec=30min
 TimeoutStopSec=30
 ExecStart=/usr/local/bin/mlsk internal boot-run
 ExecStop=/usr/local/bin/mlsk internal boot-stop

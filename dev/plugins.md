@@ -81,6 +81,7 @@ the end (a higher number) unless there is a reason.
 | `CREDENTIALS` | tuple, optional | `(user key, password key, fixed user)` for the vault entry |
 | `EXPECTED_STATUS` | number, optional | HTTP status `mlsk selftest` expects from the service |
 | `RESTART_ORDER` | number, optional | Position when `mlsk restart` starts the services in order |
+| `REPORTS_OTHERS` | true, optional | It sends a message for each service that stands still, so after a start without a network it starts last (`src/boot.py`) |
 | `STEP` | text, optional | Installer step name of the service (for the progress and the resume) |
 | `SERVES_DNS` | true, optional | Names are not resolved while it stands still |
 | `logins(name, env, read, root)` | function, optional | `[(entry, (user, password))]` for Vaultwarden, when `CREDENTIALS` cannot say it |

@@ -153,6 +153,7 @@ INTERFACES: dict[str, dict] = {
             "CREDENTIALS": tuple,      # (user key, password key, fixed user) in its .env, for the copy in Vaultwarden
             "EXPECTED_STATUS": tuple,  # HTTP statuses that mean it is healthy (default: the usual ones)
             "RESTART_ORDER": int,      # position when the services start again after a backup
+            "REPORTS_OTHERS": bool,    # it sends a message for each service that stands still, so it waits while the server has no network after a start (boot.py)
             "STEP": str,               # installation step that starts it (dns-core, core, monitoring, ...)
             "FROM_OUTSIDE": str,       # it may be opened to the internet; the text is where a person turns on two-factor authentication in it
             "TAKEN_FOR": str,          # browsers can mark its page as dangerous by mistake when it is on the internet; one sentence

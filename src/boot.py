@@ -7,9 +7,15 @@ Pi-hole to answer first, starts what is still down in the order of `RESTART_ORDE
 wanted running, and sends one message. When the device is told to restart or to shut down, the unit's ExecStop
 says so (while the network and the services are still up) and leaves a marker, so the message after the boot can say
 whether the device was switched off properly or lost its power.
+
+A router often needs longer to start than the server. Services that listen on the address of the server cannot start before the
+router has given it that address, and Docker does not try again (138). So the boot step waits for the address, and what still did not
+start gets another try every five minutes from the checks of the server (`again`).
 """
+import contextlib
 import json
 import os
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -20,8 +26,12 @@ MARKER = '_lab/clean-stop.json'
 FIRST = 'pihole'
 DNS_WAIT_SECONDS = 150
 FRESH_BOOT_SECONDS = 600
-SEND_ATTEMPTS = 6
-SEND_WAIT_SECONDS = 20
+ADDRESS_WAIT_SECONDS = 600  # the checks of the server, which go on trying, begin ten minutes after a start (watch-timer.sh)
+ADDRESS_STEP_SECONDS = 3
+NO_ADDRESS = 'the server does not have its address yet'
+SEND_ATTEMPTS = 11
+SEND_WAIT_SECONDS = 30
+STATE = '_lab/after-start.json'  # what did not start: {"network": because the address was not there, "services": [slug]}
 
 
 def marker_path(root):
@@ -51,6 +61,35 @@ def consume_marker(root):
     except OSError:
         pass
     return clean
+
+
+def remember(root, services, network):
+    """What the checks of the server start later. Nothing left: no file. The start goes on when it cannot be written."""
+    path = Path(root) / STATE
+    with contextlib.suppress(OSError):
+        if not services:
+            path.unlink(missing_ok=True)
+            return
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_name(path.name + '.tmp')
+        temporary.write_text(json.dumps({'network': bool(network), 'services': sorted(services)}) + '\n', encoding='utf-8')
+        os.replace(temporary, path)
+
+
+def remembered(root):
+    """(services, network)"""
+    try:
+        data = json.loads((Path(root) / STATE).read_text(encoding='utf-8'))
+        return [str(slug) for slug in data['services']], bool(data['network'])
+    except (OSError, ValueError, KeyError, TypeError):
+        return [], False
+
+
+def forget(root, slug):
+    """A person stopped this service, so it is not started again."""
+    services, network = remembered(root)
+    if slug in services:
+        remember(root, [one for one in services if one != slug], network)
 
 
 SHUTDOWN_TARGETS = {'reboot.target': 'restart', 'kexec.target': 'restart', 'poweroff.target': 'shutdown', 'halt.target': 'shutdown'}
@@ -101,7 +140,8 @@ class Host:
         time.sleep(seconds)
 
     def clock(self):
-        return time.time()
+        """Only for how long something takes: without the internet a Raspberry Pi has the wrong time, and then the time of day jumps."""
+        return time.monotonic()
 
     def uptime(self):
         """Seconds since the device started."""
@@ -123,8 +163,27 @@ class Host:
     def dns_answers(self):
         raise NotImplementedError
 
-    def notify(self, level, title, body, command=None):
-        """{channel: SENT|FAILED|MUTED}"""
+    def notify(self, level, title, body, command=None, only=None):
+        """{channel: SENT|FAILED|MUTED}. `only`: this channel alone."""
+        raise NotImplementedError
+
+    def has_address(self):
+        """Whether the server has the address that the services listen on."""
+        raise NotImplementedError
+
+    def reporters(self):
+        """The services that send a message for each of the others that stands still."""
+        raise NotImplementedError
+
+    def stop(self, slug):
+        raise NotImplementedError
+
+    def starting(self):
+        """Whether the boot step is still at work."""
+        raise NotImplementedError
+
+    def log(self, text):
+        """One line for whoever looks for the reason later."""
         raise NotImplementedError
 
     def jobs(self):
@@ -146,11 +205,33 @@ def wait_for_dns(host, seconds=DNS_WAIT_SECONDS, step=5):
         host.sleep(step)
 
 
-def start_all(host):
+def wait_for_address(host, seconds=ADDRESS_WAIT_SECONDS, step=ADDRESS_STEP_SECONDS):
+    """How many seconds it took, or None when the address did not come."""
+    begin = host.clock()
+    while not host.has_address():
+        if host.clock() - begin >= seconds:
+            return None
+        host.sleep(step)
+    return host.clock() - begin
+
+
+def reason(text):
+    """What Docker says, for a person. The whole text goes into the log."""
+    if 'cannot assign requested address' in text:
+        return NO_ADDRESS
+    taken = re.search(r':(\d+)(?:/(?:tcp|udp))?\b[^:]*:.*(?:address already in use|port is already allocated)', text)
+    if taken:
+        return f'port {taken[1]} is already in use'
+    for known in (r'^Error response from daemon: ', r'^failed to set up container networking: ', r'^driver failed programming external connectivity on endpoint \S+(?: \(\w+\))?: '):
+        text = re.sub(known, '', text)
+    return text[:160]
+
+
+def start_all(host, order=None):
     """(started, already_running, failed{slug: reason}, dns_ok)"""
     started, already, failed = [], [], {}
     dns_ok = True
-    for slug in host.order():
+    for slug in host.order() if order is None else order:
         try:
             here = host.running(slug)
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):  # Docker is still busy: the start decides
@@ -161,7 +242,8 @@ def start_all(host):
             try:
                 host.start(slug)
             except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
-                failed[slug] = str(error) or 'did not start'
+                host.log(f'{slug} did not start after the boot: {error}')
+                failed[slug] = reason(str(error)) or 'it gave no reason'
                 continue
             started.append(slug)
         if slug == FIRST:
@@ -169,32 +251,41 @@ def start_all(host):
     return started, already, failed, dns_ok
 
 
-def message(clean, started, already, failed, dns_ok, names=None):
-    """(level, title, body, command) of the notice after the restart. `names` maps identifiers to names."""
+def message(clean, started, already, failed, dns_ok, names=None, waited=0):
+    """(level, title, body, command) of the notice after the restart. `names` maps identifiers to names. `waited`: seconds without the
+    address of the server, None when it is still not there."""
     names = names or {}
     cause = 'It was shut down normally before.' if clean else 'It lost power or crashed before.'
     total = len(started) + len(already) + len(failed)
     lines = [cause]
+    if waited is None:
+        lines.append('Your services start by themselves when the router is ready.')
+        return 'warning', 'The server started again, but the network is not ready', '\n'.join(lines), None
+    minutes = round(waited / 60)
+    patience = f'It waited {minutes} minute{"" if minutes == 1 else "s"} for the router. ' if minutes else ''
     if not failed and dns_ok:
-        lines.append(f'All {total} services run again.' if total else 'No services are set up yet.')
+        lines.append(patience + (f'All {total} services run again.' if total else 'No services are set up yet.'))
         return 'info', 'The server started again', '\n'.join(lines), None
-    if failed:
-        for slug in sorted(failed):
-            lines.append(f'{names.get(slug, slug)} did not start: {failed[slug]}')
+    if patience:
+        lines.append(patience.strip())
+    for slug in sorted(failed):
+        lines.append(f'{names.get(slug, slug)} did not start: {failed[slug].rstrip(".")}.')
     if not dns_ok:
         lines.append('Pi-hole does not answer yet, so your network may find no websites for a while.')
-    lines.append('Try again: ' + ', '.join('mlsk start ' + slug for slug in sorted(failed)) if failed else 'If it stays like this: mlsk repair dns')
+    lines.append('melSanKel tries again every 5 minutes.' if failed else 'If it stays like this: mlsk repair dns')
     return 'warning', 'The server started again, but not everything runs', '\n'.join(lines), '/services'
 
 
 def send_notice(host, level, title, body, command):
-    """The network may need a minute after a power cut: try again while every channel fails."""
-    for attempt in range(SEND_ATTEMPTS):
-        results = host.notify(level, title, body, command)
-        if not results or any(value in ('SENT', 'MUTED') for value in results.values()):
-            return results
-        if attempt + 1 < SEND_ATTEMPTS:
-            host.sleep(SEND_WAIT_SECONDS)
+    """The internet may come some minutes after the network: each channel that failed gets another try, also when another one worked."""
+    results = host.notify(level, title, body, command)
+    for _ in range(SEND_ATTEMPTS - 1):
+        failed = [channel for channel, result in results.items() if result == 'FAILED']
+        if not failed:
+            break
+        host.sleep(SEND_WAIT_SECONDS)
+        for channel in failed:
+            results.update(host.notify(level, title, body, command, only=channel))
     return results
 
 
@@ -202,7 +293,7 @@ def stop(host):
     """The unit's ExecStop: mark the shutdown as clean and, when the device is going down, say so once.
 
     One try, no waiting: the device must not be held back by a message. Returns the notice, or None."""
-    mark_clean_stop(host.root, host.clock())
+    mark_clean_stop(host.root)
     kind = shutdown_kind(host.jobs())
     if kind is None:
         return None
@@ -223,9 +314,41 @@ def run(host):
     if host.uptime() > FRESH_BOOT_SECONDS:
         return None
     clean = host.clean_stop()
-    started, already, failed, dns_ok = start_all(host)
-    notice = message(clean, started, already, failed, dns_ok, app_registry.names(host.root))
+    waited, last = 0, []
+    remember(host.root, [], False)
+    if not host.has_address():
+        # Without the network each of the others stands still for them: one message for each, twice. So they start when all of it runs.
+        last = [slug for slug in host.reporters() if slug in host.order()]
+        remember(host.root, last, True)
+        for slug in last:
+            with contextlib.suppress(OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+                host.stop(slug)
+        waited = wait_for_address(host)
+        host.log('The address of the server was not there after the boot' + (f' for {waited:.0f} seconds' if waited is not None else ', and it did not come'))
+    order = [slug for slug in host.order() if slug not in last]
+    started, already, failed, dns_ok = start_all(host, order if waited is None else order + last)
+    remember(host.root, [*failed, *(last if waited is None else [])], waited is None or NO_ADDRESS in failed.values())
+    notice = message(clean, started, already, failed, dns_ok, app_registry.names(host.root), waited)
     send_notice(host, *notice)
+    return notice
+
+
+def again(host):
+    """From the checks of the server, every five minutes: what did not start after the boot. One message when all of it runs, or None."""
+    services, network = remembered(host.root)
+    if not services or host.starting() or not host.has_address():
+        return None
+    everything = host.order()
+    last = host.reporters() if network else []
+    order = [slug for slug in everything if slug in services and slug not in last] + [slug for slug in last if slug in services]
+    _, _, failed, _ = start_all(host, order)
+    remember(host.root, failed, network)
+    if failed:
+        return None
+    names = app_registry.names(host.root)
+    notice = ('recovery', f'All {len(everything)} services run again',
+              'The network is back.' if network else ', '.join(names.get(slug, slug) for slug in order) + (' has' if len(order) == 1 else ' have') + ' started.', None)
+    host.notify(*notice)
     return notice
 
 
@@ -273,7 +396,32 @@ class SystemHost(Host):
             raise RuntimeError('took longer than five minutes')
         if result.returncode != 0:
             lines = [line for line in (result.stderr or result.stdout).splitlines() if line.strip()]
-            raise RuntimeError(lines[-1][:160] if lines else 'docker compose failed')
+            raise RuntimeError(lines[-1].strip() if lines else 'docker compose failed')
+
+    def stop(self, slug):
+        subprocess.run([*self._argv(slug, self._entry[slug]), 'stop'], capture_output=True, text=True, timeout=120)
+
+    def has_address(self):
+        import catalogue
+        try:
+            found = subprocess.run(['ip', '-4', '-o', 'addr', 'show'], capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            return True  # not known: then the start decides
+        return found.returncode != 0 or any(part.startswith(catalogue.HOST + '/') for part in found.stdout.split())
+
+    def reporters(self):
+        import plugins
+        return [module.ID for module in plugins.load('services') if getattr(module, 'REPORTS_OTHERS', False)]
+
+    def starting(self):
+        try:
+            return subprocess.run(['systemctl', 'is-active', 'melsankel-boot.service'], capture_output=True, text=True, timeout=10).stdout.strip() == 'activating'
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+    def log(self, text):
+        import cli.base as base
+        base._operations_log(text)
 
     def dns_answers(self):
         import selftest
@@ -283,9 +431,9 @@ class SystemHost(Host):
         except OSError:
             return False
 
-    def notify(self, level, title, body, command=None):
+    def notify(self, level, title, body, command=None, only=None):
         import notifications
-        return notifications.notify(level, title, body, command=command, strict=False)
+        return notifications.notify(level, title, body, command=command, strict=False, only=only)
 
     def jobs(self):
         try:

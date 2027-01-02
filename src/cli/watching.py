@@ -5,6 +5,7 @@ from terminal_format import output as print
 import catalogue
 from catalogue import read_env
 import backup_manager
+import boot
 import changes_report
 import checks_wait
 import history_versions
@@ -165,6 +166,9 @@ def watch_show(everything=False):
     label=lambda index:'Not checked' if not index else ' '
     columns([*((label(index),name) for index,name in enumerate(skipped)),('Last run',when),('Details','mlsk watch --all')])
 
+def start_again():
+    boot.again(boot.SystemHost(base.ROOT))
+
 def watch_run():
     """One run of the timer (every five minutes, as root). Quiet and successful while a backup holds the lock (R10)."""
     base.require_root()
@@ -175,7 +179,7 @@ def watch_run():
             host=WatchHost()
             # The safety net of the sign-up window (11.4) is inside the lock, because it restarts Vaultwarden. None of these may keep the
             # others or the checks from running.
-            for work in (host.ensure_monitor,proxy.renew_certificate,vault.vault_signups_expire,vault.vault_admin_expire):
+            for work in (start_again,host.ensure_monitor,proxy.renew_certificate,vault.vault_signups_expire,vault.vault_admin_expire):
                 try:work()
                 except Exception as error:base._operations_log(f'{work.__name__}: {type(error).__name__}: {error}')
             watch.run(host)
@@ -207,7 +211,6 @@ def _run_watch_run(a):
 @registry.command('boot-run', internal=True)
 def _boot_run(a):
     """Run by melsankel-boot.service after every start of the device (7.5)."""
-    import boot
     import cli.ssh as ssh
     base.require_root()
     ssh.after_a_start()
@@ -216,6 +219,5 @@ def _boot_run(a):
 @registry.command('boot-stop', internal=True)
 def _boot_stop(a):
     """Run by melsankel-boot.service when the device goes down: marks a clean stop and announces a restart or a shutdown."""
-    import boot
     base.require_root()
     boot.stop(boot.SystemHost(base.ROOT))

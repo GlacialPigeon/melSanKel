@@ -47,7 +47,8 @@ def write_monitor(data):
 
 
 def unit_texts(data):
-    service = ('[Unit]\nDescription=melSanKel encrypted full backup\nAfter=docker.service\nRequires=docker.service\n'
+    # A backup that was missed runs right after the next start. It waits until the services run (boot.py), because it stops and starts them too.
+    service = ('[Unit]\nDescription=melSanKel encrypted full backup\nAfter=docker.service melsankel-boot.service\nRequires=docker.service\n'
                '[Service]\nType=oneshot\nExecStart=/usr/local/bin/mlsk backup now\n')
     timer = ('[Unit]\nDescription=melSanKel scheduled encrypted backup\n'
              f"[Timer]\nOnCalendar={rules.calendar_for(data['schedule'])}\nPersistent=true\n"

@@ -10,6 +10,7 @@ import uninstall as uninstall_module
 import cleanup
 import devices
 import backup_manager
+import boot
 import history
 import notifications
 import plugins
@@ -95,6 +96,7 @@ def _remember_intent(entry,running):
 @backup_manager.operation_lock()
 def stop(slug):
     base.compose(slug,'--profile','*','stop')
+    boot.forget(base.ROOT,slug)
     _remember_intent(base.app(slug),False)
     kuma.monitor(slug,False)
 
@@ -277,7 +279,7 @@ class LabHost:
         args=['down','--remove-orphans']+(['--volumes'] if volumes else [])
         base.compose(slug,'--profile','*',*args)
         import app_intent
-        app_intent.set_running(base.ROOT,slug,False)
+        app_intent.set_running(base.ROOT,slug,False);boot.forget(base.ROOT,slug)
     def dns_resolves(self,hostname):
         import selftest
         try:return base.HOST in selftest.dns_query(base.HOST,hostname)

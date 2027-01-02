@@ -9,6 +9,7 @@ FOR_IT = (3, '')  # a person with the role `it` may get its login (B42)
 CHANGELOG='https://github.com/louislam/uptime-kuma/releases'
 HOMEPAGE = ('Monitoring', 'uptime-kuma', 'Is everything running', 3)
 RESTART_ORDER = 6
+REPORTS_OTHERS = True
 STEP = 'monitoring'
 HOSTNAME='kuma'  # first part of the address; the domain follows
 
