@@ -51,4 +51,4 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 
 | # | Kaj | Popravek |
 |---|---|---|
-| 141 | Program trdi `because its memory is dynamic` tudi pri stalnem pomnilniku. `dynamic_memory()` gleda samo gonilnik `hv_balloon`, ta pa je v Hyper-V naložen tudi brez Dynamic Memory. Pri stalnem pomnilniku pod 1 GiB bi se zato namesto blokade pokazalo samo opozorilo | najdeno 2. 1. 2027 pred namestitvijo (`Get-VMMemory`: `False`, gonilnik je naložen), nadaljevanje najdbe 96; besedilo čaka na potrditev |
+| 141 | Program trdi `because its memory is dynamic` tudi pri stalnem pomnilniku. `dynamic_memory()` gleda samo gonilnik `hv_balloon`, ta pa je v Hyper-V naložen tudi brez Dynamic Memory. Pri stalnem pomnilniku pod 1 GiB bi se zato namesto blokade pokazalo samo opozorilo | najdeno 2. 1. 2027 pred namestitvijo (`Get-VMMemory`: `False`, gonilnik je naložen), nadaljevanje najdbe 96. Besedilo odslej pravi samo `If ...`; kompromis: v Hyper-V ostane pod 1 GiB opozorilo, ker gost stalnega pomnilnika ne loči od dinamičnega. Potrdil lastnik 2. 1. 2027, v kodi, na napravi še ni preizkušeno |

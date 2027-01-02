@@ -58,7 +58,9 @@ BALLOON_DRIVERS = ('/sys/bus/vmbus/drivers/hv_balloon', '/sys/module/hv_balloon'
 
 
 def dynamic_memory(exists=os.path.exists) -> bool:
-    """True on a Hyper-V virtual machine with Dynamic Memory: the guest sees only the memory it has now and gets more when it needs it."""
+    """True when a Hyper-V virtual machine can have Dynamic Memory: the guest then sees only the memory it has now.
+
+    The driver is loaded with static memory too and the guest cannot tell them apart, so a message may only say `if`."""
     return any(exists(path) for path in BALLOON_DRIVERS)
 
 
@@ -73,12 +75,12 @@ def virtual_machine(run=subprocess.run) -> bool:
 def memory_verdict(total: int, dynamic: bool = False) -> tuple[str, str]:
     """('ok'|'warning'|'block', message). Below 2 GiB works but is not recommended, below 1 GiB is blocked.
 
-    With dynamic memory the number is what the machine has at this moment, so below 1 GiB is only a warning."""
+    With dynamic memory the number can be what the machine has at this moment, so below 1 GiB is only a warning."""
     if not total:
         return 'ok', ''
     gib = total / GIB
     if total < MEMORY_BLOCK and dynamic:
-        return 'warning', (f'This virtual machine has {gib:.1f} GiB of memory now, because its memory is dynamic. '
+        return 'warning', (f'This virtual machine has {gib:.1f} GiB of memory now. If its memory is dynamic, it can get more. '
                            'The installation needs at least 1 GiB while it runs, and 2 GiB or more is recommended. '
                            'Set the startup memory of the machine to at least 2 GiB.')
     if total < MEMORY_BLOCK:

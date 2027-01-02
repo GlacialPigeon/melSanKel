@@ -33,8 +33,9 @@ def memory_note(names, total: int, dynamic: bool = False) -> str:
     wanted = math.ceil(CORE_GB + sum(needs))
     if not total or not any(needs) or total >= 0.9 * wanted * 1024**3:  # a server with 4 GB says 3.7
         return ''
-    return (f'This server has {total / 1024**3:.1f} GiB of memory{" now, because its memory is dynamic" if dynamic else ""}. With these extras, {wanted} GB or more is recommended. '
-            'With less it gets slow when more people work at the same time.')
+    return (f'This server has {total / 1024**3:.1f} GiB of memory. With these extras, {wanted} GB or more is recommended. '
+            'With less it gets slow when more people work at the same time.'
+            + (' If this virtual machine has dynamic memory, it can get more.' if dynamic else ''))
 
 
 def saved(config) -> dict:

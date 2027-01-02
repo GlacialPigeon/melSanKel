@@ -104,11 +104,18 @@ assert h.memory_verdict(2 * GIB)[0] == 'ok'
 assert h.memory_verdict(2 * GIB - 1)[0] == 'warning' and h.memory_verdict(1 * GIB)[0] == 'warning'
 level, text = h.memory_verdict(GIB - 1)
 assert level == 'block' and 'at least 1 GiB' in text and 'Nothing was changed' in text
-# Hyper-V Dynamic Memory: the guest sees what it has now (512 MB at the start), so below 1 GiB is only a warning
+# Hyper-V: with Dynamic Memory the guest sees what it has now (512 MB at the start), so below 1 GiB is only a warning.
+# The driver is loaded with static memory too (finding 141), so no text may say that the memory is dynamic.
 level, text = h.memory_verdict(GIB // 2, dynamic=True)
-assert level == 'warning' and 'dynamic' in text and 'startup memory' in text and 'Nothing was changed' not in text
+assert text.startswith('This virtual machine has 0.5 GiB of memory now. If its memory is dynamic, it can get more. The installation needs at least 1 GiB'), text
+assert level == 'warning' and 'startup memory' in text and 'Nothing was changed' not in text
 assert h.memory_verdict(GIB // 2, dynamic=False)[0] == 'block'
 assert h.memory_verdict(4 * GIB, dynamic=True)[0] == 'ok'
+import extras
+note = extras.memory_note(['nextcloud', 'paperless', 'urbackup'], 4280 * 1024**2, dynamic=True)
+assert note == ('This server has 4.2 GiB of memory. With these extras, 6 GB or more is recommended. With less it gets slow when more people '
+                'work at the same time. If this virtual machine has dynamic memory, it can get more.'), note
+assert extras.memory_note(['nextcloud', 'paperless', 'urbackup'], 4280 * 1024**2).endswith('work at the same time.')
 assert h.dynamic_memory(lambda path: path == '/sys/bus/vmbus/drivers/hv_balloon')
 assert h.dynamic_memory(lambda path: path == '/sys/module/hv_balloon')
 assert not h.dynamic_memory(lambda path: False)
