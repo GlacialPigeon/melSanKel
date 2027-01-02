@@ -4,9 +4,9 @@ Navodila za chat: `dev/plan/handoff-business.md`. Rezultate vpisuje Claude iz iz
 
 | Polje | Vrednost |
 |---|---|
-| Datum | |
-| Sistem | Ubuntu Server 26.04 LTS brez namizja |
-| Naprava | VM v Hyper-V (gostitelj ima 8 GB pomnilnika), External switch, 2 jedri, 5000 MB pomnilnika, dinamični navidezni diski: sistem 80 GB, 250 GB za kopije računalnikov, 50 GB za kopije strežnika. Diska za kopije sta prazna in nepriklopljena, `git` še ni nameščen (1. 1. 2027) |
+| Datum | 2. 1. 2027 |
+| Sistem | Ubuntu Server 26.04.1 LTS brez namizja, jedro 7.0.0-56, AMD64 |
+| Naprava | VM v Hyper-V (gostitelj ima 8 GB pomnilnika), External switch, 2 jedri, 5000 MB pomnilnika, dinamični navidezni diski: sistem 80 GB, 250 GB za kopije računalnikov, 50 GB za kopije strežnika. Dynamic Memory je izklopljen (`Get-VMMemory`), VM vidi 4280 MB, ker jedro 512 MB zadrži za zapis ob sesutju (`kexec_crash_size`). Diska za kopije sta ext4, priklopljena z `LABEL=` tudi po ponovnem zagonu, v `/etc/fstab` enkrat (izpis 2. 1. 2027) |
 | Veja | `feat/business` |
 | Izbire (predlog) | brez domene, samo to omrežje; nič od zunaj; vse poslovne storitve; ntfy in Telegram; kopije na `/mnt/server-backup` in na Sambo |
 | **Rezultat** | |
@@ -24,8 +24,8 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 
 | # | Kaj | Pričakovano | Rezultat |
 |---|---|---|---|
-| A1 | Časovni pas `Europe/Ljubljana` pred namestitvijo | ure v sporočilih so prave (Ubuntu Server ima privzeto UTC) | |
-| A2 | `bash install.sh snapshot`, nato Checkpoint `pred namestitvijo` | posnetek je shranjen | |
+| A1 | Časovni pas `Europe/Ljubljana` pred namestitvijo | ure v sporočilih so prave (Ubuntu Server ima privzeto UTC) | pas je nastavljen, izpis 2. 1. 2027; ure v sporočilih preveri po namestitvi |
+| A2 | `bash install.sh snapshot`, nato Checkpoint `pred namestitvijo` | posnetek je shranjen | PASS, izpis 2. 1. 2027, `d2bc191`: 713 paketov, 5578 datotek, 4 odprta vrata; Checkpoint naredil lastnik pri ugasnjenem VM |
 | B1 | Naslov strežnika prek netplan | seja SSH se vrne na izbranem naslovu | |
 | B2 | Korak 5: DNS na računalniku z Windows | `nslookup vault.office.home.arpa` pokaže naslov VM | |
 | B3 | Korak 5: potrdilo na računalniku z Windows | `https://vault.office.home.arpa` se odpre brez opozorila | |
@@ -51,3 +51,4 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 
 | # | Kaj | Popravek |
 |---|---|---|
+| 141 | Program trdi `because its memory is dynamic` tudi pri stalnem pomnilniku. `dynamic_memory()` gleda samo gonilnik `hv_balloon`, ta pa je v Hyper-V naložen tudi brez Dynamic Memory. Pri stalnem pomnilniku pod 1 GiB bi se zato namesto blokade pokazalo samo opozorilo | najdeno 2. 1. 2027 pred namestitvijo (`Get-VMMemory`: `False`, gonilnik je naložen), nadaljevanje najdbe 96; besedilo čaka na potrditev |
