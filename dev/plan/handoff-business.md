@@ -2,7 +2,7 @@
 
 Ena predaja za vse naprave. Kaj se testira na posamezni napravi in kaj se je pokazalo, je v njeni datoteki spodaj. V novem chatu lastnik pove, katera naprava je na vrsti.
 
-Stanje 30. 12. 2026.
+Stanje 2. 1. 2027.
 
 Za začetek zadostujeta ta datoteka in datoteka naprave. Starejši dokumenti v projektu na claude.ai so zgodovina; če se razlikujejo, velja ta.
 
@@ -44,8 +44,8 @@ Vrstni red do cilja:
 | Naprava | Datoteka | Stanje |
 |---|---|---|
 | Raspberry Pi 4 | `dev/device-tests/business-raspberry-pi.md` | krog končan, vse PASS; popravki 1 do 21 so v kodi; E5 je zaključen brez kode |
-| Debian 13 VM | `dev/device-tests/business-debian-13-vm.md` | **na vrsti**: nameščen 30. 12. 2026, sledijo dostop od zunaj, pošta in obnova |
-| Ubuntu 26.04 VM | `dev/device-tests/business-ubuntu-26.04-vm.md` | čaka |
+| Debian 13 VM | `dev/device-tests/business-debian-13-vm.md` | krog končan 2. 1. 2027; VM ostane ugasnjen za 117, 118 in 127 ob naslednji odstranitvi ali obnovi |
+| Ubuntu 26.04 VM | `dev/device-tests/business-ubuntu-26.04-vm.md` | **na vrsti** |
 | Pravi računalnik, Debian 13 | `dev/device-tests/business-debian-13-pc.md` | čaka |
 | Pravi računalnik, Ubuntu 26.04 | `dev/device-tests/business-ubuntu-26.04-pc.md` | čaka |
 
@@ -65,7 +65,8 @@ Predlagana razdelitev (lastnik je še ni potrdil). 1. krog na Debian VM (DuckDNS
 - V kodi so popravki vseh najdb tega kroga (67, 97 do 116). Obnova s Sambe s to kodo (`33b59aa`) je uspela, 1. 1. 2027.
 - Krog U1 do U12 je končan, tudi 129 in 130 sta potrjena na VM (`c3c35bc`). Ob naslednji odstranitvi in obnovi preveri še 117, 118 in 127. Najdbe 131 do 135 (računalniki v UrBackup) so v kodi od `6eecf77`.
 - CI: P16 (samo AMD64, na ARM64 ni KVM) je na `93cb907` uspel v celoti, tudi obnova na novem strežniku (1. 1. 2027). Na `c3c35bc` je vse delalo, tudi 130; padla je samo primerjava zgodovine v preizkusu, ki še ni poznala novih vrstic o geslih, in je popravljena. P16 je na `6eecf77` uspel v celoti (2. 1. 2027). P17 in P18 uspela 1. 1. 2027, P18 tudi v navideznem Debianu 13. Za drugi strežnik P16 jemlje slike iz kopije pri Googlu, ker Docker Hub skupnemu naslovu GitHuba omeji prenose.
-- Naslednje (2. 1. 2027): 137 do 140 so v kodi (`3dcb680`), P14, P18 in P19 uspeli. Lastnik posodobi Raspberry Pi in ponovi zagon brez kabla (138), na Debian VM pogleda še 139 in 140. Potem Ubuntu VM v novem pogovoru.
+- 137 do 140 so v kodi od `3dcb680`; P14, P18 in P19 uspeli, na napravah potrjeno 2. 1. 2027 (138 na Raspberry Pi: strežnik je brez kabla čakal 7 minut in nato sam zagnal vse storitve). P16 s to kodo je bil sprožen 2. 1. 2027 (tek 53273763731), rezultat preveri.
+- **Naslednje: Ubuntu 26.04 VM** v novem pogovoru, brez domene, samo domače omrežje. Podatki, priprava in dodatne točke so v datoteki naprave. Po Ubuntuju še krog na Raspberry Pi.
 - VM je na WiFi gostitelja, zato rezervacija v usmerjevalniku zanj ne deluje (datoteka naprave, 8 in 10). Naslov je nastavljen na strežniku.
 - Raspberry Pi in VM lahko tečeta hkrati, ker imata različni domeni in različna bota.
 - P7 na GitHubu pada, ker Cloudflare za začasni naslov `trycloudflare.com` ne naredi zapisa DNS. Predor in storitev delata, vzrok ni v najini kodi. Pravi predor uporablja domeno lastnika in ga preveri vrstica D3.
