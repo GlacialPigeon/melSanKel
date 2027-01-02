@@ -47,6 +47,11 @@ def chosen(config) -> list[str]:
     return [] if value == NONE else value.split(',')
 
 
+def disk_notes(config) -> list[tuple[str, str]]:
+    """[(folder of a disk, what an extra keeps there)]; '' is the disk of the data."""
+    return [module.disk_note(saved(config)) for module in modules() if module.ID in chosen(config) and hasattr(module, 'disk_note')]
+
+
 def with_added(config, name: str, answers=None) -> dict:
     names = chosen(config)
     return {**saved(config), **(answers or {}), 'services': ','.join([*names, *([] if name in names else [name])])}

@@ -27,6 +27,8 @@ class Server:
             old.unlink()
         image, seed = WORK / f'disk-{disk}.qcow2', WORK / 'seed.img'
         subprocess.run(['qemu-img', 'create', '-q', '-f', 'qcow2', '-F', 'qcow2', '-b', 'base.qcow2', str(image), '80G'], cwd=WORK, check=True)
+        empty = WORK / f'disk-{disk}-empty.qcow2'  # a second disk that nobody prepared yet
+        subprocess.run(['qemu-img', 'create', '-q', '-f', 'qcow2', str(empty), '4G'], check=True)
         (WORK / 'user').write_text(f'''#cloud-config
 hostname: {NAME}
 users:
@@ -42,7 +44,7 @@ users:
         subprocess.run(['cloud-localds', str(seed), 'user', 'meta'], cwd=WORK, check=True)
         forwards = ','.join(f'hostfwd=tcp:127.0.0.1:{outside}-:{inside}' for outside, inside in ((2222, 22), (443, 443), (8080, 80)))
         subprocess.run(['sudo', 'qemu-system-x86_64', '-enable-kvm', '-cpu', 'host', '-smp', '4', '-m', '11G', '-display', 'none', '-serial', f'file:{WORK}/console', '-daemonize', '-pidfile', str(WORK / 'pid'),
-                        '-drive', f'file={image},if=virtio,cache=unsafe,discard=unmap', '-drive', f'file={seed},if=virtio,format=raw', '-netdev', f'user,id=n,{forwards}', '-device', 'virtio-net-pci,netdev=n'], check=True)
+                        '-drive', f'file={image},if=virtio,cache=unsafe,discard=unmap', '-drive', f'file={seed},if=virtio,format=raw', '-drive', f'file={empty},if=virtio,cache=unsafe', '-netdev', f'user,id=n,{forwards}', '-device', 'virtio-net-pci,netdev=n'], check=True)
         self.ready()
 
     def ready(self):

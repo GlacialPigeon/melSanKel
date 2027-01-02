@@ -17,6 +17,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'src'), str(Path(__file__).parent)]
 import setup_config as s
+from types import SimpleNamespace
 import host_storage
 from _sample_config import sample_config
 from _shell_fixture import fixture, executable, REPO
@@ -159,10 +160,11 @@ except RuntimeError as error:
     assert 'at least 1 GiB' in str(error)
 else:
     raise AssertionError('Below 1 GiB the setup must stop')
-small = ('/mnt/melsankel/melSanKel', {'mountpoint': '/mnt/melsankel', 'fstype': 'pending', 'prepare_action': 'format',
-                                      'format_device': '/dev/disk/by-id/usb-test-part1', 'expected_device': '/dev/sda1',
-                                      'expected_fstype': 'vfat', 'expected_uuid': 'B4A0-4B25', 'expected_size': 32 * 1000**3})
-cfg, text, _ = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1', '4', '1'], storage=small)
+small = ('/mnt/data/melSanKel', {'mountpoint': '/mnt/data', 'fstype': 'ext4', 'uuid': 'aaaa-1111'})
+with patch.object(host_storage, 'describe', lambda path: {'kind': 'SSD', 'size': (32 if path == '/mnt/data' else 500) * 1000**3}), \
+     patch('shutil.disk_usage', lambda path: SimpleNamespace(total=32 * 1000**3, free=(30 if str(path) == '/mnt/data' else 400) * 1000**3)):
+    cfg, text, _ = run_wizard(['2', 'mylab.duckdns.org', '1', '1', '1', '4', '1'], storage=small)
+assert 'Storage /mnt/data' in text and cfg['storage']['uuid'] == 'aaaa-1111'
 # No domain provider: a short name is enough, no account is asked for, and the router is needed for the DNS.
 cfg, lan_text, asked = run_wizard(['3', 'Office', '2', '2', '', '1', '4', '1'])
 assert cfg['domain'] == {'name': 'office.home.arpa', 'provider': 'lan'} and cfg['access'] == {'outside': 'none'}, cfg
@@ -174,9 +176,8 @@ assert 'smaller than 64 GB' in text.split('SUMMARY')[1]
 # The system disk: an SD card of any board, and a small disk, give a warning when it is chosen (16.2).
 output = io.StringIO()
 with patch.object(host_storage, 'describe', return_value={'size': 16 * 1000**3, 'kind': 'SD card', 'transport': '', 'source': '/dev/mmcblk0'}), \
-     patch.object(host_storage, 'command', return_value=''), patch.object(host_storage, 'additional_disks', return_value=[]), \
-     patch.object(host_storage, 'external_mounts', return_value=[]), contextlib.redirect_stdout(output):
-    assert host_storage.choose('Orange Pi 5')[0] == '/opt/stacks'
+     patch.object(host_storage, 'command', return_value=''), patch.object(host_storage, 'disks', return_value=([], [])), contextlib.redirect_stdout(output):
+    assert host_storage.choose()[0] == '/opt/stacks'
 assert 'SD cards are not recommended' in output.getvalue() and 'smaller than 64 GB' in output.getvalue()
 
 # --- 4. After the settings: start, change, pause (R9); change only before the first change of the server -----------------
@@ -237,14 +238,11 @@ with tempfile.TemporaryDirectory() as temp:
 assert '|guide|' not in install and 'install.sh guide' not in install      # T10: `guide` did only `continue`
 assert 'bash install.sh settings' in install
 
-# --- 5. One reboot block after a disk change (T17) ------------------------------------------------------------------------------------
-output = io.StringIO()
-with contextlib.redirect_stdout(output):
-    s._reboot_block('EXTERNAL DISK · REBOOT REQUIRED', 'Reboot to check the mount.', 'operator', '192.0.2.20')
-text = output.getvalue()
-assert text.count('Run:') == 0 and 'Select the newly created disk' not in (ROOT / 'src/setup_config.py').read_text()
-assert 'sudo reboot' in text and 'ssh operator@192.0.2.20' in text and text.rstrip().endswith('bash install.sh continue')
-assert (ROOT / 'src/setup_config.py').read_text().count("print('  Run:')") == 0
+# --- 5. Disks are prepared by the owner: nothing in melSanKel formats, partitions or mounts one ----------------------------------------
+for file in [*(ROOT / 'src').rglob('*.py'), *(ROOT / 'scripts').glob('*.sh'), ROOT / 'install.sh']:
+    for tool in ('mkfs', 'sfdisk', 'wipefs', 'parted'):
+        assert tool not in file.read_text(), (file, tool)
+assert "open('/etc/fstab'" not in (ROOT / 'src/host_storage.py').read_text()
 
 # --- 6. The ten steps of the installation ------------------------------------------------------------------------------------------------
 flow = (ROOT / 'scripts/continue.sh').read_text()

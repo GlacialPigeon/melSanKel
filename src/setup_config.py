@@ -267,20 +267,7 @@ def validate(config: dict) -> None:
         mount=storage.get('mountpoint','')
         if not mount.startswith(('/mnt/','/media/')) or '..' in Path(mount).parts:
             raise ValueError('Invalid external storage mount point.')
-        if storage.get('fstype')=='pending':
-            action=storage.get('prepare_action')
-            device_id=Path(storage.get('format_device','')).name
-            valid_id=('-part' in device_id if action in ('format','mount')
-                      else '-part' not in device_id if action=='partition-format' else False)
-            if (action not in ('format','mount','partition-format')
-                    or not str(storage.get('format_device','')).startswith('/dev/disk/by-id/')
-                    or not valid_id
-                    or not str(storage.get('expected_device','')).startswith('/dev/')
-                    or type(storage.get('expected_size')) is not int
-                    or storage['expected_size']<1
-                    or not storage.get('expected_fstype')):
-                raise ValueError('Invalid external disk preparation plan.')
-        elif storage.get('fstype')!='ext4' or not storage.get('uuid'):
+        if storage.get('fstype')!='ext4' or not storage.get('uuid'):
             raise ValueError('Invalid external storage configuration.')
     if config.get("notifications", {}).get("channel", "ntfy") not in NOTIFICATION_VALUES:
         raise ValueError("Unknown notification channel.")
@@ -343,15 +330,11 @@ def _ask(label: str, detected: str = "", validator=None, key=None) -> str:
     return converted.get('value', value) if validator else value
 
 
-def _boot_id() -> str:
-    return Path('/proc/sys/kernel/random/boot_id').read_text().strip()
-
-
-def _write_storage_state(path: Path, payload: dict) -> None:
+def _write_private(path: Path, payload: dict) -> None:
     if path.parent.is_symlink() or path.is_symlink() or path.parent.resolve()!=path.parent:
-        raise RuntimeError('Unsafe storage setup state path.')
+        raise RuntimeError('Unsafe setup state path.')
     config_home.make_folder(path.parent)
-    fd,name=tempfile.mkstemp(prefix='.storage-reboot-',dir=path.parent)
+    fd,name=tempfile.mkstemp(prefix='.setup-',dir=path.parent)
     try:
         with os.fdopen(fd,'w',encoding='utf-8') as stream:
             json.dump(payload,stream);stream.write('\n');stream.flush();os.fsync(stream.fileno())
@@ -359,92 +342,6 @@ def _write_storage_state(path: Path, payload: dict) -> None:
         os.replace(name,path)
     finally:
         if os.path.exists(name):os.unlink(name)
-
-
-def _save_storage_reboot_state(path: Path, storage: dict) -> None:
-    payload={'mountpoint':storage['mountpoint'],'uuid':storage['uuid'],
-             'managed_fstab':bool(storage.get('managed_fstab')),'boot_id':_boot_id(),'verified':False}
-    _write_storage_state(path,payload)
-
-
-def _reboot_block(title: str, lead: str, username: str, ssh_ip: str) -> None:
-    """The one block after a disk change: reboot, reconnect, one command (T17)."""
-    install_dir = Path(__file__).resolve().parents[1]
-    _heading(title)
-    print(f'  {lead}')
-    print('  On the server, run:')
-    command_block('sudo reboot')
-    print('\n  After the server is back, on your computer, run:')
-    command_block(f'ssh {username}@{ssh_ip or "<server-ip>"}', f'cd {install_dir}', 'bash install.sh continue')
-
-
-def _external_storage_before_settings(model: str, target: Path, ssh_ip: str = '', select_only=False):
-    """Prepare a selected disk before asking for service settings; require a reboot check."""
-    from host_storage import SetupPaused, choose as choose_storage, mount_info, persistent_mount
-    if select_only:
-        try:return choose_storage(model)
-        except SetupPaused:return None
-    state_path=target.parent/'storage-reboot.json'
-    if state_path.is_symlink() or state_path.parent.is_symlink() or state_path.parent.resolve()!=state_path.parent:
-        raise RuntimeError('Invalid storage setup state. Remove the unexpected symbolic link, then run bash install.sh.')
-    if state_path.exists():
-        if not state_path.is_file():
-            raise RuntimeError('Invalid storage setup state. Manual review required.')
-        if state_path.stat().st_uid!=os.getuid():
-            raise RuntimeError('Storage setup state has unexpected ownership. Manual review required.')
-        state=json.loads(state_path.read_text())
-        current_boot=_boot_id()
-        if state.get('boot_id')==current_boot and not state.get('verified'):
-            _reboot_block('EXTERNAL DISK · REBOOT REQUIRED',
-                          'The partition is formatted and /etc/fstab is configured. Reboot to verify that it mounts automatically.',
-                          pwd.getpwuid(os.getuid()).pw_name, ssh_ip)
-            return None
-        mountpoint=state.get('mountpoint','')
-        if not state.get('verified'):
-            info=mount_info(mountpoint)
-            if (info.get('target')!=mountpoint or info.get('uuid')!=state.get('uuid')
-                    or info.get('fstype')!='ext4' or 'rw' not in info.get('options','').split(',')
-                    or not persistent_mount(info)):
-                raise RuntimeError(
-                    f'The selected disk is not mounted at {mountpoint}. '
-                    f'Check its /etc/fstab entry and fix the mount, then run '
-                    'bash install.sh continue. No installation settings have been saved.'
-                )
-            state['verified']=True;state['boot_id']=current_boot
-            _write_storage_state(state_path,state)
-            _status('  ✓','External disk mounted automatically after reboot and passed verification.','success')
-        return mountpoint.rstrip('/')+'/melSanKel',{
-            'mountpoint':mountpoint,'uuid':state['uuid'],'fstype':'ext4',
-            'managed_fstab':bool(state.get('managed_fstab'))}
-
-    try:
-        stacks_dir,storage=choose_storage(model)
-    except SetupPaused:
-        return None
-    if storage.get('fstype')!='pending':
-        if storage:
-            _save_storage_reboot_state(state_path,storage)
-            _reboot_block('EXTERNAL DISK · REBOOT REQUIRED',
-                          'The selected disk is configured in /etc/fstab. Reboot to verify its automatic mount before you enter settings.',
-                          pwd.getpwuid(os.getuid()).pw_name, ssh_ip)
-            return None
-        return stacks_dir,storage
-    plan=json.dumps(storage,separators=(',',':'))
-    if not shutil.which('sudo'):
-        raise RuntimeError('sudo is required to prepare the external disk. Install sudo, then run bash install.sh again.')
-    _heading('ADMINISTRATOR AUTHENTICATION')
-    print('    Enter the password of your account at the sudo prompt.')
-    print('    It is needed to prepare the selected disk and configure its automatic mount in /etc/fstab.\n')
-    if subprocess.run(['sudo','-v'],check=False).returncode:
-        raise RuntimeError('Administrator authentication is required to prepare the disk. Run bash install.sh again.')
-    helper=Path(__file__).resolve().with_name('prepare_storage.py')
-    result=subprocess.run(['sudo',sys.executable,str(helper),'--early-plan',plan,
-                           '--state-file',str(state_path)],check=False)
-    if result.returncode:
-        raise RuntimeError('External disk preparation failed. No installer settings have been saved.')
-    _reboot_block('EXTERNAL DISK · REBOOT REQUIRED','Disk preparation is complete. A reboot is required to continue.',
-                  pwd.getpwuid(os.getuid()).pw_name, ssh_ip)
-    return None
 
 
 def ensure_tools(required, target):
@@ -458,7 +355,7 @@ def ensure_tools(required, target):
     records=json.loads(receipt.read_text()) if receipt.exists() else {}
     for package in missing:
         records.setdefault(package,{'previous':packages.is_installed(package),'applied':False})
-    _write_storage_state(receipt,records)
+    _write_private(receipt,records)
     print('\n  Installing the tools for the setup: '+', '.join(missing)+' ...',flush=True)
     log=target.parent/'bootstrap-details.log'
     # No spinner here: sudo may ask for the password in the middle of it.
@@ -475,7 +372,7 @@ def ensure_tools(required, target):
             raise RuntimeError('Required setup tools could not be installed. Details: '+str(log)) from None
     _status('','Installed the tools for the setup','success')
     for package in missing:records[package]['applied']=True
-    _write_storage_state(receipt,records)
+    _write_private(receipt,records)
 
 
 class _InitialSetupProgress:
@@ -506,7 +403,7 @@ class _InitialSetupProgress:
         value=ask()
         if value is not None:
             self.values[key]=value
-            _write_storage_state(self.path,{'version':FORMAT_VERSION,'identity':self.identity,'answers':self.values})
+            _write_private(self.path,{'version':FORMAT_VERSION,'identity':self.identity,'answers':self.values})
         return value
 
     def menu(self,key,labels,question=None,notes=(),values=None,recommended=0):
@@ -644,21 +541,16 @@ def _summary_warnings(config: dict) -> list[str]:
         warnings.append(message)
     storage = config.get("storage") or {}
     try:
-        if storage.get("fstype") == "pending":
-            kind, size = "", int(storage.get("expected_size", 0))
-        else:
-            from host_storage import describe
-            info = describe(storage.get("mountpoint") or "/")
-            kind, size = info.get("kind", ""), int(info.get("size") or 0)
+        from host_storage import describe
+        info = describe(storage.get("mountpoint") or "/")
+        kind, size = info.get("kind", ""), int(info.get("size") or 0)
     except Exception:
         kind, size = "", 0
     warnings += host_checks.disk_warnings(kind, size)
     try:
         data = shutil.disk_usage(Path(storage.get("mountpoint") or "/"))
-        warnings += host_checks.space_warnings(shutil.disk_usage("/").free,
-                                               None if storage.get("fstype") == "pending" else data.free,
-                                               int(storage["expected_size"]) if storage.get("fstype") == "pending" else None)
-    except (OSError, KeyError, ValueError):
+        warnings += host_checks.space_warnings(shutil.disk_usage("/").free, data.free)
+    except OSError:
         pass
     interface = config.get("network", {}).get("interface", "")
     if interface:
@@ -692,10 +584,6 @@ def _summary(config: dict) -> None:
     storage = config.get("storage")
     if storage:
         _field("Storage", storage["mountpoint"])
-        if storage.get("fstype") == "pending" and storage.get("prepare_action") == "format":
-            _field("Disk setup", f"Format {storage['expected_device']} as ext4 after confirmation")
-        elif storage.get("fstype") == "pending" and storage.get("prepare_action") == "partition-format":
-            _field("Disk setup", f"Create one ext4 partition on {storage['expected_device']} after confirmation")
     for warning in _summary_warnings(config):
         _status("  !", warning, "warning")
     _heading("HAVE READY")
@@ -705,7 +593,7 @@ def _summary(config: dict) -> None:
         print(f"    - {item}")
 
 
-def _setup_once(path: Path | None = None, fresh: bool = False) -> dict:
+def _setup_once(path: Path | None = None) -> dict:
     target = path or config_path()
     if target.exists():
         existing = load(target)
@@ -722,7 +610,6 @@ def _setup_once(path: Path | None = None, fresh: bool = False) -> dict:
     _require_clean_host()
     ensure_tools({'ip':'iproute2'}, target)
     progress=_InitialSetupProgress(target,system)
-    if fresh:progress.clear()
     if not network['interface']:
         network = _network()
     _heading("melSanKel - INITIAL SETUP")
@@ -738,12 +625,10 @@ def _setup_once(path: Path | None = None, fresh: bool = False) -> dict:
     if memory:_field('Memory',f'{int(memory)/1024**2:.1f} GiB')
     _memory_and_disk_notes()
     _field("Network", f"{network['interface'] or 'unknown'} · {network['host_ip'] or 'not detected'}")
+    import host_storage
     if 'storage' in progress.values:
-        from host_storage import show_saved
-        show_saved(*progress.values['storage'])
-    selected_storage=progress.remember('storage',lambda:_external_storage_before_settings(found['diagnostics']['model'],target,network['host_ip'],select_only=True))
-    if selected_storage is None:return None
-    stacks_dir,storage=selected_storage
+        host_storage.show_saved(*progress.values['storage'])
+    stacks_dir,storage=progress.remember('storage',host_storage.choose)
     if not network["interface"]:
         options=_interfaces()
         print("  Default network interface is ambiguous. Available interfaces:", ", ".join(options))
@@ -797,25 +682,17 @@ def _setup_once(path: Path | None = None, fresh: bool = False) -> dict:
     _summary(config)
     save(target, config)
     progress.clear()
-    state_path=target.parent/'storage-reboot.json'
-    if state_path.is_file() and not state_path.is_symlink():state_path.unlink()
     blank_line()
     _status("✓", "Settings saved in " + _color(str(target), "cyan"), "success")
     return config
 
 
 def setup(path: Path | None = None) -> dict | None:
-    from host_storage import SetupRestart
-    fresh = False
-    while True:
-        try:
-            return _setup_once(path, fresh)
-        except Paused:
-            paused(configured=False)
-            return None
-        except SetupRestart:
-            print('\n  Returning to initial setup.\n')
-            fresh = True
+    try:
+        return _setup_once(path)
+    except Paused:
+        paused(configured=False)
+        return None
 
 
 def ready() -> int:
@@ -1194,7 +1071,7 @@ def read_field(key: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("detect", "setup", "resume-storage", "ready", "reconfigure", "check", "get", "verify"))
+    parser.add_argument("command", choices=("detect", "setup", "ready", "reconfigure", "check", "get", "verify"))
     parser.add_argument("field", nargs="?")
     args = parser.parse_args()
     if args.command in ("setup", "reconfigure", "check"):
@@ -1203,9 +1080,6 @@ def main() -> int:
         if args.command == "detect":
             sys.stdout.write(json.dumps(detect(),indent=2,ensure_ascii=False)+'\n')
         elif args.command == "setup":
-            if setup() is None:
-                return 0
-        elif args.command == "resume-storage":
             if setup() is None:
                 return 0
         elif args.command == "ready":

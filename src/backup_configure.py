@@ -8,20 +8,26 @@ kept in memory for the tests. Rules and texts that need no terminal are in `back
 import json
 import os
 import pwd
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+import answers
 import backup_inventory
 import backup_manager as manager
 import backup_settings as rules
+import extras
 import history
 import history_settings
+import host_storage
 import rclone_config
 from interaction import Paused, ask, ask_back, choice, choices, reject
 from terminal_format import Progress, blank_line, color, columns, command_block, heading, literal, private_screen, status
 from terminal_format import output as print
 
+OTHER = 'other'
+BACKUP_FILESYSTEMS = ('ext4', 'xfs', 'btrfs')
 NO_BACKUP_WARNING = 'Without a backup your data cannot be restored if this server fails.'
 
 
@@ -83,12 +89,48 @@ def _make_folder(path, identity):
             raise ValueError('the folder could not be made on this disk.') from None
 
 
+SAME_DISK = 'If this disk fails, you lose your data and the backups.'
+
+
+def _on_the_disk_of_the_data(path):
+    try:
+        return backup_inventory.same_disk(backup_inventory.mount_identity(path), backup_inventory.mount_identity(manager.root()))
+    except (OSError, RuntimeError, subprocess.CalledProcessError):
+        return False  # only for advice
+
+
+def _choose_folder(current):
+    """(folder, whether the list said already that it is on the disk of the data). A disk of the list, or a folder that is typed."""
+    if answers.has('backup_local_folder'):
+        return ask('folder', key='backup_local_folder'), False
+    standard = rules.default_local_path(home())
+    data = host_storage.data_disk()
+    print('  Where on this server should its backups go?')
+    print('  Best on a disk that does not hold your data.')
+    blank_line()
+
+    def options(ready):
+        kept = {}
+        for folder, text in extras.disk_notes(manager.configured()):
+            kept.setdefault(folder or data, []).append(text)
+        for path in (standard, *(item['path'] for item in ready)):
+            if _on_the_disk_of_the_data(path):
+                kept.setdefault('' if path == standard else path, []).append(SAME_DISK)
+        found = [*host_storage.rows(ready, kept),
+                 (standard, host_storage.here(shutil.disk_usage(home()).free), [standard, *kept.get('', [])]), (OTHER, 'Another folder', ())]
+        return [*found, (current, 'Keep it: ' + current, ())] if current else found
+    place = host_storage.pick(options, BACKUP_FILESYSTEMS)
+    if place != OTHER:
+        return place, place != current
+    blank_line()
+    return ask('folder', key='backup_local_folder'), False
+
+
 def ask_local(current=None):
     """The folder of the local destination (R14, 10.2, 43.1): returns {'path', 'mount'}."""
-    default = current or rules.default_local_path(home())
     own = rules.own_folder(manager.root())
     while True:
-        raw = ask('folder', default=default, key='backup_local_folder')
+        raw, said = _choose_folder(current)
         try:
             path = rules.check_local_path(raw, stacks=manager.root(), protected=protected_paths(), clone_roots=clone_roots())
             if path.name != own:
@@ -100,13 +142,11 @@ def ask_local(current=None):
                 raise ValueError('this folder is not writable for you.')
         except (OSError, ValueError, RuntimeError) as exc:
             reject('folder', str(exc))
+            blank_line()
             continue
         blank_line()
-        try:
-            if backup_inventory.same_disk(identity, backup_inventory.mount_identity(manager.root())):
-                status('', 'This folder is on the same disk as your data. If the disk fails, you lose both.', 'warning')
-        except (OSError, RuntimeError, subprocess.CalledProcessError):
-            pass  # the warning is advice only
+        if not said and _on_the_disk_of_the_data(path):
+            status('', SAME_DISK, 'warning')
         return {'path': str(path), 'mount': identity}
 
 
@@ -375,7 +415,6 @@ def ask_where():
 
 def prepared_details(data):
     """The schedule, the copies and the limits of an answers file (--answers). Nobody is asked about them here."""
-    import answers
     if answers.has('backup_schedule'):
         data['schedule'] = ask_calendar()
     elif answers.has('backup_time'):

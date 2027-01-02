@@ -23,7 +23,7 @@ def configure():
         print('  Existing Docker storage is preserved.')
         return
     if ownership.get('containerd.io',True):
-        raise RuntimeError('Existing containerd storage requires manual review before using an external disk.')
+        raise RuntimeError('Existing containerd storage requires manual review before another disk can be used for the data.')
     root=Path(cfg['paths']['stacks_dir'])
     journal.create_stacks_root()
     for name in ('_docker','_containerd'):journal.create_managed_dir(str(root/name))
@@ -61,7 +61,7 @@ def configure():
         path.chmod(0o644);journal.after_file(str(path))
     quiet(['systemctl','daemon-reload'])
     quiet(['systemctl','start','containerd.service','docker.service'])
-    _status('  ✓', 'Docker and containerd storage use the selected external disk.', 'success')
+    _status('  ✓', 'Docker keeps its data on the disk you chose', 'success')
 
 
 if __name__=='__main__':

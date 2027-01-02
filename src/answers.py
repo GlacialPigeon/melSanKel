@@ -60,8 +60,8 @@ def _time(value):
 
 
 def _device(value):
-    if not value.startswith('/dev/') and not re.fullmatch(r'[0-9a-fA-F-]{8,}', value):
-        return 'a path such as /dev/disk/by-id/... or a UUID is expected.'
+    if not value.startswith(('/dev/', '/mnt/', '/media/')) and not re.fullmatch(r'[0-9a-fA-F-]{8,}', value):
+        return 'a folder such as /mnt/data, a device such as /dev/disk/by-id/... or a UUID is expected.'
 
 
 def _extras(value):
@@ -83,9 +83,8 @@ def _paperless_languages(value):
 
 
 SPECS = {
-    'storage': Spec('enum', ('system', 'external'), doc='Where Docker data lives'),
-    'storage_disk': Spec('text', check=_device, doc='The external disk: /dev/disk/by-id/... or UUID'),
-    'confirm_erase': Spec('text', check=_device, doc='The /dev/disk/by-id/... of the disk that may be formatted'),
+    'storage': Spec('enum', ('system', 'external'), doc='Where the data of the services goes: on the disk of the system or on another one'),
+    'storage_disk': Spec('text', check=_device, doc='The other disk, which has to be ready: its folder such as /mnt/data, its device or its UUID'),
     'interface': Spec(doc='Network interface, when it cannot be detected'),
     'host_ip': Spec(check=_ipv4, doc='Server IPv4, when it cannot be detected'),
     'gateway': Spec(check=_ipv4, doc='Default gateway IPv4, when it cannot be detected'),
@@ -453,9 +452,9 @@ def record(key, value):
 # --- `bash install.sh --check` and `--plan` -----------------------------------------------------
 
 # The questions of the first setup that are always asked, in the order they are asked. Others are asked only
-# when needed: interface, host_ip, gateway (not detected), storage_disk (external disk).
+# when needed: interface, host_ip, gateway (not detected), storage_disk (another disk).
 # domain_in_use is asked only for a domain of your own.
-SETUP_KEYS = {'storage': 'where Docker keeps its data', 'provider': 'which service holds your domain name', 'domain': 'your domain',
+SETUP_KEYS = {'storage': 'where your data goes', 'provider': 'which service holds your domain name', 'domain': 'your domain',
               'access': 'how you reach your services from outside', 'stable_ip': 'how the server keeps its address',
               'channel': 'where your messages go', 'images': 'which versions of the services', 'start': 'whether the installation starts at once'}
 
@@ -480,9 +479,6 @@ def check(answers_path, secrets_path):
         columns([(key, SETUP_KEYS[key]) for key in missing], indent='    ')
     else:
         status('', 'Every question of the setup is answered', 'success')
-    if 'storage_disk' in answers and 'confirm_erase' not in answers:
-        blank_line()
-        print('  If that disk must be formatted, you are asked first (confirm_erase).')
     return 0
 
 

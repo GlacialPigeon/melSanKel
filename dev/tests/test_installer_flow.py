@@ -21,7 +21,7 @@ if [[ "$1 $2" == "backup now" && ! -f "{root}/allow-backup" ]]; then exit 1; fi
    if [[ "$2" == verify-* ]]; then echo "$2 $3" >>"{root}/looks"; fi
    if [[ "$2" == verify-finished && -f "{root}/changed-core" ]]; then exit "$(cat "{root}/changed-core")"; fi
    exit 0 ;;
- */installer_storage.py|*/host_guard.py|*/vault_account.py) exit 0 ;;
+ */host_guard.py|*/vault_account.py) exit 0 ;;
  */static_ip.py) echo static-ip >>"{trace}"; exit 0 ;;
  */backup_manager.py) if [[ "$2" == count ]]; then if [[ -f "{root}/no-backups" ]]; then echo 0; else echo 2; fi; else echo backup-setup >>"{trace}"; fi; exit 0 ;;
  */split_dns.py) shift; exec "{python}" -c 'import sys;sys.path.insert(0,"{REPO}/src");import domain_address;domain_address.public=lambda *_:None;import runpy;runpy.run_path("{REPO}/src/split_dns.py",run_name="__main__")' "$@" ;;

@@ -135,7 +135,6 @@ def paused(*args):
 # --- 5b. Space, IPv6, firewall: warnings only (D1, D6, 3.3, 3.4, 3.9) -----------------------------------------------------------
 assert h.space_warnings(10 * GIB, 20 * GIB) == []
 assert len(h.space_warnings(1 * GIB, 3 * GIB)) == 2 and 'Only 3.0 GiB is free for the application data' in h.space_warnings(10 * GIB, 3 * GIB)[0]
-assert h.space_warnings(10 * GIB, None, 4 * GIB)[0].startswith('The selected disk has a capacity of 4.0 GiB')
 IP6 = '''2: eth0    inet6 2001:db8:1::5/64 scope global dynamic mngtmpaddr
 2: eth0    inet6 fd12:3456::1/64 scope global
 2: eth0    inet6 2001:db8:1::9/64 scope global temporary dynamic
@@ -197,9 +196,6 @@ code, out, err, _ = run_preflight(free=1 * GIB)
 assert code == 0 and 'Only 1.0 GiB is free on the system disk. At least 2 GiB is recommended' in out and 'Only 1.0 GiB is free for the application data' in out
 code, out, err, _ = run_preflight(free=1 * GIB, confirm=paused)
 assert code == 3 and 'Installation paused' in out
-pending = {**CONFIG, 'storage': {'fstype': 'pending', 'expected_size': 4 * GIB}}
-code, out, err, _ = run_preflight(config=pending)
-assert code == 0 and 'capacity of 4.0 GiB. At least 8 GiB is recommended' in out
 import answers
 answers.install(answers.Store({'accept_low_space': 'yes'}))
 code, out, err, _ = run_preflight(free=1 * GIB, confirm=paused)
@@ -209,8 +205,6 @@ code, out, err, _ = run_preflight(free=64 * GIB, confirm=paused)
 assert code == 0 and 'Free space: 64.0 GiB' in out          # enough space: no question
 code, out, err, _ = run_preflight(config={**CONFIG, 'network': {'host_ip': '192.0.2.20', 'interface': 'eth0'}}, ipv6=['2001:db8::5'], firewall=(UFW_ON, ''))
 assert code == 0 and 'does not support IPv6' in out and 'ufw is on' in out      # warnings, the preflight goes on
-big = {**CONFIG, 'storage': {'fstype': 'pending', 'expected_size': 900 * GIB}}
-assert 'Free space: 64.0 GiB on the system disk, 900.0 GiB on the new data disk' in run_preflight(config=big)[1]
 
 # R13, T28: an unsupported system or a 32-bit userland stops the preflight before any other check; nothing is changed.
 bad = os_support.assess({'ID': 'fedora', 'VERSION_ID': '42', 'PRETTY_NAME': 'Fedora Linux 42'}, 'x86_64', 'amd64')

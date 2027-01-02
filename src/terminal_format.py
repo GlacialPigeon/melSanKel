@@ -104,7 +104,7 @@ _KIND_STYLE = {"success": "green", "warning": "yellow", "error": "red"}
 # diagnostic report all classify states through it.
 STATE_CLASSES = {
     "success": ("DONE", "RUNNING", "VERIFIED", "COMPLETE", "REMOVED",
-                "REVERTED", "UNMOUNTED", "READY", "PASS", "OK", "SENT",
+                "REVERTED", "READY", "PASS", "OK", "SENT",
                 "HEALTHY", "UP", "DEPLOYED"),
     "warning": ("PENDING", "STOPPED", "STALE", "NOT VERIFIED", "NOT USED",
                 "SKIPPED", "PRESERVED", "MANUAL_REVIEW",

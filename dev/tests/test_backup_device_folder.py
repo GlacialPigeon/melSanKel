@@ -113,9 +113,8 @@ class LocalFolder(unittest.TestCase):
             self.addCleanup(item.stop)
 
     def ask(self, typed=None, current=None):
-        def answer(*_, default=None, **__):
-            return typed or default
-        with patch.object(backup_configure, 'ask', answer), redirect_stdout(StringIO()):
+        standard = str(self.base / 'melSanKel_backups')
+        with patch.object(backup_configure, '_choose_folder', lambda now: (typed or now or standard, False)), redirect_stdout(StringIO()):
             return Path(backup_configure.ask_local(current)['path'])
 
     def test_a_folder_of_its_own_under_the_chosen_one(self):

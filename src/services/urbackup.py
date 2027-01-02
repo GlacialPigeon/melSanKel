@@ -31,10 +31,6 @@ INSTALLED_TEXT = ('The backups of the computers are only on this disk. They are 
 INSTALLED_NEXT = ('Add the first computer:', 'mlsk computer add')
 
 
-def _space(size):
-    return f'{size / 1024 ** 4:.1f} TiB' if size >= 1024 ** 4 else f'{size / 1024 ** 3:.1f} GiB'
-
-
 def read_place(text):
     """(place, what is wrong). Whether a disk is there is checked before a start, because it can come back."""
     parts = Path(text).parts
@@ -47,26 +43,29 @@ def choose_place():
     import shutil
 
     import host_storage
-    import interaction
     from terminal_format import blank_line, status
     from terminal_format import output as print
-    disks = [item['path'] for item in host_storage.external_mounts() if item['persistent'] and not item['read_only'] and item['fstype'] in FILESYSTEMS]
-    own = 'On the disk of this server, ' + _space(shutil.disk_usage('/').free) + ' free'
     print('  Where should the backups of the computers go?')
     print('  They need a lot of space, best on a disk of their own.')
     print('  Only disks connected to this server can be used, not a NAS or a network share.')
     blank_line()
-    for number, path in enumerate(disks, 1):
-        usage = shutil.disk_usage(path)
-        print(f'  [{number}] {path}   {_space(usage.total)}, {_space(usage.free)} free')
-    print(f'  [{len(disks) + 1}] {own}')
-    blank_line()
-    number = int(interaction.choice(tuple(str(n) for n in range(1, len(disks) + 2))))
-    if number <= len(disks):
-        return disks[number - 1]
-    blank_line()
-    status('  !', WARNING, 'warning')
-    return SERVER
+    data = host_storage.data_disk()
+
+    def options(ready):
+        found = host_storage.rows(ready, {data: ['Your data is on this disk too. The backups of the computers can fill it.']})
+        # With the data on a disk of its own, that disk is in the list already.
+        return found if data and found else [*found, (SERVER, host_storage.here(shutil.disk_usage('/').free), ())]
+    place = host_storage.pick(options, FILESYSTEMS)
+    if place == SERVER:
+        blank_line()
+        status('  !', WARNING, 'warning')
+    return place
+
+
+def disk_note(answers):
+    """Said under this disk when a place for something else is chosen. '' is the disk of the data."""
+    place = answers.get('urbackup_place', SERVER)
+    return '' if place == SERVER else place, 'UrBackup keeps the backups of the computers here.'
 
 
 OPTION = {'key': 'urbackup_place', 'read': read_place, 'choose': choose_place,

@@ -26,14 +26,12 @@ DOCKER_PATHS=("/var/lib/docker","/var/lib/containerd","/etc/docker")
 
 def _clear_setup_state(config: Path, expected_uid: int) -> None:
     """Validate every checkpoint before clearing any; never remove backup archives."""
-    states={'storage-reboot.json':expected_uid,'disk-preparation.json':0,
-            'restore-location.json':expected_uid,'setup-progress.json':expected_uid}
     existing=[]
-    for name,owner in states.items():
+    for name in ('restore-location.json','setup-progress.json'):
         state=config.parent/name
         if state.is_symlink():raise RuntimeError('Setup state is a symbolic link: '+name)
         if not state.exists():continue
-        if not state.is_file() or state.stat().st_uid!=owner:
+        if not state.is_file() or state.stat().st_uid!=expected_uid:
             raise RuntimeError('Setup state has unexpected ownership or type: '+name)
         existing.append(state)
     for state in existing:state.unlink()
@@ -100,47 +98,22 @@ def _leftovers(events: list[dict], config: dict) -> list[str]:
 
 
 def pending() -> list[str]:
-    from host_storage import mount_info, verify as verify_storage
+    from host_storage import verify as verify_storage
     storage_unavailable=False
     try:
         config=load(allow_stale=True)
         storage=config.get('storage',{})
-        if storage.get('managed_fstab') is True:
-            mountpoint=storage.get('mountpoint','')
-            info=mount_info(mountpoint)
-            fstab=Path('/etc/fstab')
-            lines=fstab.read_text().splitlines() if fstab.is_file() else []
-            configured=any(len((fields:=line.split('#',1)[0].split()))>=2
-                           and fields[1]==mountpoint for line in lines)
-            events=journal._events()
-            proof=next((e for e in reversed(events)
-                        if e.get('kind')=='full_uninstall'
-                        and e.get('status')=='applied'
-                        and e.get('storage_uuid')==storage.get('uuid','')
-                        and e.get('storage_disposition') in ('removed','unavailable')),None)
-            if info.get('target')==mountpoint or configured:
-                try:
-                    verify_storage(config)
-                except (OSError,RuntimeError,ValueError):
-                    if not proof or proof.get('storage_disposition')!='unavailable':
-                        raise
-                    storage_unavailable=True
-            elif proof:
-                storage_unavailable=proof.get('storage_disposition')=='unavailable'
-            else:
-                raise RuntimeError('Full uninstall has not verified removal of data from the selected disk.')
-        else:
-            try:
-                verify_storage(config)
-            except (OSError,RuntimeError,ValueError):
-                unavailable_proof=any(e.get('kind')=='full_uninstall'
-                                     and e.get('status')=='applied'
-                                     and e.get('storage_uuid')==storage.get('uuid','')
-                                     and e.get('storage_disposition')=='unavailable'
-                                     for e in journal._events())
-                if not storage.get('mountpoint') or not unavailable_proof:
-                    raise
-                storage_unavailable=True
+        try:
+            verify_storage(config)
+        except (OSError,RuntimeError,ValueError):
+            unavailable_proof=any(e.get('kind')=='full_uninstall'
+                                 and e.get('status')=='applied'
+                                 and e.get('storage_uuid')==storage.get('uuid','')
+                                 and e.get('storage_disposition')=='unavailable'
+                                 for e in journal._events())
+            if not storage.get('mountpoint') or not unavailable_proof:
+                raise
+            storage_unavailable=True
     except (OSError,RuntimeError,ValueError):return ['The data disk could not be checked, connect it']
     errors=[]
     events=journal._events()

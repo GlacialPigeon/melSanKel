@@ -76,64 +76,17 @@ with tempfile.TemporaryDirectory() as tmp:
     else:
         raise AssertionError("Unsupported DNS provider accepted")
     assert s._domain_checker(s.provider_of(cfg | {"domain": {"provider": "duckdns"}}))("MY-TEST.DUCKDNS.ORG") == "my-test.duckdns.org"
-    pending=example()
-    pending['paths']['stacks_dir']='/mnt/melsankel/melSanKel'
-    pending['storage']={'mountpoint':'/mnt/melsankel','fstype':'pending','prepare_action':'format',
-                        'format_device':'/dev/disk/by-id/usb-test-part1','expected_device':'/dev/sda1',
-                        'expected_fstype':'vfat','expected_uuid':'B4A0-4B25','expected_size':1024}
-    s.validate(pending)
-    pending['storage']['format_device']='/dev/sda1'
-    try:s.validate(pending)
-    except ValueError:pass
-    else:raise AssertionError('Pending format must require a stable by-id partition path.')
+    data=example()
+    data['paths']['stacks_dir']='/mnt/data/melSanKel'
+    data['storage']={'mountpoint':'/mnt/data','fstype':'ext4','uuid':'aaaa-1111'}
+    s.validate(data)
+    for wrong in ({'fstype':'pending'},{'uuid':''},{'mountpoint':'/srv/data'}):
+        try:s.validate({**data,'storage':{**data['storage'],**wrong}})
+        except ValueError:pass
+        else:raise AssertionError('Only a disk that is ready is a place for the data.')
     with patch.object(s.shutil, "which", return_value=None):
         assert s._sudo_cached() is False
 
-    paused_target=Path(tmp)/"paused"/"config.toml"
-    found={
-        'system':{'username':'testuser','uid':1101,'gid':1102,'hostname':'lab-node',
-                  'timezone':'Etc/UTC','os_id':'debian','os_version':'13','architecture':'aarch64',
-                  'os_family':'debian','os_codename':'trixie','os_support':'supported'},
-        'support':{'status':'supported','family':'debian','codename':'trixie','label':'Debian GNU/Linux 13 (trixie)','found':'Debian 13 on arm64','architecture':'arm64'},
-        'network':{'interface':'eth0','host_ip':'192.0.2.20','gateway':'192.0.2.1'},
-        'diagnostics':{'model':'Raspberry Pi 4'},
-    }
-    with patch.object(s.sys.stdin,'isatty',return_value=True), \
-         patch.object(s.shutil,'which',return_value='/usr/sbin/ip'), \
-         patch.object(s,'detect',return_value=found),patch.object(s,'_require_clean_host'), \
-         patch('builtins.input',return_value='1'), \
-         patch.object(host_storage,'choose',side_effect=host_storage.SetupPaused):
-        assert s.setup(paused_target) is None
-        assert not paused_target.exists()
-    with patch.object(s.sys.stdin,'isatty',return_value=True), \
-         patch.object(s.shutil,'which',return_value='/usr/sbin/ip'), \
-         patch.object(s,'detect',return_value=found) as detect_again, \
-         patch('builtins.input',return_value='1'), \
-         patch.object(host_storage,'choose',side_effect=[host_storage.SetupRestart,host_storage.SetupPaused]), \
-         patch.object(s,'_menu',wraps=s._menu) as menu:
-        assert s.setup(paused_target) is None
-        assert detect_again.call_count==2
-        assert menu.call_count==0  # No question is asked before the disk selection.
-    state_path=paused_target.parent/'storage-reboot.json'
-    paused_target.parent.mkdir(parents=True,exist_ok=True)
-    state={'mountpoint':'/mnt/melsankel','uuid':'11111111-2222-4333-8444-555555555555',
-           'managed_fstab':True,'boot_id':'boot-before','verified':False}
-    state_path.write_text(json.dumps(state))
-    with patch.object(s,'_boot_id',return_value='boot-before'), \
-         patch.object(host_storage,'choose',side_effect=AssertionError('must not reselect disk')):
-        assert s._external_storage_before_settings('Raspberry Pi 4',paused_target) is None
-    with patch.object(s,'_boot_id',return_value='boot-after'), \
-         patch.object(host_storage,'mount_info',return_value={'target':'/mnt/melsankel','uuid':state['uuid'],
-              'fstype':'ext4','options':'rw,relatime'}), \
-         patch.object(host_storage,'persistent_mount',return_value=True), \
-         patch.object(host_storage,'choose',side_effect=AssertionError('must not reselect disk')):
-        selected=s._external_storage_before_settings('Raspberry Pi 4',paused_target)
-        assert selected==('/mnt/melsankel/melSanKel',{'mountpoint':'/mnt/melsankel','uuid':state['uuid'],
-                                                       'fstype':'ext4','managed_fstab':True})
-    assert json.loads(state_path.read_text())['verified'] is True
-    with patch.object(s,'_boot_id',return_value='boot-after'), \
-         patch.object(host_storage,'mount_info',side_effect=AssertionError('already verified this boot')):
-        assert s._external_storage_before_settings('Raspberry Pi 4',paused_target)[0]=='/mnt/melsankel/melSanKel'
 print("CONFIG TEST OK: TOML roundtrip, permissions, symlink, validation, sudo")
 
 from copy import deepcopy

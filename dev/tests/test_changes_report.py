@@ -222,10 +222,8 @@ class Complete(unittest.TestCase):
                     self.assertEqual(report.why(str(getattr(system, name))), report.NETWORK_WHY, system.ID)
 
     def test_the_other_places_in_the_code(self):
-        import prepare_storage
         import raspberry_pi
-        for path in (prepare_storage.FSTAB_PATH, raspberry_pi.CMDLINE):
-            self.assertIn(str(path), report.WHY)
+        self.assertIn(str(raspberry_pi.CMDLINE), report.WHY)
 
     def test_ssh_when_it_was_made_safe(self):
         with patch.object(report.ssh_access, 'is_on', lambda: True), patch.object(report.ssh_access, 'staying', lambda: ['drago']):

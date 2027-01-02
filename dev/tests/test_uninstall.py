@@ -66,9 +66,9 @@ with patch.object(uninstall,"os") as fake_os, \
 with tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp)
     managed=root/"vaultwarden";managed.mkdir()
-    storage={"managed_fstab":True,"mountpoint":"/mnt/melsankel","uuid":"disk-uuid"}
+    storage={"mountpoint":"/mnt/melsankel","uuid":"disk-uuid"}
     events=[{"kind":"managed_dir_sealed","path":str(managed)}]
-    results=[{"path":"/mnt/melsankel","status":"UNMOUNTED"}]
+    results=[]
     managed.rmdir()  # The successfully removed managed directory must be absent.
     with patch.object(journal,"_events",return_value=events), \
          patch.object(journal,"record_full_uninstall") as record:
@@ -80,7 +80,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not uninstall._record_full_uninstall_if_complete(storage,[])
         record.assert_not_called()
     managed.rmdir()
-    unavailable={"mountpoint":str(root),"uuid":"disk-uuid","managed_fstab":True}
+    unavailable={"mountpoint":str(root),"uuid":"disk-uuid"}
     managed.mkdir()
     missing=[{"kind":"managed_dir","path":str(managed)}]
     with patch.object(journal,"_events",return_value=missing), \

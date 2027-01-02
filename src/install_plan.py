@@ -29,7 +29,7 @@ STEP_TEXT = (
 
 # What a value of the answers means.
 WORDS = {'ntfy': 'ntfy', 'telegram': 'Telegram', 'both': 'ntfy and Telegram', 'verified': 'Verified versions', 'latest': 'Latest versions',
-         'production': "Let's Encrypt", 'staging': "a test certificate, browsers do not trust it (staging)", 'system': 'the system disk', 'external': 'an external disk',
+         'production': "Let's Encrypt", 'staging': "a test certificate, browsers do not trust it (staging)", 'system': 'the system disk', 'external': 'a disk of its own',
          **{way.ID: way.LABEL for way in plugins.load('access_ways')}, access.NONE: 'not now'}
 
 
@@ -94,7 +94,7 @@ def main(argv=None):
         rows.append((label, WORDS.get(value, str(value)) if value else 'you are asked'))
     disk = given.get('storage_disk')
     if disk and 'external' in (given.get('storage'), settings.get('storage')):
-        rows.append(('Disk', disk + (', may be formatted' if given.get('confirm_erase') == disk else ', you are asked before it is formatted')))
+        rows.append(('Disk', disk))
     columns(rows)
     if not installed:
         heading('STEPS')

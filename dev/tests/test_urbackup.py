@@ -128,10 +128,10 @@ class Files(unittest.TestCase):
         self.assertIsNotNone(extras.problem({'extras': {'services': 'urbackup'}}))
 
     def test_the_question(self):
-        mounts = [{'path': '/mnt/backup', 'fstype': 'ext4', 'persistent': True, 'read_only': False}, {'path': '/mnt/stick', 'fstype': 'exfat', 'persistent': True, 'read_only': False},
-                  {'path': '/mnt/once', 'fstype': 'ext4', 'persistent': False, 'read_only': False}]
-        usage = lambda path: types.SimpleNamespace(total=2 * 1024 ** 4, free=int(112.1 * 1024 ** 3)) if path == '/mnt/backup' else types.SimpleNamespace(total=500 * 1024 ** 3, free=180 * 1024 ** 3)
-        with patch.object(host_storage, 'external_mounts', lambda: mounts), patch('shutil.disk_usage', usage):
+        ready = [{'path': '/mnt/backup', 'total': 2 * 1024 ** 4, 'free': int(112.1 * 1024 ** 3)}]
+        usage = lambda path: types.SimpleNamespace(total=500 * 1024 ** 3, free=180 * 1024 ** 3)
+        asked = []
+        with patch.object(host_storage, 'disks', lambda kinds: asked.append(kinds) or (ready, [])), patch('shutil.disk_usage', usage), patch.object(host_storage, '_chosen', ''):
             text, _, place = self.go(module.choose_place, typed=['1'])
             self.assertEqual(place, '/mnt/backup')
             self.assertIn('  Where should the backups of the computers go?\n  They need a lot of space, best on a disk of their own.\n'
@@ -141,6 +141,16 @@ class Files(unittest.TestCase):
             text, _, place = self.go(module.choose_place, typed=['2'])
         self.assertEqual(place, 'server')
         self.assertIn('  ! If this disk fails, the backups of the computers are gone too.\n', text)
+        self.assertEqual(set(asked), {('ext4', 'xfs', 'btrfs')})
+        # The data on a disk of its own: `server` would be that disk again, so it is there once.
+        ready.append({'path': '/mnt/data', 'total': 30 * 1024 ** 3, 'free': 20 * 1024 ** 3})
+        with patch.object(host_storage, 'disks', lambda _: (ready, [])), patch.object(host_storage, '_chosen', '/mnt/data'):
+            text, _, place = self.go(module.choose_place, typed=['2'])
+        self.assertEqual(place, '/mnt/data')
+        self.assertNotIn('On the disk of this server', text)
+        self.assertIn('  [2] /mnt/data     30.0 GiB, 20.0 GiB free\n      Your data is on this disk too. The backups of the computers can fill it.\n', text)
+        self.assertEqual(module.disk_note({'urbackup_place': '/mnt/backup'})[0], '/mnt/backup')
+        self.assertEqual(module.disk_note({'urbackup_place': 'server'})[0], '')
 
     def test_the_start(self):
         ran = []

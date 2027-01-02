@@ -127,7 +127,7 @@ class Flow(unittest.TestCase):
         executable(root, 'sudo', 'if [[ "$1" == -n || "$1" == -v ]]; then exit 0; fi\nexec "$@"\n')
         executable(root, 'mlsk', f'echo "mlsk $*" >>"{trace}"\n[[ "$*" != "vault connect" ]] || exit 3\n')
         executable(root, 'python3', f'''case "$1" in
- */phase_state.py|*/installer_storage.py|*/host_guard.py) exit 0 ;;
+ */phase_state.py|*/host_guard.py) exit 0 ;;
  */vault_account.py) echo "account $3" >>"{trace}"; exit {code} ;;
 esac
 exec "{sys.executable}" "$@"

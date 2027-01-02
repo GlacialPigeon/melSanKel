@@ -25,45 +25,15 @@ with tempfile.TemporaryDirectory() as tmp:
         new.unlink()
         old.write_text("user edited")
         assert any("is not as it was" in entry for entry in reset.pending())
-    config={"storage":{"managed_fstab":True,"mountpoint":"/mnt/melsankel","uuid":"disk-uuid"}}
-    with patch.object(journal,"_events",return_value=[]),patch.object(reset,"load",return_value=config), \
-         patch("host_storage.mount_info",return_value={}),patch("host_storage.verify") as verify, \
-         patch.object(reset.Path,"read_text",return_value="# restored fstab\n"):
-        assert any("The data disk could not be checked" in error for error in reset.pending())
-        verify.assert_not_called()
-    proof=[{"kind":"full_uninstall","status":"applied","storage_uuid":"disk-uuid",
-         "storage_disposition":"removed"}]
-    with patch.object(journal,"_events",return_value=proof),patch.object(reset,"load",return_value=config), \
-         patch("host_storage.mount_info",return_value={}),patch("host_storage.verify") as verify, \
-         patch.object(reset.Path,"read_text",return_value="# restored fstab\n"):
-        assert reset.pending()==[]  # Full uninstall recorded data removal before unmounting.
-        verify.assert_not_called()
-    with patch.object(journal,"_events",return_value=[]),patch.object(reset,"load",return_value=config), \
-         patch("host_storage.mount_info",return_value={}),patch("host_storage.verify") as verify, \
-         patch.object(reset.Path,"read_text",return_value="UUID=disk-uuid /mnt/melsankel ext4 defaults 0 2\n"):
-        assert reset.pending()==[]
-        verify.assert_called_once_with(config)  # Existing mount configuration must still verify.
-    with patch.object(journal,"_events",return_value=[]),patch.object(reset,"load",return_value=config), \
-         patch("host_storage.mount_info",return_value={"target":"/mnt/melsankel"}), \
-         patch("host_storage.verify",side_effect=RuntimeError("wrong disk mounted")), \
-         patch.object(reset.Path,"read_text",return_value="# restored fstab\n"):
-        assert any("could not be checked" in error for error in reset.pending())
-    unavailable=[{"kind":"full_uninstall","status":"applied","storage_uuid":"disk-uuid",
-                  "storage_disposition":"unavailable"}]
-    with patch.object(journal,"_events",return_value=unavailable),patch.object(reset,"load",return_value=config), \
-         patch("host_storage.mount_info",return_value={"target":"/mnt/melsankel"}), \
-         patch("host_storage.verify",side_effect=RuntimeError("selected disk unavailable")), \
-         patch.object(reset.Path,"read_text",return_value="# restored fstab\\n"):
-        assert reset.pending()==[]  # Explicit unavailable disposition permits local reset.
-
-config_without_managed_fstab={"storage":{"managed_fstab":False,
-                                       "mountpoint":"/mnt/melsankel","uuid":"disk-uuid"}}
+config={"storage":{"mountpoint":"/mnt/melsankel","uuid":"disk-uuid"}}
 unavailable_proof=[{"kind":"full_uninstall","status":"applied","storage_uuid":"disk-uuid",
                     "storage_disposition":"unavailable"}]
 with patch.object(journal,"_events",return_value=unavailable_proof), \
-     patch.object(reset,"load",return_value=config_without_managed_fstab), \
+     patch.object(reset,"load",return_value=config), \
      patch("host_storage.verify",side_effect=RuntimeError("selected disk unavailable")):
-    assert reset.pending()==[]  # This also works when the installer did not manage fstab.
+    assert reset.pending()==[]
+    journal._events.return_value=[]
+    assert any("could not be checked" in error for error in reset.pending()), "the data on a disk that is gone was not removed"
 
 # The applications the owner chose to keep stay in the data folder; that must not block a new start.
 with tempfile.TemporaryDirectory() as tmp:
@@ -99,7 +69,7 @@ print("RESET OK: forwarding check accepts Docker's own value, refuses a forced o
 
 with tempfile.TemporaryDirectory() as tmp:
     config=Path(tmp)/"config.toml"
-    state=Path(tmp)/"storage-reboot.json"
+    state=Path(tmp)/"setup-progress.json"
     state.write_text('{"verified":true}\\n')
     reset._clear_setup_state(config,os.getuid())
     assert not state.exists()
@@ -112,22 +82,15 @@ with tempfile.TemporaryDirectory() as tmp:
 
 with tempfile.TemporaryDirectory() as temp:
     root=Path(temp);config=root/'config.toml';archive=root/'original-backup.age';archive.write_text('preserve')
-    states=['storage-reboot.json','disk-preparation.json','restore-location.json','setup-progress.json']
+    states=['restore-location.json','setup-progress.json']
     for name in states:(root/name).write_text('{}')
-    real_stat=Path.stat
-    def state_stat(path,*args,**kwargs):
-        info=real_stat(path,*args,**kwargs)
-        if path.name=='disk-preparation.json':
-            values=list(info);values[4]=0;return os.stat_result(values)
-        return info
     (root/'restore-location.json').unlink();(root/'restore-location.json').symlink_to(archive)
-    with patch.object(Path,'stat',state_stat):
-        try:reset._clear_setup_state(config,os.getuid())
-        except RuntimeError:pass
-        else:raise AssertionError('Unexpected setup state link accepted')
-        assert all((root/name).exists() for name in states),'Reset partially cleared checkpoints before validating all of them'
-        (root/'restore-location.json').unlink();(root/'restore-location.json').write_text('{}')
-        reset._clear_setup_state(config,os.getuid())
+    try:reset._clear_setup_state(config,os.getuid())
+    except RuntimeError:pass
+    else:raise AssertionError('Unexpected setup state link accepted')
+    assert all((root/name).exists() for name in states),'Reset partially cleared checkpoints before validating all of them'
+    (root/'restore-location.json').unlink();(root/'restore-location.json').write_text('{}')
+    reset._clear_setup_state(config,os.getuid())
     assert not any((root/name).exists() for name in states) and archive.read_text()=='preserve'
 # The end names both ways on: a new installation and the backup.
 import contextlib,io,pwd

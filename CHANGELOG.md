@@ -6,6 +6,7 @@ Releases are tagged `vMAJOR.MINOR.PATCH`. Until 1.0.0 they are test releases (0.
 
 The first test release: everything below the line "Development history" is in it. What the owner agreed before it (`dev/plan/pre-release-plan.md`):
 
+- **Disks**: melSanKel no longer formats, partitions or mounts a disk (`confirm_erase` is gone). One list of the disks that are ready, for the data, UrBackup and the backups of the server, and what is missing on the others.
 - **Plugins**: a new provider, core service, notification channel, backup destination or Telegram command is one new file (`dev/plugins.md`).
 - **Answers file**: `bash install.sh --answers FILE`, `--apps DIR`, `--check`, `--plan` (`docs/answers.md`).
 - **Checks and warnings**: space, IPv6, a changed address and the firewall are warnings, not blocks.

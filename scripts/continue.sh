@@ -111,7 +111,6 @@ run_action bash "$ROOT/scripts/permissions.sh" "$ROOT" --quiet
 if ! has_completed first-backup; then
   run_action sudo python3 "$ROOT/src/phase_state.py" suspend-timers
 fi
-run_action python3 "$ROOT/src/installer_storage.py" check
 domain="$(cfg domain.name)"
 channel="$(cfg notifications.channel)"
 outside="$(cfg access.outside)"

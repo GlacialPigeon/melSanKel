@@ -32,7 +32,6 @@ NETWORK_WHY = 'this server always keeps the same address'
 WHY = {
     '/etc/hosts': 'this server finds its own services',
     '/etc/cloud/templates/hosts.debian.tmpl': 'the system writes /etc/hosts from this file at every start',
-    '/etc/fstab': 'the disk you chose is there after every start',
     '/etc/apt/keyrings/docker.asc': 'proves that the packages come from Docker',
     '/etc/apt/sources.list.d/docker.sources': 'Docker gets its updates from its maker',
     '/etc/apt/keyrings/nodesource.gpg': 'proves that the packages come from NodeSource',
@@ -59,7 +58,7 @@ WHY = {
 }
 # The address of the server is written where the network of the system is set (src/network_systems/).
 NETWORK = ('/etc/netplan/', '/etc/network/', '/etc/NetworkManager/system-connections/', '/etc/systemd/network/', '/etc/resolv.conf')
-SHOWN = ('/etc/hosts', '/etc/cloud/templates/hosts.debian.tmpl', '/etc/fstab', '/etc/sysctl.d/90-melsankel-routing.conf')
+SHOWN = ('/etc/hosts', '/etc/cloud/templates/hosts.debian.tmpl', '/etc/sysctl.d/90-melsankel-routing.conf')
 SOURCES = {'/etc/apt/sources.list.d/docker.sources': 'download.docker.com', '/etc/apt/sources.list.d/nodesource.sources': 'deb.nodesource.com',
            '/etc/apt/sources.list.d/tailscale.list': 'pkgs.tailscale.com'}
 TASKS = (('melsankel-watch.timer', 'every 5 minutes', 'checks of the server'), ('melsankel-boot.service', 'after a start', 'the services, in the right order'),

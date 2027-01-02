@@ -13,7 +13,7 @@ sys.path.insert(0, sys.argv[1])
 import plugins
 for kind in ("services", "providers", "notifiers", "backup_targets", "bot_commands"):
     assert plugins.load(kind), kind
-import setup_config, host_checks, os_support, installer_storage, install_plan, answers, core_images
+import setup_config, host_checks, os_support, host_storage, install_plan, answers, core_images
 import phase_state, host_guard, steps, dns_upstream, interaction, install_status, final_summary, catalogue
 print("ok")
 '''

@@ -108,18 +108,14 @@ def disk_warnings(kind: str, size: int) -> list[str]:
 
 SYSTEM_FREE_RECOMMENDED = 2 * GIB
 DATA_FREE_RECOMMENDED = 8 * GIB
-EXTERNAL_DISK_RECOMMENDED = 8 * GIB
 
 
-def space_warnings(system_free: int, data_free: int | None = None, external_capacity: int | None = None) -> list[str]:
+def space_warnings(system_free: int, data_free: int | None = None) -> list[str]:
     """What is too small, with how much there is and how much is recommended. Empty when nothing is. Never blocks."""
     found = []
     if system_free < SYSTEM_FREE_RECOMMENDED:
         found.append(f'Only {system_free / GIB:.1f} GiB is free on the system disk. At least {SYSTEM_FREE_RECOMMENDED // GIB} GiB '
                      'is recommended for the packages. The installation may run out of space.')
-    if external_capacity is not None and external_capacity < EXTERNAL_DISK_RECOMMENDED:
-        found.append(f'The selected disk has a capacity of {external_capacity / GIB:.1f} GiB. At least '
-                     f'{EXTERNAL_DISK_RECOMMENDED // GIB} GiB is recommended for the application data.')
     if data_free is not None and data_free < DATA_FREE_RECOMMENDED:
         found.append(f'Only {data_free / GIB:.1f} GiB is free for the application data. At least {DATA_FREE_RECOMMENDED // GIB} GiB '
                      'is recommended for the core services. The services may stop when the disk is full.')
@@ -442,7 +438,6 @@ def preflight(root: str, confirm=None) -> int:
     config = load()
     host_ip = config['network']['host_ip']
     stacks = Path(config['paths']['stacks_dir'])
-    storage = config.get('storage', {})
 
     def stop(message, advice, commands):
         status('  ✗', message, 'error', file=sys.stderr)
@@ -482,18 +477,13 @@ def preflight(root: str, confirm=None) -> int:
     # Space is a warning with one confirmation, never a block (D1).
     system_free = shutil.disk_usage('/').free
     space = f'{system_free / GIB:.1f} GiB'
-    data_free = capacity = None
-    if storage.get('fstype') == 'pending':
-        capacity = storage['expected_size']
-        space += f' on the system disk, {capacity / GIB:.1f} GiB on the new data disk'
-    else:
-        target = stacks
-        while not target.exists():
-            target = target.parent
-        data_free = shutil.disk_usage(target).free
-        if os.stat(target).st_dev != os.stat('/').st_dev:
-            space += f' on the system disk, {data_free / GIB:.1f} GiB on the data disk'
-    low = space_warnings(system_free, data_free, capacity)
+    target = stacks
+    while not target.exists():
+        target = target.parent
+    data_free = shutil.disk_usage(target).free
+    if os.stat(target).st_dev != os.stat('/').st_dev:
+        space += f' on the system disk, {data_free / GIB:.1f} GiB on the data disk'
+    low = space_warnings(system_free, data_free)
     if low:
         for line in low:
             status('  !', line, 'warning')

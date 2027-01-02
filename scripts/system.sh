@@ -77,7 +77,6 @@ for pkg in "${base_packages[@]}"; do journal package-applied "$pkg"; done
 if systemctl list-unit-files smartmontools.service >/dev/null 2>&1 && ! printf '%s\n' ${packages_present[@]+"${packages_present[@]}"} | grep -qx smartmontools; then
   systemctl disable --now smartmontools.service >/dev/null 2>&1 || true
 fi
-python3 "$ROOT/src/installer_storage.py" prepare
 
 # Before Docker makes its first interface.
 source "$ROOT/scripts/container-network.sh"

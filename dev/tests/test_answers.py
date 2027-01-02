@@ -69,7 +69,7 @@ class Files(unittest.TestCase):
 
     def test_wrong_value_is_an_error(self):
         for line in ('channel: carrier-pigeon', 'images: newest', 'tls: maybe', 'host_ip: 999.1.1.1', 'backup_time: 25:00',
-                     'backup_retain_samba: many', 'confirm_erase: sda'):
+                     'backup_retain_samba: many', 'storage_disk: sda'):
             with self.subTest(line=line):
                 with self.assertRaises(answers.AnswerError):
                     answers.load_answers(write(self.dir, 'a.yaml', 'version: 1\n' + line + '\n'))
@@ -113,7 +113,7 @@ class Files(unittest.TestCase):
         text = out.getvalue()
         self.assertIn('domain_token', text)
         self.assertNotIn('topsecret', text)
-        self.assertIn('  You will still be asked:\n    storage    where Docker keeps its data\n    provider   which service holds your domain name\n    domain     your domain\n', text)
+        self.assertIn('  You will still be asked:\n    storage    where your data goes\n    provider   which service holds your domain name\n    domain     your domain\n', text)
         self.assertNotIn('channel', text)
         self.assertIn('zzz: there is no such setting', ' '.join(err.getvalue().split()))
 
@@ -198,34 +198,33 @@ class Disk(unittest.TestCase):
     def tearDown(self):
         answers.reset()
 
-    def test_confirm_erase_matches(self):
-        answers.install(answers.Store({'confirm_erase': '/dev/disk/by-id/usb-X'}))
-        self.assertEqual(host_storage._erase_confirmation('/dev/disk/by-id/usb-X', '/dev/sdb'), '1')
+    READY = [{'path': '/mnt/data', 'source': '/dev/sdb1', 'uuid': 'aaaa-1111', 'fstype': 'ext4', 'total': 1, 'free': 1}]
+    WAITING = [{'source': '/dev/sdc', 'uuid': '', 'size': 1, 'missing': 'not formatted'}]
 
-    def test_confirm_erase_of_another_disk_stops(self):
-        answers.install(answers.Store({'confirm_erase': '/dev/disk/by-id/usb-Y'}))
-        with self.assertRaises(answers.AnswerError) as error:
-            host_storage._erase_confirmation('/dev/disk/by-id/usb-X', '/dev/sdb')
-        self.assertIn('Nothing was changed', str(error.exception))
+    def prepared(self, **given):
+        answers.install(answers.Store(given))
+        return host_storage._prepared(self.READY, self.WAITING)
 
-    def test_without_confirm_erase_the_person_is_asked(self):
-        answers.install(answers.Store({'storage_disk': '/dev/disk/by-id/usb-X'}))
-        with mock.patch.object(host_storage, 'choose_number', return_value='2') as asked:
-            self.assertEqual(host_storage._erase_confirmation('/dev/disk/by-id/usb-X', '/dev/sdb'), '2')
-        asked.assert_called_once()
+    def test_a_disk_by_its_folder_its_device_or_its_uuid(self):
+        for name in ('/mnt/data', '/dev/sdb1', 'aaaa-1111'):
+            self.assertEqual(self.prepared(storage='external', storage_disk=name), '/mnt/data')
 
-    def test_disk_is_chosen_by_its_stable_id(self):
-        candidates = [{'path': '/dev/sdb1', 'uuid': 'u1', 'label': '/dev/sdb', 'device': {'path': '/dev/sdb1', 'stable_id': '/dev/disk/by-id/a-part1', 'uuid': 'u1'}},
-                      {'path': '/dev/sdc', 'uuid': '', 'label': '/dev/sdc', 'device': {'path': '/dev/sdc', 'stable_id': '/dev/disk/by-id/b', 'uuid': ''}}]
-        answers.install(answers.Store({'storage_disk': '/dev/disk/by-id/b'}))
-        self.assertEqual(host_storage._disk_number(candidates), '2')
-        answers.install(answers.Store({'storage_disk': '/dev/disk/by-id/none'}))
-        with self.assertRaises(answers.AnswerError):
-            host_storage._disk_number(candidates)
+    def test_a_disk_that_is_not_ready_stops_and_says_why(self):
+        for name, said in (('/dev/sdc', '/dev/sdc is not ready: not formatted.'), ('/mnt/other', 'matches /mnt/other. /dev/sdc: not formatted.')):
+            with self.assertRaises(answers.AnswerError) as error:
+                self.prepared(storage='external', storage_disk=name)
+            self.assertIn(said, str(error.exception))
 
-    def test_storage_choice(self):
+    def test_the_place(self):
+        self.assertEqual(self.prepared(storage='system'), '')
+        self.assertIsNone(self.prepared(storage='external'), 'which disk is asked')
+        self.assertIsNone(self.prepared())
         answers.install(answers.Store({'storage': 'external'}))
-        self.assertEqual(host_storage._storage_choice(('1', '2')), '2')
+        with self.assertRaisesRegex(answers.AnswerError, 'This server has no other disk'):
+            host_storage._prepared([], [])
+
+    def test_nothing_may_be_erased_any_more(self):
+        self.assertIsNone(answers.spec_for('confirm_erase'))
 
 
 class InstallScript(unittest.TestCase):

@@ -36,6 +36,7 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 | C3 | Datoteka, PDF, gesla in potrdilo | vse je kot prej, računalnik in telefon ne potrebujeta novega potrdila | |
 | D1 | Ponovni zagon in izklop VM (`Stop-VM -TurnOff`) | storitve delajo, sporočilo pove vzrok | |
 | D2 | `bash install.sh uninstall`, `bash install.sh reset`, `bash install.sh snapshot diff` | razlik ni, netplan je tak kot prej | |
+| E1 | Druga, kratka namestitev: podatki na ločenem disku 30 GB (`/mnt/data`), Checkpoint `pred namestitvijo, 3 diski` | Docker in podatki so na `/mnt/data`, po ponovnem zagonu vse dela; odstranitev pusti disk priklopljen in prazen | |
 
 ### Dodatno v tem krogu (dogovorjeno 1. 1. 2027)
 
@@ -51,4 +52,6 @@ DNS strežnika dobi samo preizkusni računalnik z Windows, na koncu gre nazaj na
 
 | # | Kaj | Popravek |
 |---|---|---|
-| 141 | Program trdi `because its memory is dynamic` tudi pri stalnem pomnilniku. `dynamic_memory()` gleda samo gonilnik `hv_balloon`, ta pa je v Hyper-V naložen tudi brez Dynamic Memory. Pri stalnem pomnilniku pod 1 GiB bi se zato namesto blokade pokazalo samo opozorilo | najdeno 2. 1. 2027 pred namestitvijo (`Get-VMMemory`: `False`, gonilnik je naložen), nadaljevanje najdbe 96. Besedilo odslej pravi samo `If ...`; kompromis: v Hyper-V ostane pod 1 GiB opozorilo, ker gost stalnega pomnilnika ne loči od dinamičnega. Potrdil lastnik 2. 1. 2027, v kodi, na napravi še ni preizkušeno |
+| 141 | Program trdi `because its memory is dynamic` tudi pri stalnem pomnilniku. `dynamic_memory()` gleda samo gonilnik `hv_balloon`, ta pa je v Hyper-V naložen tudi brez Dynamic Memory. Pri stalnem pomnilniku pod 1 GiB bi se zato namesto blokade pokazalo samo opozorilo | najdeno 2. 1. 2027 pred namestitvijo (`Get-VMMemory`: `False`, gonilnik je naložen), nadaljevanje najdbe 96. Besedilo odslej pravi samo `If ...`; kompromis: v Hyper-V ostane pod 1 GiB opozorilo, ker gost stalnega pomnilnika ne loči od dinamičnega. Potrdil lastnik 2. 1. 2027, v kodi, na VM potrjeno 2. 1. 2027 (izpis začetnih vprašanj) |
+| 142 | Izbira diska v začetnih vprašanjih: vprašanje govori samo o podatkih Dockerja, ne pokaže prostora in ne pove, da je disk že priklopljen; za kopije strežnika je treba pot vpisati na pamet; prazen disk bi program sam formatiral | najdeno 2. 1. 2027 (lastnik, pred namestitvijo). Priprava diskov je odstranjena, en seznam je za podatke, UrBackup in kopije strežnika (B50); potrdil lastnik, v kodi, na napravi še ni preizkušeno |
+| 143 | Ponujena mesta za kopije računalnikov, ko so podatki na ločenem disku: `On the disk of this server` je pomenilo disk podatkov, prostor pa je bil izpisan za sistemski disk | najdeno 2. 1. 2027 pri 142 v kodi, popravljeno: disk podatkov je v seznamu enkrat, s svojim prostorom in opombo; na napravi še ni preizkušeno |

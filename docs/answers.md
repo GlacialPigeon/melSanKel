@@ -39,9 +39,8 @@ start: yes
 
 | Key | Value | Meaning |
 |---|---|---|
-| `storage` | system, external | Where Docker data lives |
-| `storage_disk` | text | The external disk: /dev/disk/by-id/... or UUID |
-| `confirm_erase` | text | The /dev/disk/by-id/... of the disk that may be formatted |
+| `storage` | system, external | Where the data of the services goes: on the disk of the system or on another one |
+| `storage_disk` | text | The other disk, which has to be ready: its folder such as /mnt/data, its device or its UUID |
 | `interface` | text | Network interface, when it cannot be detected |
 | `host_ip` | text | Server IPv4, when it cannot be detected |
 | `gateway` | text | Default gateway IPv4, when it cannot be detected |
@@ -68,13 +67,17 @@ start: yes
 | `backup_retain_<destination>` | number | Copies to keep on a destination (destination: samba) |
 | `backup_limit_<destination>` | number | Maximum space of a destination in GiB, 0 means no limit (destination: samba) |
 
-`storage_disk` names one disk of the list that melSanKel shows (its `/dev/disk/by-id/...`, its device path or its
-UUID). `interface`, `host_ip` and `gateway` are asked only when they cannot be detected.
+`storage_disk` names one disk that is ready (its folder such as `/mnt/data`, its device or its UUID). `interface`, `host_ip` and `gateway` are asked only when they cannot be detected.
 
-## Disks that are formatted
+## Disks
 
-A disk is formatted only when `confirm_erase` holds the exact `/dev/disk/by-id/...` of the disk that would be
-erased. Without it melSanKel asks, as always. With another value it stops and changes nothing.
+melSanKel never formats, partitions or mounts a disk. A disk for the data or for backups is ready when it:
+
+- is formatted as ext4
+- is mounted in a folder under `/mnt` or `/media`
+- is mounted after every restart (`/etc/fstab`, best with the option `nofail`, so that the server starts without the disk too)
+
+With a disk that is not ready the installation stops and says what is missing.
 
 ## secrets.yaml
 

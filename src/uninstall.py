@@ -38,7 +38,6 @@ PULLED_IN = 'packages_pulled_in'  # only for the text, `--json` stays as it is
 CLOSING = 'closing'  # the same
 SAFE_SLUG = re.compile(r"^[a-z0-9_][a-z0-9_-]*$")
 STACKS_ROOT = Path("/opt/stacks")
-FSTAB_PATH = Path('/etc/fstab')
 TAILSCALE_ADMIN = 'https://login.tailscale.com/admin/machines'
 VAULT_TIMERS = ('melsankel-vault-signups-close', 'melsankel-vault-admin-off')
 try:STACKS_ROOT=Path(load(allow_stale=True)['paths']['stacks_dir']).resolve()
@@ -418,12 +417,12 @@ def manual_actions(config: dict, events: list[dict], details: dict) -> list[str]
 
 # Why something stays, for the person who looks at it afterwards. The states are part of the recorded result (--json).
 REASONS={'PRESERVED_UNSAFE':'it is a link or belongs to another user, so it was not touched','PRESERVED_DAEMON_ACTIVE':'Docker still uses it',
-         'PRESERVED_MOUNTPOINT':'a disk is mounted in it','PRESERVED_MOUNT_CONFIGURED':'the disk is still in /etc/fstab',
-         'PRESERVED_MOUNT_CHANGED':'another disk is mounted there now','PRESERVED_STORAGE_UNAVAILABLE':'the data disk is not connected, its data was not deleted',
+         'PRESERVED_MOUNTPOINT':'a disk is mounted in it',
+         'PRESERVED_STORAGE_UNAVAILABLE':'the data disk is not connected, its data was not deleted',
          'PRESERVED_USER_CHANGED':'it was changed after the installation','PRESERVED_NOT_SEALED':'it was changed while melSanKel was being installed',
          'PRESERVED_BY_DESIGN':'it stays on purpose','PRESERVED_CHANGED':'it was changed after the installation',
          'PRESERVED_NOT_EMPTY':'it is not empty','PRESERVED_NOT_OWNED':'melSanKel did not create it','PRESERVED':'it could not be removed','FAILED':'it could not be removed',
-         'FAILED_UNMOUNT':'the disk could not be unmounted','MANUAL_REVIEW':'it needs a look'}
+         'MANUAL_REVIEW':'it needs a look'}
 
 
 def _subject(item: dict) -> str:
@@ -592,12 +591,6 @@ def _record_full_uninstall_if_complete(storage: dict, results: list[dict],
     if not storage_available:
         journal.record_full_uninstall(storage.get('uuid',''),"unavailable")
         return True
-    if storage.get('managed_fstab') is True:
-        mountpoint=storage.get('mountpoint','')
-        completed=any(item.get('path')==mountpoint and item.get('status') in
-                      ('UNMOUNTED','PRESERVED_MOUNT_CONFIGURED') for item in results)
-        if not completed:
-            return False
     journal.record_full_uninstall(storage.get('uuid',''),"removed")
     return True
 
@@ -863,23 +856,6 @@ def _carry_out(config: dict, root: Path, details: dict, storage_available: bool,
                     # Only the applications the owner chose to keep: that is the result he asked for, not something to review.
                     results.append({"path":str(root),"status":"PRESERVED_NOT_EMPTY","detail":"It still holds: "+", ".join(others)}
                                    if others else {"path":str(root),"status":"KEPT","detail":"the applications you kept"})
-    if storage_available and storage.get('managed_fstab') is True:
-        from host_storage import mount_info
-        mountpoint=storage.get('mountpoint','')
-        info=mount_info(mountpoint)
-        if info.get('target')==mountpoint and info.get('uuid')==storage.get('uuid'):
-            fstab=FSTAB_PATH
-            entries=fstab.read_text().splitlines() if fstab.is_file() else []
-            still_configured=any(len((fields:=line.split('#',1)[0].split()))>=2
-                                 and fields[1]==mountpoint for line in entries)
-            if still_configured:
-                results.append({'path':mountpoint,'status':'PRESERVED_MOUNT_CONFIGURED'})
-            else:
-                success,reason=_run(['umount',mountpoint])
-                results.append({'path':mountpoint,'status':'UNMOUNTED' if success else 'FAILED_UNMOUNT',
-                                'detail':'' if success else reason})
-        elif info:
-            results.append({'path':mountpoint,'status':'PRESERVED_MOUNT_CHANGED'})
     _record_full_uninstall_if_complete(storage,results,storage_available)
     reuse=uninstall_apps.reuse_note(root,apps,delete)
     if reuse:

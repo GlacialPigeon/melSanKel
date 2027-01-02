@@ -264,13 +264,18 @@ def allow(screen):
 
 
 def without_the_disk():
-    server.run('''sudo truncate -s 4G /disk.img && sudo mkfs.ext4 -q /disk.img && sudo mkdir -p /mnt/server-backup
-echo '/disk.img /mnt/server-backup ext4 loop,nofail 0 2' | sudo tee -a /etc/fstab >/dev/null
-sudo systemctl daemon-reload && sudo mount /mnt/server-backup && sudo chown mia: /mnt/server-backup
-sudo useradd -m nas && sudo -u nas mkdir -m 700 /home/nas/.ssh && sudo -u nas mkdir /home/nas/backups''')
+    def prepare(screen):
+        """The list names the empty disk and what is missing. It is prepared in another window, then the list is made again."""
+        device = re.search(r'(/dev/vd\w) +4\.0 GiB +not formatted', screen[-3000:])[1]
+        server.run(f'''sudo mkfs.ext4 -q -L copies {device} && sudo udevadm settle && sudo mkdir -p /mnt/server-backup
+echo 'LABEL=copies /mnt/server-backup ext4 defaults,nofail 0 2' | sudo tee -a /etc/fstab >/dev/null
+sudo systemctl daemon-reload && sudo mount /mnt/server-backup''')
+        return re.findall(r'\[(\d)\] Check the disks again', screen)[-1]
+
+    server.run('''sudo useradd -m nas && sudo -u nas mkdir -m 700 /home/nas/.ssh && sudo -u nas mkdir /home/nas/backups''')
     places = iter('134')
     server.typed('mlsk backup targets', [
-        (r'(?s)BACKUP DESTINATIONS.*Choice', lambda _: next(places)), (r'(?s)Change the folder.*Choice', '2'), (r'Folder \[', '/mnt/server-backup'),
+        (r'(?s)BACKUP DESTINATIONS.*Choice', lambda _: next(places)), (r'(?s)Change the folder.*Choice', '2'), (r'(?s)Where on this server should its backups go.*Not ready.*Choice', prepare), (r'(?s)\[1\] /mnt/server-backup .*Choice', '1'),
         (r'Server', '10.0.2.15'), (r'Username', 'nas'), (r'Folder on that device', '/home/nas/backups'), (r'(?s)Allow this key.*Choice', allow),
         (r'(?i)recovery key', lambda _: key), *RULES])
     assert server.code == 0
